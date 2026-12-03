@@ -1,0 +1,456 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import ElectricLogic
+import Electrical
+import I2C
+import SPI
+
+# Sensing block: switched sensor rail +3V3_SNS, I2C switch with channel pull-ups, gyro/accelerometer,
+# on-board barometer, sensor connectors, lead protection.
+#
+# Sources (all read in full or in the cited sections on 2026-12-03)
+#   SW   = TI TPS22917 data sheet SLVSDW8B (rev. Dec 2021), https://www.ti.com/lit/ds/symlink/tps22917.pdf
+#   MUX  = TI TCA9548A data sheet SCPS207H (rev. Sep 2024), https://www.ti.com/lit/ds/symlink/tca9548a.pdf
+#   IMU  = ST LSM6DSV data sheet DS13476 Rev 5 (Aug 2023), https://www.st.com/resource/en/datasheet/lsm6dsv.pdf
+#   BARO = ST LPS27HHW data sheet DocID032730 Rev 1 (Jul 2019), https://www.st.com/resource/en/datasheet/lps27hhw.pdf
+#   HALL = TI DRV5032 data sheet SLVSDC7H (rev. Dec 2024), https://www.ti.com/lit/ds/symlink/drv5032.pdf
+#   ESD  = TI TPD4E001 data sheet SLLS682P (rev. Jan 2025), https://www.ti.com/lit/ds/symlink/tpd4e001.pdf
+#   POL8 = Pololu VL53L8CX carrier #3419 product page and schematic (www.pololu.com/product/3419,
+#          www.pololu.com/file/0J2031/vl53l8cx-time-of-flight-sensor-schematic.pdf)
+#   POL4 = Pololu VL53L4CD carrier #3692 schematic (www.pololu.com/file/0J1188/...-time-of-flight-sensor-schematic.pdf)
+#   I2C  = NXP UM10204 I2C-bus specification: fast mode tr(max) = 300 ns, rise time 30 %..70 % of VDD = 0.8473 * Rp * Cb
+#          (quoted from memory of the specification and of TCA9548A SCPS207H section 8.2: UNVERIFIED section numbers)
+#
+# Every part is a ready-made component from parts/ (a build needs no network). Value, tolerance, rating and package
+# are in the comment on each line; a ready-made part has no value field. Pins of two-pin parts are `.1` and `.2`.
+#
+# Interface
+#   power_3v3   +3V3_AON in (hv) and GND (lv). Supplies the I2C switch, the gyro and the pulls on AON-side lines.
+#   power_sns   +3V3_SNS out (hv) and GND (lv): the switched sensor rail, for this block and for other blocks (encoders).
+#   i2c         main bus SDA / SCL (upstream side of the I2C switch). NO pull-ups here (main.ato has them).
+#   spi         SPI_SCK (sclk), SPI_MOSI (mosi), SPI_MISO (miso) on the supervisor's side.
+#   sns_en      SNS_EN, enable of the load switch; held low by 470 k so the rail is OFF when it floats.
+#   mux_rst     MUX_RST, reset of the I2C switch, active low; held LOW by 470 k so the switch is in reset
+#               (all channels disconnected) when the supervisor is in reset. The supervisor must drive it HIGH to use the mux.
+#   imu_cs, imu_int, flow_cs, flow_int, tof_int, tof_lpn, bump_l, bump_r   the logic lines of SPEC.md's net table.
+#               Pulls and series resistors are inside this module.
+#
+# Internal nets for naming from outside (main.ato):
+#   channel nets (after the I2C switch, each pulled up to +3V3_SNS inside this module):
+#     tof_sda, tof_scl, drop_l_sda, drop_l_scl, drop_c_sda, drop_c_scl, drop_r_sda, drop_r_scl,
+#     baro_b_sda, baro_b_scl, baro_d_sda, baro_d_scl,
+#     spare6_sda, spare6_scl, spare7_sda, spare7_scl   (switch channels 6 and 7: no pull-ups, to test pads)
+#   lead-side nets of series-resistor lines: tof_int_l, tof_lpn_l, flow_sck_l, flow_mosi_l, flow_miso_l, flow_cs_l,
+#     flow_int_l (connector side of the series resistors), bump_l_lead, bump_r_lead (connector side of the bumper lines)
+#   unused pins: imu_int2_nc (LSM6DSV INT2), baro_int_nc (LPS27HHW INT_DRDY)
+
+from "parts/parts.ato" import TestPointPad
+from "parts/Texas_Instruments_TPS22917DBVR/Texas_Instruments_TPS22917DBVR.ato" import Texas_Instruments_TPS22917DBVR_package
+from "parts/Texas_Instruments_TCA9548APWR/Texas_Instruments_TCA9548APWR.ato" import Texas_Instruments_TCA9548APWR_package
+from "parts/STMicroelectronics_LSM6DSVTR/STMicroelectronics_LSM6DSVTR.ato" import STMicroelectronics_LSM6DSVTR_package
+from "parts/STMicroelectronics_LPS27HHWTR/STMicroelectronics_LPS27HHWTR.ato" import STMicroelectronics_LPS27HHWTR_package
+from "parts/Texas_Instruments_TPD4E001DBVR/Texas_Instruments_TPD4E001DBVR.ato" import Texas_Instruments_TPD4E001DBVR_package
+from "parts/JST_BM03B_SRSS_TB_LF__SN/JST_BM03B_SRSS_TB_LF__SN.ato" import JST_BM03B_SRSS_TB_LF__SN_package
+from "parts/JST_BM04B_SRSS_TB_LF__SN/JST_BM04B_SRSS_TB_LF__SN.ato" import JST_BM04B_SRSS_TB_LF__SN_package
+from "parts/JST_BM06B_SRSS_TB_LF__SN/JST_BM06B_SRSS_TB_LF__SN.ato" import JST_BM06B_SRSS_TB_LF__SN_package
+from "parts/JST_BM07B_SRSS_TB_LF__SN/JST_BM07B_SRSS_TB_LF__SN.ato" import JST_BM07B_SRSS_TB_LF__SN_package
+from "parts/YAGEO_CC0603KRX7R9BB102/YAGEO_CC0603KRX7R9BB102.ato" import YAGEO_CC0603KRX7R9BB102_package
+from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
+from "parts/Samsung_Electro_Mechanics_CL10B105KA8NNNC/Samsung_Electro_Mechanics_CL10B105KA8NNNC.ato" import Samsung_Electro_Mechanics_CL10B105KA8NNNC_package
+from "parts/Samsung_Electro_Mechanics_CL31A106KAHNNNE/Samsung_Electro_Mechanics_CL31A106KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+from "parts/UNI_ROYAL_0603WAF1001T5E/UNI_ROYAL_0603WAF1001T5E.ato" import UNI_ROYAL_0603WAF1001T5E_package
+from "parts/UNI_ROYAL_0603WAF2001T5E/UNI_ROYAL_0603WAF2001T5E.ato" import UNI_ROYAL_0603WAF2001T5E_package
+from "parts/UNI_ROYAL_0603WAF4701T5E/UNI_ROYAL_0603WAF4701T5E.ato" import UNI_ROYAL_0603WAF4701T5E_package
+from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
+from "parts/UNI_ROYAL_0603WAF4703T5E/UNI_ROYAL_0603WAF4703T5E.ato" import UNI_ROYAL_0603WAF4703T5E_package
+
+module Sensing:
+    """
+    Sensing block. See the comment block at the top of the file for sources and the interface.
+    """
+    power_3v3 = new ElectricPower
+    power_sns = new ElectricPower
+    i2c = new I2C
+    spi = new SPI
+    sns_en = new ElectricLogic
+    mux_rst = new ElectricLogic
+    imu_cs = new ElectricLogic
+    imu_int = new ElectricLogic
+    flow_cs = new ElectricLogic
+    flow_int = new ElectricLogic
+    tof_int = new ElectricLogic
+    tof_lpn = new ElectricLogic
+    bump_l = new ElectricLogic
+    bump_r = new ElectricLogic
+
+    power_3v3.lv ~ power_sns.lv
+    assert power_3v3.voltage within 3.2V to 3.4V
+
+    i2c.sda.reference ~ power_3v3
+    i2c.scl.reference ~ power_3v3
+    spi.sclk.reference ~ power_3v3
+    spi.mosi.reference ~ power_3v3
+    spi.miso.reference ~ power_3v3
+    sns_en.reference ~ power_3v3
+    mux_rst.reference ~ power_3v3
+    imu_cs.reference ~ power_3v3
+    imu_int.reference ~ power_3v3
+    flow_cs.reference ~ power_3v3
+    flow_int.reference ~ power_3v3
+    tof_int.reference ~ power_3v3
+    tof_lpn.reference ~ power_3v3
+    bump_l.reference ~ power_3v3
+    bump_r.reference ~ power_3v3
+
+
+    # ------------------------------------------------------------------------------------------------------
+    # 1. Sensor rail switch: TI TPS22917DBVR (C2681320, SOT-23-6), +3V3_AON -> +3V3_SNS
+    # ------------------------------------------------------------------------------------------------------
+    # Why this part (SW): VIN 1..5.5 V, 2 A max (7.1), RON 90 mohm typ / 110 mohm max at 3.6 V, 25 C, IOUT 200 mA
+    #   (7.5), off-state shutdown current 10 nA typ / 100 nA max to 85 C (7.5, VOUT = GND), ON-pin leakage 10 nA max,
+    #   thresholds VIH 1 V min, VIL 0.35 V max (7.3), always-on reverse current blocking (9.4), adjustable slew
+    #   rate with CT (9.3.2) and a quick-output-discharge pin QOD (9.3.3).
+    # ON pin: "Do not leave floating" (Table 6-1). Its smart pull-down (750 kohm typ, Table 9-1) is disconnected after the
+    #   pin has been driven high, so a supervisor that goes to high impedance after driving it high would leave ON floating:
+    #   hence the external 470 k to GND below. With ION <= 10 nA the pull-down gives <= 5 mV, far below VIL 0.35 V.
+    #   Enabled it draws 3.3 V / 470 k = 7 uA from SNS_EN.
+    # Slew rate: SRON at VIN 3.6 V is 1900 (mV/us)*pF, at 5 V 2300 (7.6); at 3.3 V about 1850 (interpolated: UNVERIFIED).
+    #   CT = 1 nF -> 1.85 mV/us, i.e. 3.3 V in about 1.8 ms (tON = 3.8 us/pF * 1000 pF = 3.8 ms to 90 % at 3.6 V, Eq. 2).
+    #   Capacitance on SNS (estimate, see the report): about 22 uF -> inrush 22 uF * 1.85 V/ms = 41 mA (Eq. 5);
+    #   with 47 uF it would still be only 87 mA. Switch limits are 2 A (7.1).
+    # QOD tied to VOUT: output discharges through 150 ohm (7.5 QOD, 9.3.3): tFALL = 2.2 * 150 ohm * 22 uF = 7 ms (Eq. 4).
+    #   WANTED: the sensors' carriers have LDOs and 1 uF capacitors that would hold the rail for seconds; the LPS27HHW wants VDD
+    #   at 0 V for at least 10 ms for a clean power-off (LPS27HHW section 6, note); a short SNS_EN pulse then really resets them.
+    #   Cost: none while off (output is held at 0 V), a 150 ohm path to GND while the rail is off (see back-feed below).
+    # Input capacitor 1 uF (section 11: "1 uF is sufficient"); output 10 uF + 100 nF (local; the carriers add their own).
+    u1 = new Texas_Instruments_TPS22917DBVR_package
+    u1.VIN ~ power_3v3.hv
+    u1.GND ~ power_3v3.lv
+    u1.VOUT ~ power_sns.hv
+    u1.ON ~ sns_en.line
+    u1.QOD ~ power_sns.hv
+    ct = new YAGEO_CC0603KRX7R9BB102_package         # 1 nF +/-10 %, 50 V, X7R, 0603; CT to VIN (Table 6-1: "capacitor from this pin to VIN"); VCT rating 7 V (7.3)
+    ct.1 ~ u1.CT; ct.2 ~ power_3v3.hv
+    cin1 = new Samsung_Electro_Mechanics_CL10B105KA8NNNC_package   # 1 uF +/-10 %, 25 V, X7R, 0603 (section 11: 1 uF input capacitor)
+    cin1.1 ~ power_3v3.hv; cin1.2 ~ power_3v3.lv
+    cout1 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package  # 10 uF +/-10 %, 25 V, X5R, 1206: bulk on +3V3_SNS
+    cout1.1 ~ power_sns.hv; cout1.2 ~ power_3v3.lv
+    cout2 = new YAGEO_CC0603KRX7R9BB104_package                    # 100 nF +/-10 %, 50 V, X7R, 0603
+    cout2.1 ~ power_sns.hv; cout2.2 ~ power_3v3.lv
+    r_en_pd = new UNI_ROYAL_0603WAF4703T5E_package                 # 470 kohm +/-1 %, 0603: SNS_EN pull-down
+    r_en_pd.1 ~ sns_en.line; r_en_pd.2 ~ power_3v3.lv
+    tp_sns = new TestPointPad
+    tp_sns.P ~ power_sns.hv
+
+    # ------------------------------------------------------------------------------------------------------
+    # 2. I2C switch: TI TCA9548APWR (C130026, TSSOP-24), powered from +3V3_AON
+    # ------------------------------------------------------------------------------------------------------
+    # Address: A2 A1 A0 = 000 -> 7-bit 0x70 (MUX section 7.5.x, address table "1 1 1 0 A2 A1 A0"). 0x70 is none of
+    #   0x6B (BQ25798), 0x40 (INA228), 0x29 (VL53L8CX, VL53L4CD), 0x5C / 0x5D (LPS27HHW). Address pins "connect
+    #   directly to VCC or ground" (Table 4-1): tied to GND.
+    # RESET: active low, VIL max 0.3 VCC, VIH min 0.7 VCC (7.3), leakage +/-1 uA, 4 pF. Pulling it LOW by 470 k holds the switch
+    #   in reset, i.e. every channel disconnected, whenever the supervisor's pin is high impedance (reset or unprogrammed).
+    #   Reason: a reset of the supervisor does NOT reset this switch (it is on AON), but it turns SNS off (SNS_EN floats). A channel
+    #   left selected would then connect the main bus to pull-ups on a dead rail and hold SDA / SCL below VIL for the charger
+    #   and the pack monitor. The data sheet text says RESET "must be connected to VCC through a pull-up resistor" (7.4.1):
+    #   that applies to a pin nobody drives; here the supervisor drives it high (push-pull) after SNS is on, so a pull-down is
+    #   a departure from the wording but not from any limit. UNVERIFIED on the bench. Cost: 3.3 V / 470 k = 7 uA while released.
+    # Channel pins: Cio(off) 5.5 pF typ / 7.5 max (5.5), upstream SCL / SDA 20 pF typ / 28 max each (5.5): this adds about
+    #   28 pF per line to the MAIN bus. RON 5 .. 30 ohm at 3.3 V (5.5).
+    # With SNS off: unselected channels are disconnected (a channel is a switch, 9.x "channel selection"); with the switch in
+    #   reset nothing on SDx / SCx is connected to SDA / SCL. Abs max on channel pins -0.5 .. 7 V (5.1: VI), independent of VCC.
+    #   They do not load or disturb SDA / SCL and cannot back-power the sensors (the only path from AON to a channel is the
+    #   closed switch, and it is open). What the supervisor must do BEFORE switching the rail off: write 0x00 to the control
+    #   register (or pull MUX_RST low), then drive SNS_EN low; and keep MUX_RST low until SNS has been on again for >= 10 ms.
+    # Unused pins: SD6/SC6 and SD7/SC7 go to test pads (named nets, no pull-ups); Table 4-1 asks for pull-ups on every SDn/SCn
+    #   but a channel that is never selected needs none. UNVERIFIED: the data sheet gives no rule for unused channel pins.
+    # Supply decoupling: 100 nF (8.x layout text: "by-pass and de-coupling capacitors"; value is my choice). ICC 0.1 uA standby, 20 uA
+    #   typ / 35 max at 400 kHz and 3.6 V (5.5).
+    u2 = new Texas_Instruments_TCA9548APWR_package
+    u2.VCC ~ power_3v3.hv
+    u2.GND ~ power_3v3.lv
+    u2.A0 ~ power_3v3.lv; u2.A1 ~ power_3v3.lv; u2.A2 ~ power_3v3.lv
+    u2.SDA ~ i2c.sda.line
+    u2.SCL ~ i2c.scl.line
+    u2.RESET ~ mux_rst.line
+    r_rst_pd = new UNI_ROYAL_0603WAF4703T5E_package                # 470 kohm +/-1 %, 0603: MUX_RST pull-down
+    r_rst_pd.1 ~ mux_rst.line; r_rst_pd.2 ~ power_3v3.lv
+    c_mux = new YAGEO_CC0603KRX7R9BB104_package                    # 100 nF +/-10 %, 50 V, X7R, 0603
+    c_mux.1 ~ power_3v3.hv; c_mux.2 ~ power_3v3.lv
+
+    tof_sda = new Electrical; tof_scl = new Electrical
+    drop_l_sda = new Electrical; drop_l_scl = new Electrical
+    drop_c_sda = new Electrical; drop_c_scl = new Electrical
+    drop_r_sda = new Electrical; drop_r_scl = new Electrical
+    baro_b_sda = new Electrical; baro_b_scl = new Electrical
+    baro_d_sda = new Electrical; baro_d_scl = new Electrical
+    spare6_sda = new Electrical; spare6_scl = new Electrical
+    spare7_sda = new Electrical; spare7_scl = new Electrical
+    u2.SD0 ~ tof_sda;    u2.SC0 ~ tof_scl
+    u2.SD1 ~ drop_l_sda; u2.SC1 ~ drop_l_scl
+    u2.SD2 ~ drop_c_sda; u2.SC2 ~ drop_c_scl
+    u2.SD3 ~ drop_r_sda; u2.SC3 ~ drop_r_scl
+    u2.SD4 ~ baro_b_sda; u2.SC4 ~ baro_b_scl
+    u2.SD5 ~ baro_d_sda; u2.SC5 ~ baro_d_scl
+    u2.SD6 ~ spare6_sda; u2.SC6 ~ spare6_scl
+    u2.SD7 ~ spare7_sda; u2.SC7 ~ spare7_scl
+
+    # Channel pull-ups to +3V3_SNS: 2.0 kohm 1 %, 0603 (UNI-ROYAL 0603WAF2001T5E, C22975) on each of the 12 lines of the six used channels.
+    #   Rise time (I2C-bus specification, fast mode): tr = 0.8473 * Rp * Cb <= 300 ns.  Cb per line, estimate:
+    #   lead 5..15 cm of wire (about 50..100 pF/m: 5..15 pF), switch pin 7.5 pF max, sensor or carrier pin 10 pF (VL53 carriers: level
+    #   shifter input; UNVERIFIED), connector and 2 cm of track 5 pF, so 30..40 pF typical, 100 pF as a generous upper bound.
+    #   Rp(max) = 300 ns / (0.8473 * 100 pF) = 3.5 kohm. 2.0 kohm gives tr = 0.8473 * 2 k * 100 pF = 170 ns at 100 pF.
+    #   Each Pololu carrier also has its own 10 k to VIN on SDA and SCL (POL4 schematic R1, R2; POL8 level shifter pulls up "by default",
+    #   value UNVERIFIED), so the effective pull-up is 1.67 k.  With the main bus joined (channel selected) the load is the main bus
+    #   capacitance too (about 100..150 pF with the switch's 28 pF): Rp = 2 k || 10 k (main) = 1.67 k, tr = 0.8473 * 1.67 k * 150 pF = 212 ns.
+    #   Rp(min) from the sink current: IOL 3 mA at VOL 0.4 V (I2C spec; TCA9548A SDA IOL 6 mA typ at 0.4 V, 5.5):
+    #   (3.3 V - 0.4 V) / 3 mA = 0.97 kohm; 1.67 k gives 1.7 mA. 100 kHz or 400 kHz both work. Pull-up current while a line is low
+    #   about 1.7 mA; zero when the switch is in reset or all channels are deselected.
+    # Pull-ups go to SNS, not AON: a sensor on a dead rail must see no voltage on SDA / SCL (no back-powering through the sensors'
+    #   input protection diodes); the switch's pass gate allows pull-up reference voltages different from VCC (8.x).
+    r_tof_sda = new UNI_ROYAL_0603WAF2001T5E_package
+    r_tof_scl = new UNI_ROYAL_0603WAF2001T5E_package
+    r_dl_sda = new UNI_ROYAL_0603WAF2001T5E_package
+    r_dl_scl = new UNI_ROYAL_0603WAF2001T5E_package
+    r_dc_sda = new UNI_ROYAL_0603WAF2001T5E_package
+    r_dc_scl = new UNI_ROYAL_0603WAF2001T5E_package
+    r_dr_sda = new UNI_ROYAL_0603WAF2001T5E_package
+    r_dr_scl = new UNI_ROYAL_0603WAF2001T5E_package
+    r_bb_sda = new UNI_ROYAL_0603WAF2001T5E_package
+    r_bb_scl = new UNI_ROYAL_0603WAF2001T5E_package
+    r_bd_sda = new UNI_ROYAL_0603WAF2001T5E_package
+    r_bd_scl = new UNI_ROYAL_0603WAF2001T5E_package
+    power_sns.hv ~ r_tof_sda.1; r_tof_sda.2 ~ tof_sda
+    power_sns.hv ~ r_tof_scl.1; r_tof_scl.2 ~ tof_scl
+    power_sns.hv ~ r_dl_sda.1; r_dl_sda.2 ~ drop_l_sda
+    power_sns.hv ~ r_dl_scl.1; r_dl_scl.2 ~ drop_l_scl
+    power_sns.hv ~ r_dc_sda.1; r_dc_sda.2 ~ drop_c_sda
+    power_sns.hv ~ r_dc_scl.1; r_dc_scl.2 ~ drop_c_scl
+    power_sns.hv ~ r_dr_sda.1; r_dr_sda.2 ~ drop_r_sda
+    power_sns.hv ~ r_dr_scl.1; r_dr_scl.2 ~ drop_r_scl
+    power_sns.hv ~ r_bb_sda.1; r_bb_sda.2 ~ baro_b_sda
+    power_sns.hv ~ r_bb_scl.1; r_bb_scl.2 ~ baro_b_scl
+    power_sns.hv ~ r_bd_sda.1; r_bd_sda.2 ~ baro_d_sda
+    power_sns.hv ~ r_bd_scl.1; r_bd_scl.2 ~ baro_d_scl
+
+    # Test pads on the spare channels (1.5 x 1.5 mm, stock footprint; SDA, SCL for each of channels 6 and 7)
+    tp_s6_sda = new TestPointPad
+    tp_s6_scl = new TestPointPad
+    tp_s7_sda = new TestPointPad
+    tp_s7_scl = new TestPointPad
+    tp_s6_sda.P ~ spare6_sda; tp_s6_scl.P ~ spare6_scl
+    tp_s7_sda.P ~ spare7_sda; tp_s7_scl.P ~ spare7_scl
+
+    # ------------------------------------------------------------------------------------------------------
+    # 3. Gyro and accelerometer: ST LSM6DSVTR (C5267399, LGA-14L 2.5 x 3.0 x 0.83 mm), on +3V3_AON, 4-wire SPI
+    # ------------------------------------------------------------------------------------------------------
+    # Supply: VDD 1.71..3.6 V, VDD_IO 1.08..3.6 V (IMU Table 4); both on AON. Current (Table 4, VDD 1.8 V, typ): 0.65 mA gyro + accelerometer
+    #   in high-performance mode, 2.6 uA in power-down. At 3.3 V it can differ: UNVERIFIED. 0.65 mA is acceptable on AON (see the report:
+    #   about 0.22 mA from the 11.1 V pack through the buck, 2 W-month ~ 0.5 % of the pack per day); firmware may drop to low-power
+    #   modes. Absolute maximum for control pins: -0.3 V to VDD_IO + 0.3 V (Table 8): lines from the supervisor and from the flow
+    #   sensor are AON-level, so within it.
+    # Pins (Table 2, mode 1): SDO/SA0 (1) = SPI MISO; SDx (2) and SCx (3) "connect to Vdd_IO or GND": GND; INT1 (4) = IMU_INT;
+    #   VDD_IO (5); GND (6, 7); VDD (8); INT2 (9): not used, left open (the pin is an output, forced to ground by default, Table 22);
+    #   OCS_Aux (10) and SDO_Aux (11): "connect to Vdd_IO or leave unconnected": tied to VDD_IO (+3V3_AON);
+    #   CS (12): low = SPI; with the pin high or floating the part is in I2C / I3C mode, so IMU_CS has a 100 k pull-up to AON
+    #   (the part also has an internal pull-up on CS by default, Table 22; the external one makes it explicit); SCL/SPC (13) = SPI_SCK;
+    #   SDA/SDI (14) = SPI_MOSI. SPI modes 0 and 3, up to 10 MHz (Table 6). Firmware should set I2C_I3C_disable (IF_CFG, register 03h)
+    #   after reset; UNVERIFIED which bit name (table of IF_CFG not re-read).
+    # Decoupling: 100 nF on VDD and 100 nF on VDD_IO (Table 2 footnote 1: "Recommended 100 nF filter capacitor").
+    # Mounting (data sheet text): offset and zero-rate level "to some extent a result of stress ... can change after mounting the
+    #   sensor onto a printed circuit board" (section 4.6.2). Land pattern and soldering: ST technical note TN0018 (section 18; NOT
+    #   read: UNVERIFIED). Place it on the stiffest part of the board away from the board edge, mounting holes, connectors that
+    #   are plugged and unplugged, and away from heat (the buck inductors and the motor-driver chips); no slot or cut-out within a few mm.
+    #   Keep the board's rotation axis (centre of the wheel base) in mind: put it near it if the layout allows.
+    u3 = new STMicroelectronics_LSM6DSVTR_package
+    u3.VDD ~ power_3v3.hv
+    u3.VDD_IO ~ power_3v3.hv
+    u3.GND ~ power_3v3.lv
+    u3.SDX ~ power_3v3.lv
+    u3.SCX ~ power_3v3.lv
+    u3.OCS_AUX ~ power_3v3.hv
+    u3.SDO_AUX ~ power_3v3.hv
+    u3.CS ~ imu_cs.line
+    u3.SCL ~ spi.sclk.line
+    u3.SDA ~ spi.mosi.line
+    u3.SDO_SA0 ~ spi.miso.line
+    u3.INT1 ~ imu_int.line
+    imu_int2_nc = new Electrical
+    u3.INT2 ~ imu_int2_nc
+    c_imu1 = new YAGEO_CC0603KRX7R9BB104_package     # 100 nF +/-10 %, 50 V, X7R, 0603: VDD
+    c_imu1.1 ~ power_3v3.hv; c_imu1.2 ~ power_3v3.lv
+    c_imu2 = new YAGEO_CC0603KRX7R9BB104_package     # 100 nF +/-10 %, 50 V, X7R, 0603: VDD_IO
+    c_imu2.1 ~ power_3v3.hv; c_imu2.2 ~ power_3v3.lv
+    r_imu_cs = new UNI_ROYAL_0603WAF1003T5E_package  # 100 kohm +/-1 %, 0603: IMU_CS pull-up (supervisor in reset: gyro deselected)
+    r_imu_cs.1 ~ power_3v3.hv; r_imu_cs.2 ~ imu_cs.line
+
+    # ------------------------------------------------------------------------------------------------------
+    # 4. Barometer: ST LPS27HHWTR (C3010792, CCLGA-10L 2.7 x 2.7 mm), on +3V3_SNS, behind I2C channel 4
+    # ------------------------------------------------------------------------------------------------------
+    # Chosen over LPS22HH, BMP581 and DPS310: water-resistant package with potting gel and grounded metal cap (BARO "Features",
+    #   section 4.4: gel protects against "water mixed with chlorine ..., solvents", "severe environmental conditions such as high
+    #   temperature and humidity"): the duct sensor sits in the dust-laden air before the fan. Pressure range 260..1260 hPa;
+    #   relative accuracy over pressure +/-0.025 hPa (2.5 Pa) typ, 800..1100 hPa, 25 C (Table 3, not guaranteed: "typical");
+    #   RMS noise 0.007 hPa (= 0.7 Pa, with filter, Table 3); absolute accuracy +/-0.5 hPa; offset temperature coefficient 0.75 Pa/C
+    #   (Table 3). So a 0..3 kPa suction step is resolved to well under 10 Pa if both sensors are read at the same temperature
+    #   (the two units differ by up to +/-0.5 hPa absolute, to be zeroed at rest: firmware). VDD 1.7..3.6 V (Table 4).
+    # Current: 4 uA at 1 Hz low-noise off, 12 uA with LOW_NOISE_EN = 1, 0.9 uA power-down (Table 4).
+    # I2C address: 7-bit 0x5C with SA0 low, 0x5D with SA0 high (section 7.2). SA0 = GND here: 0x5C; the duct unit must also be 0x5C
+    #   (sits behind its own channel). CS must be high for I2C (section 7.1): tied to VDD_IO. Pin 3 "Reserved: connect to GND" (Table 2).
+    #   INT_DRDY (7): not used, left open. Pad 11: a centre pad that the supplier's footprint has and the data sheet's pin table does
+    #   not list; tied to GND by the supplier part (UNVERIFIED against the package drawing, Figure 27, which is not text).
+    # Decoupling: 100 nF on VDD and on VDD_IO, each (section 6, power supply decoupling text: "100 nF ... as near as possible";
+    #   additional 4.7 uF optional: not fitted). Power-off: keep VDD at 0 V >= 10 ms (same section): QOD gives this.
+    # Mounting: the port in the metal lid must see the bay air; keep it clear of the board's flux and of fans (layout).
+    u4 = new STMicroelectronics_LPS27HHWTR_package
+    u4.VDD ~ power_sns.hv
+    u4.Vdd_IO ~ power_sns.hv
+    u4.GND ~ power_3v3.lv
+    u4.Reserved ~ power_3v3.lv
+    u4.CS ~ power_sns.hv
+    u4.SDO_SA0 ~ power_3v3.lv
+    u4.SCL_SPC ~ baro_b_scl
+    u4.SDA_SDI_SDO ~ baro_b_sda
+    baro_int_nc = new Electrical
+    u4.INT_DRDY ~ baro_int_nc
+    c_bar1 = new YAGEO_CC0603KRX7R9BB104_package     # 100 nF +/-10 %, 50 V, X7R, 0603: VDD
+    c_bar1.1 ~ power_sns.hv; c_bar1.2 ~ power_3v3.lv
+    c_bar2 = new YAGEO_CC0603KRX7R9BB104_package     # 100 nF +/-10 %, 50 V, X7R, 0603: Vdd_IO
+    c_bar2.1 ~ power_sns.hv; c_bar2.2 ~ power_3v3.lv
+
+    # ------------------------------------------------------------------------------------------------------
+    # 5. Connectors: JST SH 1.00 mm, top entry, BM0xB-SRSS-TB(LF)(SN) (rated 1 A per contact; JST SH has NO latch: it is held by
+    #    friction and the shrouded housing; JST GH (latching) was tried: BM04B-GHS 751 in stock but BM06B-GHS and SM04B-GHS 0, BM07B-GHS 4).
+    #    Pin 1 is circuit 1. The supplier footprints' extra pads (the shell tabs) are tied to GND.
+    #    No carrier's pin order is fixed by a maker for a lead, so every pinout below is the order given in the task, and the harness
+    #    maps it to the carrier's header (Pololu 0.1 inch pads: see the report).
+    # ------------------------------------------------------------------------------------------------------
+    # Forward sensor, VL53L8CX carrier (Pololu #3419): 1 +3V3_SNS (VIN: 3.2..5.5 V), 2 GND, 3 TOF_SDA, 4 TOF_SCL, 5 TOF_INT, 6 TOF_LPN.
+    #   The carrier needs its SPI/I2C pin tied to GND for I2C (POL8 page: "must be driven low to select I2C"): strap it ON THE CARRIER
+    #   side of the lead; SYNC left open. LPn: pulled high on the carrier ("driving this pin low disables I2C"): the supervisor must
+    #   leave TOF_LPN high impedance or high. INT: level-shifted output, pulled up on the carrier.
+    #   Series resistors (supervisor side lines): TOF_LPN 4.7 k (static line), TOF_INT 1 k.
+    j_tof = new JST_BM06B_SRSS_TB_LF__SN_package
+    j_tof.1 ~ power_sns.hv
+    j_tof.2 ~ power_3v3.lv
+    j_tof.3 ~ tof_sda
+    j_tof.4 ~ tof_scl
+    tof_int_l = new Electrical
+    tof_lpn_l = new Electrical
+    j_tof.5 ~ tof_int_l
+    j_tof.6 ~ tof_lpn_l
+    j_tof.7 ~ power_3v3.lv; j_tof.8 ~ power_3v3.lv
+    r_tof_int = new UNI_ROYAL_0603WAF1001T5E_package     # 1 kohm +/-1 %, 0603: carrier INT -> TOF_INT
+    r_tof_int.1 ~ tof_int_l; r_tof_int.2 ~ tof_int.line
+    r_tof_lpn = new UNI_ROYAL_0603WAF4701T5E_package     # 4.7 kohm +/-1 %, 0603: TOF_LPN -> carrier LPn
+    r_tof_lpn.1 ~ tof_lpn.line; r_tof_lpn.2 ~ tof_lpn_l
+
+    # Drop sensors, VL53L4CD carriers (Pololu #3692, VIN 2.6..5.5 V): 1 +3V3_SNS, 2 GND, 3 SDA, 4 SCL (XSHUT, GPIO1 not brought out:
+    #   XSHUT is pulled up on the carrier, POL4 schematic: UNVERIFIED value)
+    j_dl = new JST_BM04B_SRSS_TB_LF__SN_package
+    j_dl.1 ~ power_sns.hv; j_dl.2 ~ power_3v3.lv; j_dl.3 ~ drop_l_sda; j_dl.4 ~ drop_l_scl; j_dl.MP ~ power_3v3.lv
+    j_dc = new JST_BM04B_SRSS_TB_LF__SN_package
+    j_dc.1 ~ power_sns.hv; j_dc.2 ~ power_3v3.lv; j_dc.3 ~ drop_c_sda; j_dc.4 ~ drop_c_scl; j_dc.MP ~ power_3v3.lv
+    j_dr = new JST_BM04B_SRSS_TB_LF__SN_package
+    j_dr.1 ~ power_sns.hv; j_dr.2 ~ power_3v3.lv; j_dr.3 ~ drop_r_sda; j_dr.4 ~ drop_r_scl; j_dr.MP ~ power_3v3.lv
+
+    # Duct barometer on a lead (LPS27HHW on a small board: CS and Vdd_IO tied to VDD, SA0 to GND, 100 nF each: see the report)
+    j_bd = new JST_BM04B_SRSS_TB_LF__SN_package
+    j_bd.1 ~ power_sns.hv; j_bd.2 ~ power_3v3.lv; j_bd.3 ~ baro_d_sda; j_bd.4 ~ baro_d_scl; j_bd.MP ~ power_3v3.lv
+
+    # Optical flow, PixArt PAA5100JE carrier (Pimoroni PIM5xx "PAA5100JE Near Optical Flow SPI Breakout"):
+    #   1 +3V3_SNS, 2 GND, 3 SPI_SCK, 4 SPI_MOSI, 5 SPI_MISO, 6 FLOW_CS, 7 FLOW_INT.
+    #   UNVERIFIED: the carrier's pin order, supply range (retailer text: 3 .. 5 V in, 3.3 V logic compatible), and whether it has a
+    #   reset or LED pin: the maker's page returned HTTP 429 and was not read. The chip itself (research-sensing-parts.md, from the
+    #   PAA5100JE-Q data sheet v1.00): VDD 1.8..2.1 V, VDDIO 1.8..3.6 V, 6 mA typical plus an LED up to 15 mA; SPI 4-wire up to 2 MHz.
+    # Protection of the shared SPI bus while +3V3_SNS is off (the gyro on AON keeps the bus alive): the flow sensor is then an unpowered
+    #   part whose input pins clamp to its supply pin. The supervisor can still be driving SCK, MOSI, CS (firmware must drive them LOW or
+    #   release them before SNS goes off, but the hardware must survive a mistake). With an input clamp of about 0.6 V:
+    #   SCK, MOSI: 2.0 k -> (3.3 V - 0.6 V) / 2.0 k = 1.35 mA each; FLOW_CS: 4.7 k -> 0.57 mA, TOF_LPN 4.7 k -> 0.57 mA (other connector);
+    #   MISO: the carrier's output is dead (high impedance, no clamp to a positive level unless the bus is high: the IMU or the pull-up
+    #   drives it up to 3.3 V through 2.0 k -> 1.35 mA, only while CS of the IMU is low).
+    #   All of it flows into the SNS rail through the sensor's own clamps and is sunk by the 150 ohm of QOD: worst case
+    #   (1.35 * 2 + 0.57 + 0.57 + 1.35 mA) = 5.2 mA * 150 ohm = 0.8 V on the dead rail, far below the 1.7 V that the sensors need to wake
+    #   and below any LDO's start-up threshold (UNVERIFIED for the carriers). It is below the absolute maximum of every pin (clamped, not above).
+    #   Speed: 2.0 k * (10 pF carrier input + 10 pF lead) = 40 ns time constant, fine at 2 MHz (half period 250 ns).
+    #   Where the supervisor has pulled the lines low or has released them, the current is zero. A buffer was considered and rejected: the
+    #   74LVC125A data sheet read here (SCAS290T) states no Ioff (partial power-down) rating, so it would add a part without a guaranteed
+    #   benefit.
+    # CS lines: FLOW_CS has a 100 k pull-up to AON at the supervisor side (flow sensor deselected when the supervisor is in reset);
+    #   with the sensor unpowered that is (3.3 - 0.6) / (100 k + 4.7 k) = 26 uA into its clamp.
+    # FLOW_INT: polarity unknown (UNVERIFIED), no pull inside: the supervisor must enable its own pull to match; 1 k series.
+    j_flow = new JST_BM07B_SRSS_TB_LF__SN_package
+    flow_sck_l = new Electrical; flow_mosi_l = new Electrical; flow_miso_l = new Electrical
+    flow_cs_l = new Electrical; flow_int_l = new Electrical
+    j_flow.1 ~ power_sns.hv
+    j_flow.2 ~ power_3v3.lv
+    j_flow.3 ~ flow_sck_l
+    j_flow.4 ~ flow_mosi_l
+    j_flow.5 ~ flow_miso_l
+    j_flow.6 ~ flow_cs_l
+    j_flow.7 ~ flow_int_l
+    j_flow.8 ~ power_3v3.lv; j_flow.9 ~ power_3v3.lv
+    r_fl_sck = new UNI_ROYAL_0603WAF2001T5E_package      # 2.0 kohm +/-1 %, 0603
+    r_fl_sck.1 ~ spi.sclk.line; r_fl_sck.2 ~ flow_sck_l
+    r_fl_mosi = new UNI_ROYAL_0603WAF2001T5E_package     # 2.0 kohm +/-1 %, 0603
+    r_fl_mosi.1 ~ spi.mosi.line; r_fl_mosi.2 ~ flow_mosi_l
+    r_fl_miso = new UNI_ROYAL_0603WAF2001T5E_package     # 2.0 kohm +/-1 %, 0603
+    r_fl_miso.1 ~ flow_miso_l; r_fl_miso.2 ~ spi.miso.line
+    r_fl_cs = new UNI_ROYAL_0603WAF4701T5E_package       # 4.7 kohm +/-1 %, 0603
+    r_fl_cs.1 ~ flow_cs.line; r_fl_cs.2 ~ flow_cs_l
+    r_fl_int = new UNI_ROYAL_0603WAF1001T5E_package      # 1 kohm +/-1 %, 0603
+    r_fl_int.1 ~ flow_int_l; r_fl_int.2 ~ flow_int.line
+    r_fl_cs_pu = new UNI_ROYAL_0603WAF1003T5E_package    # 100 kohm +/-1 %, 0603: FLOW_CS pull-up to AON
+    r_fl_cs_pu.1 ~ power_3v3.hv; r_fl_cs_pu.2 ~ flow_cs.line
+
+    # Bumper switches: TI DRV5032FA (push-pull, omnipolar, 20 Hz, SOT-23 DBZ: pin 1 VCC, 2 OUT, 3 GND; HALL Table 4-1, 5-1) on a lead,
+    #   one per side. Connector: 1 +3V3_SNS, 2 GND, 3 OUT. Magnetic thresholds (HALL 6.6, FA): BOP +/-1.5 min, +/-3 typ, +/-4.8 max mT;
+    #   BRP +/-0.5 / +/-1.5 / +/-3 mT; hysteresis 0.8 / 1.5 / 3 mT; either pole works. Output low = magnet present = bumper pressed.
+    #   Push-pull chosen: no leakage path through a pull-up while low (HALL 8.1.1), no pull-up part, VOH >= VCC - 0.35 V at 1 mA,
+    #   VOL <= 0.3 V at 1 mA (6.5); average current 1.3 uA at 1.8 V / 1.6 uA typ at 3 V / 3.5 uA max (6.5, 20 Hz version).
+    #   Sampling period 27..75 ms for the 20 Hz versions (6.5: tS 50 ms typ): the bumper reports a hit up to 75 ms late. The only 80 Hz
+    #   version (DG, 12.5 ms) is X2SON only and has two outputs; the 5 Hz FB would be 117..286 ms.
+    #   The lead needs 0.1 uF at the sensor (HALL pin table: "TI recommends ... at least 0.1 uF") and the lead's other end here.
+    #   Output must not exceed VCC + 0.3 V (HALL 6.1): the line is therefore NOT pulled up to AON, only to SNS (no pull-up at all).
+    #   Fail-safe: a 100 k pull-down on the lead side makes a broken OUT wire read LOW = "pressed" (a high would hide a hit);
+    #   cost 33 uA per lead while the output is high. With SNS off, both lines read low: the supervisor must ignore them.
+    #   Lead protection: 1 k series + 1 nF to GND at the board (corner 160 kHz) and one TPD4E001 channel on the lead side (below).
+    #   A short of OUT to the battery rail is NOT survived by anything here.
+    bump_l_lead = new Electrical
+    bump_r_lead = new Electrical
+    j_bl = new JST_BM03B_SRSS_TB_LF__SN_package
+    j_bl.1 ~ power_sns.hv; j_bl.2 ~ power_3v3.lv; j_bl.3 ~ bump_l_lead; j_bl.4 ~ power_3v3.lv; j_bl.5 ~ power_3v3.lv
+    j_br = new JST_BM03B_SRSS_TB_LF__SN_package
+    j_br.1 ~ power_sns.hv; j_br.2 ~ power_3v3.lv; j_br.3 ~ bump_r_lead; j_br.4 ~ power_3v3.lv; j_br.5 ~ power_3v3.lv
+    r_bl_pd = new UNI_ROYAL_0603WAF1003T5E_package       # 100 kohm +/-1 %, 0603
+    r_bl_pd.1 ~ bump_l_lead; r_bl_pd.2 ~ power_3v3.lv
+    r_br_pd = new UNI_ROYAL_0603WAF1003T5E_package       # 100 kohm +/-1 %, 0603
+    r_br_pd.1 ~ bump_r_lead; r_br_pd.2 ~ power_3v3.lv
+    r_bl = new UNI_ROYAL_0603WAF1001T5E_package          # 1 kohm +/-1 %, 0603
+    r_bl.1 ~ bump_l_lead; r_bl.2 ~ bump_l.line
+    r_br = new UNI_ROYAL_0603WAF1001T5E_package          # 1 kohm +/-1 %, 0603
+    r_br.1 ~ bump_r_lead; r_br.2 ~ bump_r.line
+    c_bl = new YAGEO_CC0603KRX7R9BB102_package           # 1 nF +/-10 %, 50 V, X7R, 0603
+    c_bl.1 ~ bump_l.line; c_bl.2 ~ power_3v3.lv
+    c_br = new YAGEO_CC0603KRX7R9BB102_package           # 1 nF +/-10 %, 50 V, X7R, 0603
+    c_br.1 ~ bump_r.line; c_br.2 ~ power_3v3.lv
+
+    # ------------------------------------------------------------------------------------------------------
+    # 6. ESD / lead protection: one TI TPD4E001DBVR (C465736, SOT-23-6, 4 channels, 1.5 pF, IEC 61000-4-2 +/-8 kV contact, +/-15 kV air;
+    #    ESD 5.3; IO voltage -0.3 .. VCC + 0.3 V, 5.1; leakage 1 nA max) with VCC on +3V3_SNS, on the four most exposed lead lines:
+    #    BUMP_L and BUMP_R (lead side, bumper band at the shell) and BARO_D_SDA / BARO_D_SCL (duct lead). The steering diodes make the
+    #    lead side sit between GND and SNS + 0.3 V: every lead-side net here is at most at SNS level (pull-ups go to SNS, the hall output
+    #    is VCC-referenced), so none of them conducts in normal use, also when SNS is off (the nets are then at 0 V).
+    #    Others (TOF, drop, flow leads): inside the body, 5..15 cm: series resistors only where listed (SPI, INT, LPN); I2C channels
+    #    have NO series resistor (it would eat VOL margin: 3 mA * 100 ohm = 0.3 V) and no TVS: UNVERIFIED that this is enough.
+    # ------------------------------------------------------------------------------------------------------
+    u5 = new Texas_Instruments_TPD4E001DBVR_package
+    u5.VCC ~ power_sns.hv
+    u5.GND ~ power_3v3.lv
+    u5.IO1 ~ bump_l_lead
+    u5.IO2 ~ bump_r_lead
+    u5.IO3 ~ baro_d_sda
+    u5.IO4 ~ baro_d_scl
+    c_esd = new YAGEO_CC0603KRX7R9BB104_package          # 100 nF +/-10 %, 50 V, X7R, 0603: ESD array VCC (ESD data sheet: "bypass VCC ... 0.1 uF")
+    c_esd.1 ~ power_sns.hv; c_esd.2 ~ power_3v3.lv

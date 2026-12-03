@@ -1,0 +1,54 @@
+#pragma experiment("TRAITS")
+
+import is_atomic_part
+import has_designator_prefix
+import has_part_picked
+
+# Hand-made component: Seeed Studio XIAO ESP32S3 Sense, soldered flat on its castellated edge pads
+# (and the lands for its bottom pads). The footprint is XIAO-ESP32-S3-Sense-SMD.kicad_mod, written by a small
+# script (listed in the report) from Seeed's official footprint
+# XIAO-ESP32-S3-SMD (New_XIAO_Series_Footprints.zip, XIAO ESP32-S3 Series Datasheet 26.11.3 section 7.4, Table 7-4),
+# with courtyard, silk, fab outline and the antenna-end drawing added. The symbol is a stand-in (R.kicad_sym,
+# copied next to parts.ato): the part is a netlist item here, the symbol is never drawn.
+# has_part_picked is only here so that ato hands out a designator (U..) and gets through the BOM step;
+# supplier_partno is NOT a real supplier number (Seeed SKU 113991114 is XIAO ESP32S3 Sense, per the datasheet's SKU table;
+# not re-checked).
+#
+# Pad numbers and names (Seeed symbol XIAO-ESP32-S3-SMD, pin numbers 1..25, and datasheet Table 3-2):
+#   1 D0 (GPIO1)   2 D1 (GPIO2)   3 D2 (GPIO3, strapping: JTAG source)   4 D3 (GPIO4)   5 D4 (GPIO5, SDA)   6 D5 (GPIO6, SCL)
+#   7 D6 (GPIO43, U0TXD)         8 D7 (GPIO44, U0RXD)      9 D8 (GPIO7, SCK)   10 D9 (GPIO8, MISO)   11 D10 (GPIO9, MOSI)
+#   12 3V3 (output of the module's regulator)   13 GND   14 5V (VBUS)
+#   bottom lands: 15 MTDI (GPIO41)  16 MTDO (GPIO40)  17 EN  18 GND  19 MTMS (GPIO42)  20 MTCK (GPIO39)  21 USB D-  22 USB D+
+#                 23 BAT+  24 BAT- (GND)  25 thermal pad (GND copper under the ESP32-S3: checked in Seeed's PCB file)
+
+component XiaoEsp32s3Sense:
+    """Seeed Studio XIAO ESP32S3 Sense module, 21 x 17.8 mm, castellated pads, 14 edge pads and 11 bottom lands."""
+    trait is_atomic_part<manufacturer="Seeed Studio", partnumber="XIAO ESP32S3 Sense", footprint="XIAO-ESP32-S3-Sense-SMD.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="U">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="XIAO ESP32S3 Sense", manufacturer="Seeed Studio", partno="XIAO ESP32S3 Sense">
+
+    signal D0 ~ pin 1
+    signal D1 ~ pin 2
+    signal D2 ~ pin 3
+    signal D3 ~ pin 4
+    signal D4 ~ pin 5
+    signal D5 ~ pin 6
+    signal D6 ~ pin 7
+    signal D7 ~ pin 8
+    signal D8 ~ pin 9
+    signal D9 ~ pin 10
+    signal D10 ~ pin 11
+    signal V3V3 ~ pin 12
+    signal GND ~ pin 13
+    GND ~ pin 18
+    GND ~ pin 24
+    GND ~ pin 25
+    signal VBUS ~ pin 14
+    signal MTDI ~ pin 15
+    signal MTDO ~ pin 16
+    signal EN ~ pin 17
+    signal MTMS ~ pin 19
+    signal MTCK ~ pin 20
+    signal USB_DN ~ pin 21
+    signal USB_DP ~ pin 22
+    signal BAT_P ~ pin 23

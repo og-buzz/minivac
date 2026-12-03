@@ -14,6 +14,11 @@ Part definitions, footprints, symbols and 3D models used by the atopile board. T
 | `SOT-583-8.kicad_mod`             | `Package_TO_SOT_SMD.pretty/` (unchanged, `cmp`) | `Texas_Instruments_TPS62933DRLR/` (U1, U5) |
 | `VSONP-8-1EP_5x6_P1.27mm.kicad_mod` | `Package_SON.pretty/` (unchanged, `cmp`); pads S = 1, G = 2, D = 3 | `Texas_Instruments_CSD17581Q5A/` (Q2, Q3) |
 | `USB_C_Receptacle_HRO_TYPE-C-31-M-12.kicad_mod` | `Connector_USB.pretty/` (unchanged, `cmp`); pads A1..B12, shell `S1` | `Korean_Hroparts_Elec_TYPE_C_31_M_12/` (J1) |
+| `AMASS_XT30PW-M_1x02_P2.50mm_Horizontal.kicad_mod` | `Connector_AMASS.pretty/` (unchanged, `cp`); pad 1 = "-", pad 2 = "+" by its silkscreen (UNVERIFIED against AMASS's drawing) | `Xt30PwM` in `parts.ato` (pack power connector, J3) |
+| `Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical.kicad_mod` | `Connector.pretty/` (unchanged) | `TagConnectTC2030` in `supervisor_parts.ato` (debug connector, no part to buy) |
+| `SOT-23.kicad_mod` (inside `Alpha___Omega_Semicon_AO3400A/`) | stock KiCad `Package_TO_SOT_SMD.pretty/SOT-23` | the AO3400A folder (supervisor's edit; the supplier's footprint and model are gone) |
+| `LQFP-64_10x10mm_P0.5mm.kicad_mod` (inside `STMicroelectronics_STM32G0B1RET6/`) | stock KiCad `Package_QFP.pretty/` | the supervisor MCU (U12) |
+| `TSSOP-24_4.4x7.8mm_P0.65mm.kicad_mod` (inside `Texas_Instruments_TCA9548APWR/`), `JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical.kicad_mod` (inside `JST_BM04B_SRSS_TB_LF__SN/`) | stock KiCad libraries | the I2C switch, the 4-pin sensor connectors |
 | `R.kicad_sym`                     | `Device:R` of the KiCad 9.0.8 symbol library, extracted to its own file | stand-in symbol of `MountHoleM3` (the hole has no pads; the symbol is never drawn) |
 
 Licence: the KiCad libraries are CC-BY-SA 4.0 with an exception. The wording from the Debian packages
@@ -62,5 +67,23 @@ Folders for the protector, monitor, charge input and charger blocks (BQ77915, IN
 The designator prefix is a trait line in each part's `.ato` (`trait has_designator_prefix<prefix="...">`) and is the one place where a part's reference letter can be changed: the shunt (`Milliohm_HoLLR1206_1W_5mR_1`) is `R`,
 the three JST connectors and the USB-C receptacle are `J`. The edit survives builds (rebuild with `ato build --no-keep-designators`); it is lost if the part is created again.
 
-New since the review fixes: `Texas_Instruments_TVS2200DRVR/` (surge clamp, EasyEDA C523793), `Texas_Instruments_ESD2CAN24DBZRQ1/` (CC ESD diode, two channels, EasyEDA C5736151; the part file is edited by hand: pins 1 and 2 are separate signals IO1, IO2), `UNI_ROYAL_0603WAF3652T5E/` (36.5 kohm, C23029, ILIM_HIZ divider); `Littelfuse_SMBJ20A/`, `Nexperia_PESD24VS1UB_115/` (datasheet not obtainable) and `UNI_ROYAL_0603WAF4702T5E/` were removed (nothing uses them).
+New since the review fixes: `Texas_Instruments_TVS2200DRVR/` (surge clamp, EasyEDA C523793), `Texas_Instruments_ESD2CAN24DBZRQ1/` (CC ESD diode, two channels, EasyEDA C5736151; the part file is edited by hand: pins 1 and 2 are separate signals IO1, IO2), `UNI_ROYAL_0603WAF3652T5E/` (36.5 kohm, C23029, ILIM_HIZ divider); `Littelfuse_SMBJ20A/`, `Nexperia_PESD24VS1UB_115/` (datasheet not obtainable) and `UNI_ROYAL_0603WAF4702T5E/` were removed then (nothing used them; the 47 k part was made again by the control-side integration).
 The pin maps of the CSD17581Q5A and the USB-C receptacle were rewritten by hand for the stock pad names (comments in the files); they are not touched by builds (NOTES.md).
+
+## Folders added by the control-side integration
+
+From the motor drive: `Texas_Instruments_DRV8231ADDAR/`, `NCC_EMVE250ARA101MF80G/` (100 uF bulk capacitor, 8 mm tall), `JST_SM06B_SRSS_TB_LF__SN/`, `UNI_ROYAL_0603WAF1501T5E/`, `YAGEO_CC0603JRX7R9BB103/`.
+From sensing: `Texas_Instruments_TPS22917DBVR/`, `Texas_Instruments_TCA9548APWR/`, `Texas_Instruments_TPD4E001DBVR/`, `STMicroelectronics_LSM6DSVTR/`, `STMicroelectronics_LPS27HHWTR/`, `JST_BM03B_SRSS_TB_LF__SN/`, `JST_BM04B_...`, `JST_BM06B_...`, `JST_BM07B_...`, `YAGEO_CC0603KRX7R9BB102/`.
+From vision and fan: `COILANK_INTERNATIONAL_APS0650M6R8A/` (6.8 uH), `MDD_SS14/`, `Texas_Instruments_SN74LVC1G17DBVR/`, `JST_B3B_XH_A_LF__SN/`, `UNI_ROYAL_0603WAF5232T5E/`, `Alpha___Omega_Semicon_AO3400A/` (see below), and the hand-made `vision_parts.ato` with `XIAO-ESP32-S3-Sense-SMD.kicad_mod`.
+From the supervisor: `STMicroelectronics_STM32G0B1RET6/`, `Alpha___Omega_Semicon_AO3400A/`, `Hubei_KENTO_Elec_KT_0603R/`, `Jiangsu_Huaneng_Elec_MLT_8530/`, and the hand-made `supervisor_parts.ato` with the Tag-Connect footprint.
+Made by the integration: `UNI_ROYAL_0603WAF4702T5E/` (47 k, C25819, the CC sense resistors) and `UNI_ROYAL_0603WAF3301T5E/` (3.3 k, C22978, the I2C pull-ups). The XT30 pack connector is hand-made in `parts.ato` (`Xt30PwM`, no folder).
+`JST_B2P_VH_LF__SN/` is now used only by the fan's power connector (the pack has the XT30).
+Where one folder existed in several working copies, the copies were compared with `diff -r`: all identical except `Alpha___Omega_Semicon_AO3400A` (the vision copy keeps the supplier's SOT-23 footprint and model; the supervisor copy, edited to the stock `SOT-23.kicad_mod`, was kept).
+Every connector part already had the designator prefix `J` in all copies (none differed).
+
+Stock KiCad footprints now include the ones above; the footprints that are still the supplier's (EasyEDA) are listed in NOTES.md.
+
+### The XIAO module footprint (vision)
+
+`XIAO-ESP32-S3-Sense-SMD.kicad_mod` is written by `../gen_xiao_fp.py` from the maker's own footprint (Seeed Studio, `XIAO-ESP32-S3-SMD` in New_XIAO_Series_Footprints.zip: pad geometry), with courtyard, silk, fab outline and the antenna-end drawing added.
+The maker's schematic states the licence of that footprint as CC BY-SA 4.0 (as reported by the vision author). Treat the file, and the generated footprint derived from it, as CC BY-SA 4.0 (attribution: Seeed Studio, share-alike) until the licence is confirmed with the maker.

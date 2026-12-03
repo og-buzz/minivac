@@ -1,0 +1,21 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Texas_Instruments_TPS22917DBVR_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C2681320", date="2026-12-03T16:28:01.704644+00:00", checksum="e37c38dfe573f4211339609f6931a78088f31a438532aebb44cb62b3ba38dcf8">
+
+    trait is_atomic_part<manufacturer="Texas Instruments", partnumber="TPS22917DBVR", footprint="SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR.kicad_mod", symbol="TPS22917DBVR.kicad_sym", model="SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C2681320", manufacturer="Texas Instruments", partno="TPS22917DBVR">
+    trait has_designator_prefix<prefix="U">
+
+    # pins
+    signal CT ~ pin 4
+    signal GND ~ pin 2
+    signal ON ~ pin 3
+    signal QOD ~ pin 5
+    signal VIN ~ pin 1
+    signal VOUT ~ pin 6

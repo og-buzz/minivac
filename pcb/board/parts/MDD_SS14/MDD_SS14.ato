@@ -1,0 +1,19 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component MDD_SS14_package:
+    """SS14"""
+
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C2480", date="2026-12-03T16:29:56.293029+00:00", checksum="d7ebe4e30a3f1c2791f7e52553e5423f2fbe974d53cab79df5ccec7f2e121c5b">
+
+    trait is_atomic_part<manufacturer="MDD", partnumber="SS14", footprint="SMA_L4.2-W2.6-LS5.0-RD_1.kicad_mod", symbol="SS14.kicad_sym", model="SMA_L4.2-W2.6-LS5.0-RD_1.STEP">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C2480", manufacturer="MDD", partno="SS14">
+    trait has_designator_prefix<prefix="D">
+
+    # pins
+    signal A ~ pin 2
+    signal K ~ pin 1

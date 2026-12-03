@@ -1,0 +1,126 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import Electrical
+
+# Switched 5 V rail for the vision processor (`+5V_VIS`).
+#
+# WHY IT EXISTS: Seeed forbids supplying the XIAO ESP32S3 at its 3V3 pad ("The 3V3 pin is a
+# regulated output from the on-board DC-DC converter and shall not be used as an external power
+# input", XIAO ESP32-S3 Series Datasheet 26.11.3, section 8.1.1; also Table 4-1 "Output only - do not
+# apply external voltage" and section 4.3.1 "do not use the 3V3 pin as a power input"). The only
+# documented supply besides USB and the battery pads is 5 V at the VBUS pad through a Schottky diode
+# (section 4.3.1). This board had no 5 V rail, so this module makes one. It is the same TPS62933 design as
+# regulator_3v3.ato with the 5 V values of the datasheet; the 3.3 V switched rail `+3V3_VIS` of
+# that file is then not needed by the vision processor (see the report; it can stay as a spare, or the
+# real project can drop it).
+#
+# Source for every external value: TI TPS62933 datasheet SLUSEA4D (rev. Aug 2022),
+# https://www.ti.com/lit/ds/symlink/tps62933.pdf, referred to as "DS".
+# Design point: VIN 8..14 V (3S pack 9.0..12.6 V), VOUT 5.0 V, IOUT about 0.4 A (Seeed: 347 mA peak from 5 V
+# with the camera streaming, XIAO ESP32-S3 Series datasheet 26.11.3 and wiki), fsw 500 kHz (RT floating, DS Table 9-1).
+#
+# Every part is a ready-made component from parts/ (no network, no sign-in at build time). Pins of a two-pin
+# part are `.1` and `.2`. No net names are set here: main.ato names the nets of the instance.
+
+from "parts/Texas_Instruments_TPS62933DRLR/Texas_Instruments_TPS62933DRLR.ato" import Texas_Instruments_TPS62933DRLR_package
+from "parts/COILANK_INTERNATIONAL_APS0650M6R8A/COILANK_INTERNATIONAL_APS0650M6R8A.ato" import COILANK_INTERNATIONAL_APS0650M6R8A_package
+from "parts/Samsung_Electro_Mechanics_CL31A106KAHNNNE/Samsung_Electro_Mechanics_CL31A106KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+from "parts/Samsung_Electro_Mechanics_CL31A226KAHNNNE/Samsung_Electro_Mechanics_CL31A226KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A226KAHNNNE_package
+from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
+from "parts/YAGEO_CC0603JRX7R9BB333/YAGEO_CC0603JRX7R9BB333.ato" import YAGEO_CC0603JRX7R9BB333_package
+from "parts/UNI_ROYAL_0603WAF0000T5E/UNI_ROYAL_0603WAF0000T5E.ato" import UNI_ROYAL_0603WAF0000T5E_package
+from "parts/UNI_ROYAL_0603WAF1002T5E/UNI_ROYAL_0603WAF1002T5E.ato" import UNI_ROYAL_0603WAF1002T5E_package
+from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
+from "parts/UNI_ROYAL_0603WAF5232T5E/UNI_ROYAL_0603WAF5232T5E.ato" import UNI_ROYAL_0603WAF5232T5E_package
+
+module Regulator5VSwitched:
+    """
+    TPS62933 buck, 8..14 V in, 5.0 V out, 0.4 A used (the IC is rated 3 A), OFF unless `enable` is driven high.
+
+    Interface:
+      power_in   battery side (VSYS); power_in.hv = VSYS, power_in.lv = ground
+      power_out  5 V rail; power_out.lv is the same ground
+      enable     plain net on the EN pin, with a 100 k pull-down: the rail is off when it floats
+                 (same arithmetic as Regulator3V3Switched: EN pull-up current 0.7 uA typ x 100 k = 0.07 V,
+                 below VEN_FALL min 1.1 V, DS section 8.5). Drive it from 3.3 V logic (EN max 5.5 V, DS 8.3).
+    Internal nets for naming from outside: sw, bst, bst_cap_node, fb, ss, rt, enable.
+    """
+    power_in = new ElectricPower
+    power_out = new ElectricPower
+    enable = new Electrical
+
+    power_in.lv ~ power_out.lv
+
+    sw = new Electrical
+    bst = new Electrical
+    bst_cap_node = new Electrical
+    fb = new Electrical
+    ss = new Electrical
+    rt = new Electrical     # RT pin alone, so that it gets a readable name from main.ato
+
+    # U1: TI TPS62933DRLR, LCSC C3200405, SOT-583-8, buck 3.8..30 V in, 3 A
+    u1 = new Texas_Instruments_TPS62933DRLR_package
+    u1.VIN ~ power_in.hv
+    u1.GND ~ power_in.lv
+    u1.SW ~ sw
+    u1.BST ~ bst
+    u1.FB ~ fb
+    u1.SS ~ ss
+    u1.EN ~ enable
+    u1.RT ~ rt
+    # RT left open: 500 kHz (DS Table 9-1, "Floating")
+
+    # Input capacitors, DS 10.2.2.9 / Figure 10-1: 2 x 10 uF + 100 nF at VIN, rated above 14 V.
+    # cin1, cin2: Samsung CL31A106KAHNNNE, C9807, 1206, 10 uF +/-10 %, 25 V, X5R
+    cin1 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    cin2 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    # cin_hf: YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF +/-10 %, 50 V, X7R
+    cin_hf = new YAGEO_CC0603KRX7R9BB104_package
+    power_in.hv ~ cin1.1; cin1.2 ~ power_in.lv
+    power_in.hv ~ cin2.1; cin2.2 ~ power_in.lv
+    power_in.hv ~ cin_hf.1; cin_hf.2 ~ power_in.lv
+
+    # Inductor: DS Table 10-2, VOUT 5 V, fsw 500 kHz -> 6.8 uH (typical effective COUT 20 uF, minimum 10 uF).
+    # Cross-check with DS Eq. 16 for 3 A, K = 0.4, VIN 14 V: L >= (14-5)/(500k*0.4*3) * 5/14 = 5.4 uH, so 6.8 uH is right.
+    # Ripple at 0.4 A load, VIN 14 V: dI = 5 V * (1 - 5/14) / (6.8 uH * 500 kHz) = 0.95 A peak to peak.
+    # l1: COILANK APS0650M6R8A, C47327218, 7.7 x 6.6 mm, 6.8 uH +/-20 %. The supplier line reads
+    #     "41 mohm 5.5 A 6.8 uH 7.07 A": read as DCR 41 mohm, Isat 5.5 A, Irms 7.07 A (same family as the 4.7 uH part, whose sheet
+    #     gives Isat at -40 % L). UNVERIFIED: Isat 5.5 A is 0.3 A under the 5.8 A maximum high-side current limit that DS 10.2.2.7
+    #     asks the inductor to exceed; at 0.4 A load the peak is 0.9 A and the limit is only reached in a fault.
+    l1 = new COILANK_INTERNATIONAL_APS0650M6R8A_package
+    sw ~ l1.1; l1.2 ~ power_out.hv
+
+    # Bootstrap, DS 10.2.2.5: 0.1 uF X5R or better, >= 16 V, plus a resistor below 10 ohm (Figure 10-1: 0 ohm).
+    # cbst: YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF, 50 V, X7R; rbst: UNI-ROYAL 0603WAF0000T5E, C21189, 0603, 0 ohm
+    cbst = new YAGEO_CC0603KRX7R9BB104_package
+    rbst = new UNI_ROYAL_0603WAF0000T5E_package
+    bst ~ rbst.1; rbst.2 ~ bst_cap_node
+    bst_cap_node ~ cbst.1; cbst.2 ~ sw
+
+    # Soft start, DS 10.2.2.4: 33 nF gives about 5 ms (minimum 6.8 nF, SS must not float).
+    # css: YAGEO CC0603JRX7R9BB333, C327162, 0603, 33 nF +/-5 %, 50 V, X7R
+    css = new YAGEO_CC0603JRX7R9BB333_package
+    ss ~ css.1; css.2 ~ power_in.lv
+
+    # Feedback divider, DS Eq. 14 with RFBB = 10 k: RFBT = (5 - 0.8) / 0.8 * 10 k = 52.5 k (DS Table 10-2 lists 52.5 k / 10.0 k).
+    # 52.3 k (E96) gives VOUT = 0.8 V * (1 + 52.3 k / 10 k) = 4.984 V ideal; with VREF +/-2 % and 1 % resistors 4.83 to 5.14 V,
+    # below the 6.0 V absolute maximum of the XIAO's VBUS pad (Seeed Table 6-1: VUSB max +6.0 V) and its regulator's 5.5 V input maximum (Table 4-4).
+    # rfbt: UNI-ROYAL 0603WAF5232T5E, C23198, 0603, 52.3 kohm +/-1 %, 100 mW (supplier stock was 2 pieces when made: pick an equal part for production)
+    # rfbb: UNI-ROYAL 0603WAF1002T5E, C25804, 0603, 10 kohm +/-1 %, 100 mW
+    rfbt = new UNI_ROYAL_0603WAF5232T5E_package
+    rfbb = new UNI_ROYAL_0603WAF1002T5E_package
+    power_out.hv ~ rfbt.1; rfbt.2 ~ fb
+    fb ~ rfbb.1; rfbb.2 ~ power_out.lv
+
+    # Output capacitors, DS 10.2.2.8 and Table 10-2: 5 V / 500 kHz wants 20 uF typical, 10 uF minimum EFFECTIVE.
+    # 2 x 22 uF 25 V X5R 1206 lose roughly a third at 5 V (not checked against the Samsung curve: UNVERIFIED), leaving about 30 uF.
+    # cout1, cout2: Samsung CL31A226KAHNNNE, C12891, 1206, 22 uF +/-10 %, 25 V, X5R
+    cout1 = new Samsung_Electro_Mechanics_CL31A226KAHNNNE_package
+    cout2 = new Samsung_Electro_Mechanics_CL31A226KAHNNNE_package
+    power_out.hv ~ cout1.1; cout1.2 ~ power_out.lv
+    power_out.hv ~ cout2.1; cout2.2 ~ power_out.lv
+
+    # EN pull-down: UNI-ROYAL 0603WAF1003T5E, C25803, 0603, 100 kohm +/-1 %, 100 mW
+    rpd = new UNI_ROYAL_0603WAF1003T5E_package
+    enable ~ rpd.1; rpd.2 ~ power_out.lv

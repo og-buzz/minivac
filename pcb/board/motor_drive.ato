@@ -1,0 +1,290 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import Electrical
+
+# Every part is a ready-made component from parts/ (made once with `ato create part`),
+# so a build needs neither the network nor the atopile sign-in.
+from "parts/Texas_Instruments_DRV8231ADDAR/Texas_Instruments_DRV8231ADDAR.ato" import Texas_Instruments_DRV8231ADDAR_package
+from "parts/Littelfuse_0451005_MRL/Littelfuse_0451005_MRL.ato" import Littelfuse_0451005_MRL_package
+from "parts/NCC_EMVE250ARA101MF80G/NCC_EMVE250ARA101MF80G.ato" import NCC_EMVE250ARA101MF80G_package
+from "parts/Samsung_Electro_Mechanics_CL31A106KAHNNNE/Samsung_Electro_Mechanics_CL31A106KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
+from "parts/YAGEO_CC0603JRX7R9BB103/YAGEO_CC0603JRX7R9BB103.ato" import YAGEO_CC0603JRX7R9BB103_package
+from "parts/UNI_ROYAL_0603WAF1001T5E/UNI_ROYAL_0603WAF1001T5E.ato" import UNI_ROYAL_0603WAF1001T5E_package
+from "parts/UNI_ROYAL_0603WAF1002T5E/UNI_ROYAL_0603WAF1002T5E.ato" import UNI_ROYAL_0603WAF1002T5E_package
+from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
+from "parts/UNI_ROYAL_0603WAF1501T5E/UNI_ROYAL_0603WAF1501T5E.ato" import UNI_ROYAL_0603WAF1501T5E_package
+from "parts/UNI_ROYAL_0603WAF4701T5E/UNI_ROYAL_0603WAF4701T5E.ato" import UNI_ROYAL_0603WAF4701T5E_package
+from "parts/JST_SM06B_SRSS_TB_LF__SN/JST_SM06B_SRSS_TB_LF__SN.ato" import JST_SM06B_SRSS_TB_LF__SN_package
+from "parts/JST_S2B_PH_K_S_LF__SN/JST_S2B_PH_K_S_LF__SN.ato" import JST_S2B_PH_K_S_LF__SN_package
+
+# =====================================================================================
+# Motor drive: three brushed N20 gearmotors (left wheel, right wheel, brush roll), one
+# TI DRV8231A H-bridge each, with hardware current regulation at about 1 A.
+#
+# Datasheets ("DS" and "FUSE DS"):
+#   DS       TI DRV8231A, SLVSFZ8A (November 2021, revised January 2026),
+#            https://www.ti.com/lit/ds/symlink/drv8231a.pdf
+#            Orderable: DRV8231ADDAR, SO PowerPAD (DDA) 8 pins, 3000 on tape and reel,
+#            marking DRV8231A (DS section 11, Packaging Information). It is the "A"
+#            variant with the integrated current mirror (IPROPI pin), DS Table 4-1.
+#            The WSON variant DRV8231ADSGR has the same pinout (DS Figure 5-2) but
+#            RthetaJA 66.5 instead of 42.8 C/W (DS 6.4); the HSOP is used for the heat.
+#   FUSE DS  Littelfuse 451/453 series very fast-acting fuse, revised 08/23/21,
+#            https://www.littelfuse.com/products/fuses/surface-mount-fuses/nano-2-fuses/451.aspx
+#            (read from the CERN-hosted copy of that datasheet): 0451005.MRL = 5 A, 125 V,
+#            nominal cold resistance 0.0125 ohm (measured at 10 % of rated current, 25 C),
+#            nominal melting I2t 5.566 A2s (at 8 ms); opening time 4 hours minimum at
+#            100 % and 5 s maximum at 200 % of rating.
+#   Motor    The motor is not on this board. The pinout of the drive-motor connector was
+#            matched to the BJ-N20-12-1000 encoder motor (12 V, stall 0.7 A, 7 pulses per
+#            revolution per channel, encoder 3.3 / 5 V, cable SH1.0-6P), specification
+#            sheet hosted by SparkFun (28633_datasheet_N20_Motor_With_Encoder_and_Cable_pair.pdf).
+#            Other N20 encoder motors order the six wires differently (Olimex MG-12V-DE:
+#            M1, supply, A, B, GND, M2): CHECK THE ORDER AGAINST THE MOTORS ACTUALLY BOUGHT.
+#   The other parts (resistors, capacitors, connectors, electrolytic) were NOT checked against
+#   manufacturer datasheets: value, tolerance and rating are the supplier's description line
+#   printed by `ato create part`.
+#
+# Net names: none are set here (the channel module is used three times); main.ato names the nets.
+# =====================================================================================
+
+
+module MotorChannel:
+    """
+    One DRV8231A with its decoupling, its current-regulation reference and sense parts,
+    the input pull-downs and the filter of the current reading.
+
+    Interface (all Electrical nodes, named from main.ato):
+      vm, gnd     motor supply (VMOT) and ground
+      vref        current-regulation reference, 2.245 V from the divider in MotorDrive (shared)
+      in1, in2    logic inputs, each with 100 kohm to ground
+      out1, out2  H-bridge outputs (MOT_x_A = OUT1, MOT_x_B = OUT2)
+      ipropi      current-mirror output node: RIPROPI to ground, before the filter
+      isns        filtered reading for the supervisor's ADC
+    """
+    vm = new Electrical
+    gnd = new Electrical
+    vref = new Electrical
+    in1 = new Electrical
+    in2 = new Electrical
+    out1 = new Electrical
+    out2 = new Electrical
+    ipropi = new Electrical
+    isns = new Electrical
+
+    # U: TI DRV8231ADDAR, LCSC C5218849, SO PowerPAD-8 (DDA), pins as DS Table 5-1:
+    # 1 IPROPI, 2 IN2, 3 IN1, 4 VREF, 5 VM, 6 OUT1, 7 GND, 8 OUT2, thermal pad (9) = GND ("Connect to board ground").
+    # OUT1 and OUT2 go straight to the motor connector (Table 5-1). Nothing is left open.
+    u = new Texas_Instruments_DRV8231ADDAR_package
+    u.VM ~ vm
+    u.GND ~ gnd
+    u.VREF ~ vref
+    u.IN1 ~ in1
+    u.IN2 ~ in2
+    u.OUT1 ~ out1
+    u.OUT2 ~ out2
+    u.IPROPI ~ ipropi
+
+    # Supply decoupling, DS Table 7-1 (CVM1 0.1 uF low-ESR ceramic VM-rated; CVM2 bulk, section 8.4.1) and
+    # DS Figure 8-1 (0.1 uF + 47 uF at VM in the typical application).
+    # cvm1: YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF +/-10 %, 50 V, X7R (X5R and X7R are recommended, DS 8.5.1)
+    cvm1 = new YAGEO_CC0603KRX7R9BB104_package
+    vm ~ cvm1.1; cvm1.2 ~ gnd
+    # cvm2: Samsung CL31A106KAHNNNE, C9807, 1206, 10 uF +/-10 %, 25 V, X5R. About 4 uF is left at 12.6 V (REVIEW-power.md, DC bias -60 %).
+    # It is the low-ESR part for the switching edges; the electrolytic below holds the charge.
+    cvm2 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    vm ~ cvm2.1; cvm2.2 ~ gnd
+    # cbulk: NCC EMVE250ARA101MF80G, C3008501, aluminium electrolytic SMD D6.3 x L7.7 mm, 100 uF +/-20 %, 25 V, 105 C, 1000 h,
+    # ripple 100 mA at 120 Hz (supplier listing only; ESR and the high-frequency ripple rating are UNVERIFIED: no datasheet could be read).
+    # More than the 47 uF of DS Figure 8-1; the rating is 2x the 12.6 V rail (DS 8.4.1: rating above the operating voltage, for
+    # energy returned by the motor). Polarity: pad 1 = plus (chamfered side of the footprint, curved plate on pin 2 in the symbol):
+    # UNVERIFIED against the manufacturer's drawing.
+    cbulk = new NCC_EMVE250ARA101MF80G_package
+    vm ~ cbulk.1; cbulk.2 ~ gnd
+
+    # VREF decoupling at the pin: 100 nF (good practice, not in the DS; the divider is 3.2 kohm, so about 500 Hz corner).
+    # YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF 50 V X7R
+    cvref = new YAGEO_CC0603KRX7R9BB104_package
+    vref ~ cvref.1; cvref.2 ~ gnd
+
+    # RIPROPI from IPROPI to ground, DS 7.4.2.1 Equation 2: VIPROPI = IPROPI x RIPROPI, IPROPI = (ILS1 + ILS2) x AIPROPI (Eq. 1),
+    # AIPROPI = 1500 uA/A (Table 6.5). 1.5 kohm is the value of the DS typical application (Table 8-1, 8-2).
+    # => 2.25 V per ampere. ITRIP: Equation 3 (see MotorDrive for the arithmetic).
+    # UNI-ROYAL 0603WAF1501T5E, C22843, 0603, 1.5 kohm +/-1 %, 100 mW (1.5 mA x 2.25 V = 3.4 mW at the trip point)
+    ripropi = new UNI_ROYAL_0603WAF1501T5E_package
+    ipropi ~ ripropi.1; ripropi.2 ~ gnd
+
+    # Filter of the reading for the ADC: 10 kohm and 10 nF, corner 1/(2 pi x 10 k x 10 n) = 1.59 kHz. The 10 kohm also limits
+    # the current into the ADC pin if IPROPI ever overshoots VREF (the IPROPI clamp, DS 7.4.2.1, is relative to VREF).
+    # The capacitor sits behind the 10 kohm, not on the IPROPI pin, so the regulation comparator is delayed by only about
+    # RIPROPI x C = 15 us (see MotorDrive notes).
+    # rf: UNI-ROYAL 0603WAF1002T5E, C25804, 0603, 10 kohm +/-1 %
+    rf = new UNI_ROYAL_0603WAF1002T5E_package
+    ipropi ~ rf.1; rf.2 ~ isns
+    # cf: YAGEO CC0603JRX7R9BB103, C115056, 0603, 10 nF +/-5 %, 50 V, X7R
+    cf = new YAGEO_CC0603JRX7R9BB103_package
+    isns ~ cf.1; cf.2 ~ gnd
+
+    # Input pull-downs: 100 kohm to ground on IN1 and IN2. The DS gives an internal 100 kohm pulldown (Table 6.5 RPD, typical only,
+    # Figure 7-9), so both inputs are low with the supervisor in reset or unprogrammed; the external parts make that a
+    # guaranteed value (internal one only "typ"). Result: IN1 = IN2 = 0 = coast / sleep (Table 7-2, 7.5.2).
+    # UNI-ROYAL 0603WAF1003T5E, C25803, 0603, 100 kohm +/-1 %
+    rpd1 = new UNI_ROYAL_0603WAF1003T5E_package
+    in1 ~ rpd1.1; rpd1.2 ~ gnd
+    rpd2 = new UNI_ROYAL_0603WAF1003T5E_package
+    in2 ~ rpd2.1; rpd2.2 ~ gnd
+
+
+module DriveMotorPort:
+    """
+    Six-pin drive-motor connector with the encoder supply decoupling, the encoder pull-ups and the series resistors.
+
+    Connector JST SM06B-SRSS-TB (SH, 1.0 mm pitch, side entry), the mate of the SH1.0-6P cable of the BJ-N20-12-1000.
+    Pin order of that cable (specification sheet): 1 GND (blue), 2 encoder A (green), 3 encoder B (white),
+    4 +3.3 V (yellow), 5 motor - (black), 6 motor + (red). Pins 7 and 8 are the solder tabs, tied to ground.
+    Motor + is OUT1 (MOT_x_A), motor - is OUT2 (MOT_x_B): "forward" (DS Table 7-2: current OUT1 to OUT2) drives current into
+    the red wire. The two wheels face opposite ways, so the firmware reverses one of them.
+
+    Interface: power_sns (+3V3_SNS, the encoder supply; .lv = ground), motor_a, motor_b, enc_a, enc_b (after the series
+    resistor, to the supervisor). Internal node for naming: enc_a_cn, enc_b_cn (at the connector, with the pull-up).
+    """
+    power_sns = new ElectricPower
+    motor_a = new Electrical
+    motor_b = new Electrical
+    enc_a = new Electrical
+    enc_b = new Electrical
+    enc_a_cn = new Electrical
+    enc_b_cn = new Electrical
+
+    # J: JST SM06B-SRSS-TB(LF)(SN), LCSC C160405, 1 A per contact, 50 V, AWG 28 to 32 (supplier listing; JST datasheet not read: UNVERIFIED)
+    j = new JST_SM06B_SRSS_TB_LF__SN_package
+    j.1 ~ power_sns.lv
+    j.2 ~ enc_a_cn
+    j.3 ~ enc_b_cn
+    j.4 ~ power_sns.hv
+    j.5 ~ motor_b
+    j.6 ~ motor_a
+    j.7 ~ power_sns.lv
+    j.8 ~ power_sns.lv
+
+    # Encoder supply decoupling at the connector. YAGEO CC0603KRX7R9BB104, C14663, 100 nF 50 V X7R
+    cenc = new YAGEO_CC0603KRX7R9BB104_package
+    power_sns.hv ~ cenc.1; cenc.2 ~ power_sns.lv
+
+    # Pull-ups on the encoder channels: the output stage of the encoder is not stated on the specification sheet
+    # ("square wave AB phase"): UNVERIFIED. Hall-sensor encoder boards are commonly open-drain or push-pull; a 10 kohm pull-up
+    # to +3V3_SNS is needed for the first and harmless for the second (0.33 mA when the output is low).
+    # UNI-ROYAL 0603WAF1002T5E, C25804, 0603, 10 kohm +/-1 %. The pull-up goes to the rail that powers the encoder, so with
+    # +3V3_SNS off the channels sit at 0 V and nothing flows.
+    rpu_a = new UNI_ROYAL_0603WAF1002T5E_package
+    power_sns.hv ~ rpu_a.1; rpu_a.2 ~ enc_a_cn
+    rpu_b = new UNI_ROYAL_0603WAF1002T5E_package
+    power_sns.hv ~ rpu_b.1; rpu_b.2 ~ enc_b_cn
+
+    # Series resistors, connector side to the supervisor pin: 1 kohm limits the current into the pin's protection diodes
+    # (cable ESD, a wire touching 12 V: (12 - 3.3) V / 1 k = 8.7 mA, within the usual 5..25 mA clamp limit; the supervisor's
+    # limit is UNVERIFIED as its datasheet is not chosen). With the pull-up the divider is 10 k / 1 k, no level shift to speak of
+    # (the supervisor input is a high-impedance logic input).
+    # UNI-ROYAL 0603WAF1001T5E, C21190, 0603, 1 kohm +/-1 %
+    rs_a = new UNI_ROYAL_0603WAF1001T5E_package
+    enc_a_cn ~ rs_a.1; rs_a.2 ~ enc_a
+    rs_b = new UNI_ROYAL_0603WAF1001T5E_package
+    enc_b_cn ~ rs_b.1; rs_b.2 ~ enc_b
+
+
+module MotorDrive:
+    """
+    Motor drive block: motor fuse, bulk capacitance, three DRV8231A, two 6-pin drive-motor connectors, one 2-pin brush connector.
+
+    Interface:
+      power_sys   VSYS (hv) and GND (lv): 9 to 12.6 V from the power path
+      power_sns   +3V3_SNS: encoder supply (switched sensor rail)
+      power_3v3   +3V3_AON: current-regulation reference divider
+      mot_l_in1, mot_l_in2, mot_r_in1, mot_r_in2, mot_b_in1, mot_b_in2   logic inputs (100 kohm pull-down each)
+      mot_l_isns, mot_r_isns, mot_b_isns                                 analogue outputs, 2.25 V per ampere, 1.59 kHz low-pass
+      enc_l_a, enc_l_b, enc_r_a, enc_r_b                                 encoder channels, 1 kohm in series, 10 kohm pull-up
+    Internal nets for naming from main.ato: vmot, vref, mot_l_a, mot_l_b, mot_r_a, mot_r_b, mot_b_a, mot_b_b,
+      ch_l.ipropi, ch_r.ipropi, ch_b.ipropi, port_l.enc_a_cn, port_l.enc_b_cn, port_r.enc_a_cn, port_r.enc_b_cn.
+    """
+    power_sys = new ElectricPower
+    power_sns = new ElectricPower
+    power_3v3 = new ElectricPower
+    power_sys.lv ~ power_sns.lv
+    power_sys.lv ~ power_3v3.lv
+
+    vmot = new Electrical
+    vref = new Electrical
+    mot_l_a = new Electrical
+    mot_l_b = new Electrical
+    mot_r_a = new Electrical
+    mot_r_b = new Electrical
+    mot_b_a = new Electrical
+    mot_b_b = new Electrical
+    mot_l_in1 = new Electrical
+    mot_l_in2 = new Electrical
+    mot_r_in1 = new Electrical
+    mot_r_in2 = new Electrical
+    mot_b_in1 = new Electrical
+    mot_b_in2 = new Electrical
+    mot_l_isns = new Electrical
+    mot_r_isns = new Electrical
+    mot_b_isns = new Electrical
+    enc_l_a = new Electrical
+    enc_l_b = new Electrical
+    enc_r_a = new Electrical
+    enc_r_b = new Electrical
+
+    # ---- Motor fuse, VSYS to VMOT, ahead of the bulk capacitors (so a shorted capacitor or driver opens it) ----
+    # F: Littelfuse 0451005.MRL, LCSC C48467, 2410 (6.1 x 2.6 mm), very fast acting, 5 A, 125 V.
+    # FUSE DS: 12.5 mohm nominal cold resistance (at 0.5 A), 5.566 A2s, 100 % for 4 h minimum, 200 % within 5 s.
+    # Worst case load: three motors in current regulation at 1.0 A (+10 % tolerance) = 3.3 A = 66 % of rating, drop 3.3 A x 12.5 mohm
+    # = 41 mV (more when the fuse is warm). UNVERIFIED: the derating curve of the datasheet was not read; 66 % is under the usual 75 %.
+    f1 = new Littelfuse_0451005_MRL_package
+    power_sys.hv ~ f1.1; f1.2 ~ vmot
+
+    # ---- Reference for the current regulation, DS 7.4.2.2 Equation 3: ITRIP x AIPROPI = VVREF / RIPROPI ----
+    # VVREF = 3.3 V x 10 k / (4.7 k + 10 k) = 2.245 V (inside the 0 to 3.6 V of Table 6.3).
+    # ITRIP = 2.245 V / (1.5 kohm x 1500 uA/A) = 0.998 A.
+    # Divider current 224 uA from +3V3_AON. Source impedance 4.7 k || 10 k = 3.2 kohm, 100 nF at each VREF pin.
+    # rvr_t: UNI-ROYAL 0603WAF4701T5E, C23162, 4.7 kohm +/-1 %;  rvr_b: UNI-ROYAL 0603WAF1002T5E, C25804, 10 kohm +/-1 %
+    rvr_t = new UNI_ROYAL_0603WAF4701T5E_package
+    rvr_b = new UNI_ROYAL_0603WAF1002T5E_package
+    power_3v3.hv ~ rvr_t.1; rvr_t.2 ~ vref
+    vref ~ rvr_b.1; rvr_b.2 ~ power_3v3.lv
+
+    # ---- The three drivers ----
+    ch_l = new MotorChannel
+    ch_r = new MotorChannel
+    ch_b = new MotorChannel
+    vmot ~ ch_l.vm; vmot ~ ch_r.vm; vmot ~ ch_b.vm
+    power_sys.lv ~ ch_l.gnd; power_sys.lv ~ ch_r.gnd; power_sys.lv ~ ch_b.gnd
+    vref ~ ch_l.vref; vref ~ ch_r.vref; vref ~ ch_b.vref
+    mot_l_in1 ~ ch_l.in1; mot_l_in2 ~ ch_l.in2
+    mot_r_in1 ~ ch_r.in1; mot_r_in2 ~ ch_r.in2
+    mot_b_in1 ~ ch_b.in1; mot_b_in2 ~ ch_b.in2
+    mot_l_a ~ ch_l.out1; mot_l_b ~ ch_l.out2
+    mot_r_a ~ ch_r.out1; mot_r_b ~ ch_r.out2
+    mot_b_a ~ ch_b.out1; mot_b_b ~ ch_b.out2
+    mot_l_isns ~ ch_l.isns
+    mot_r_isns ~ ch_r.isns
+    mot_b_isns ~ ch_b.isns
+
+    # ---- Drive-motor connectors ----
+    port_l = new DriveMotorPort
+    port_r = new DriveMotorPort
+    power_sns ~ port_l.power_sns
+    power_sns ~ port_r.power_sns
+    mot_l_a ~ port_l.motor_a; mot_l_b ~ port_l.motor_b
+    mot_r_a ~ port_r.motor_a; mot_r_b ~ port_r.motor_b
+    enc_l_a ~ port_l.enc_a; enc_l_b ~ port_l.enc_b
+    enc_r_a ~ port_r.enc_a; enc_r_b ~ port_r.enc_b
+
+    # ---- Brush-motor connector ----
+    # JST S2B-PH-K-S(LF)(SN), LCSC C173752, PH 2.0 mm, side entry, 2 A per contact (supplier listing; JST datasheet not read: UNVERIFIED),
+    # against 1 A in regulation (0.75 A stall): margin 2.
+    # Pin 1 = OUT1 (MOT_B_A), pin 2 = OUT2 (MOT_B_B). No encoder.
+    j_brush = new JST_S2B_PH_K_S_LF__SN_package
+    j_brush.1 ~ mot_b_a
+    j_brush.2 ~ mot_b_b

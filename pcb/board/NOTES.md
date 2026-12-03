@@ -1,21 +1,27 @@
 # pcb/board: atopile project for the main board
 
-The power side of the main board, built with atopile 0.15.9 into a KiCad 9 board: pack protector, pack monitor, charger and power path, USB-C charge input and the two
-3.3 V regulators (130 footprints with the four holes and 14 test pads), plus the board outline (drawn into the same board by `../outline.py`). Written for whoever adds the supervisor and motor drivers next.
-The board is a netlist with a holding row of footprints, not a layout.
+The main board, built with atopile 0.15.9 into a KiCad 9 board: the power side (pack protector, pack monitor, charger and power path, USB-C charge input, the always-on 3.3 V regulator)
+and the control side (supervisor, motor drive, sensing, vision and fan, the switched 5 V regulator), 287 footprints with the four holes and 24 test pads, plus the board outline (drawn into the same board by `../outline.py`).
+The board is a netlist with a holding area of footprints, not a layout. The footprints do not fit the outline (see "place_new.py and the holding rows": about 130 % of the board's area in courtyards).
+The text below was written for the power side first; where it says "regulator", "two regulators" or "130 footprints" it describes that stage.
 Read the "Traps" and "Unknown" sections before you start.
 
 ## Layout of the folder
 
     ato.yaml                  project file: ato version, paths, build targets (one target, "default")
-    main.ato                  entry point, module App: instances prot, mon, chg, chg_in, aon, vis, the shared I2C pull-ups r_sda_pu / r_scl_pu
+    main.ato                  entry point, module App: instances prot, mon, chg, chg_in, aon, vis5, mot, sns, vf, sup, the shared I2C pull-ups r_sda_pu / r_scl_pu (3.3 k)
                               and the four mounting holes h1..h4; defines EVERY net once (system nets and the readable names of each instance's internal nets)
+    motor_drive.ato           module MotorDrive (fuse, three DRV8231A, two drive-motor connectors, brush-motor connector)
+    sensing.ato               module Sensing (+3V3_SNS switch, I2C switch, gyro, barometer, sensor connectors)
+    vision_fan.ato            module VisionFan (XIAO ESP32S3 Sense mount, camera light, fan fuse and connectors, second button); parts/vision_parts.ato and gen_xiao_fp.py (writes its footprint)
+    regulator_5v.ato          module Regulator5VSwitched (TPS62933, 5 V, EN pull-down): the ONE switched vision regulator, instance vis5
+    supervisor.ato            module Supervisor (STM32G0B1RET6, reset/boot/debug, CHG_QON circuit, sounder, status light); parts/supervisor_parts.ato (Tag-Connect footprint)
     protector.ato             module Protector (BQ77915 + two N-FETs, sense resistor, cell filters, pack connector J3 and sense connector J4)
     monitor.ato               module PackMonitor (INA228 + 5 mohm shunt in the positive line)
-    charge_input.ato          module ChargeInput (USB-C receptacle, fuse, TVS2200 clamp, CC1/CC2 5.1 k with a two-channel ESD diode (TI ESD2CAN24-Q1) and 100 k to CC1_SNS/CC2_SNS)
+    charge_input.ato          module ChargeInput (USB-C receptacle, fuse, TVS2200 clamp, CC1/CC2 5.1 k with a two-channel ESD diode (TI ESD2CAN24-Q1) and 47 k to CC1_SNS/CC2_SNS)
     charger.ato               module Charger (BQ25798, inductor, ship FET, thermistor connector, QON button, status LED)
-    regulator_3v3.ato         modules Regulator3V3 (TPS62933 buck, 8..14 V in, 3.3 V out, 0.5 A) and Regulator3V3Switched (same, plus EN pull-down)
-    parts/parts.ato           the hand-made components: MountHoleM3 and TestPointPad (stock KiCad footprints, copied next to it)
+    regulator_3v3.ato         modules Regulator3V3 (TPS62933 buck, 8..14 V in, 3.3 V out, 0.5 A; instance aon) and Regulator3V3Switched (same, plus EN pull-down; UNUSED since the vision rail is 5 V, kept in the file)
+    parts/parts.ato           the hand-made components: MountHoleM3, TestPointPad and Xt30PwM (the pack connector), all stock KiCad footprints copied next to it
     parts/<Mfr>_<MPN>/        one folder per real part: .ato, footprint, symbol, 3D model. Written by atopile, committed (see parts/README.md)
     parts/README.md           where each file comes from and what is known about its licence
     layouts/default/default.kicad_pcb   THE board (the only one). atopile creates and edits it on every build, outline.py and place_new.py edit it too. Commit it.
@@ -35,10 +41,11 @@ Read the "Traps" and "Unknown" sections before you start.
     ato build                                # offline: every part is a ready-made component (see "Ready-made components")
     python3 ../outline.py                    # outline, markings, holes at PCB_BOSS (locked), aux origin
     python3 place_new.py                     # only after new parts were added: moves new footprints into the board
-    python3 place_new.py --repark            # re-parks EVERY unlocked footprint (throws away hand placement; the locked holes stay)
+    python3 place_new.py --repark            # re-parks EVERY unlocked footprint (throws away hand placement; the locked holes stay); prints inside/outside counts and the courtyard-area figure
     python3 readback.py                      # optional: rewrites netlist.md from the board (no build needed)
     # after a change of part prefixes or renumbering wanted:  ato build --no-keep-designators
     # after renaming a net in a .ato:                           ato build --no-keep-net-names, then a plain ato build
+    # (the integration of the four control blocks: one --no-keep-net-names build and one plain build were enough; the offline build then passed)
 
 Run `ato build` then `outline.py` whenever the .ato files or `cad/layout.py` change. Both can be repeated in any order:
 tested build, outline, build, outline, build, outline: footprint positions, lock flags, drawing count (47, 8 on Edge.Cuts), Edge.Cuts bounding box and aux origin were identical after each outline run.
@@ -264,7 +271,7 @@ For BQ25798, BQ7791501, INA228, TPS62933, CSD17581Q5A (two) and the USB-C recept
 - Adding nets: build twice (`ato build --no-keep-net-names`, then a plain `ato build`): after the first build some pads (the new sense nets, one pad of the TVS, one USB-C pad) still read `(none)` in `readback.py`; the second build binds them.
 - atopile 0.15.9 CRASHES when a footprint's silkscreen is only circles (`ValueError: min() iterable argument is empty` in `set_designator_positions` / `get_bounding_box`: circles and arcs are not counted in the box).
   The stock `TestPoint_Pad_D1.5mm` (one silk circle) therefore stops the build; `TestPoint_Pad_1.5x1.5mm` (silk lines) works. A footprint with no silk at all (the mounting hole) is only a warning.
-- `place_new.py` stops at the first footprint it cannot place ("no room left in the board for R34"): the holding area is full (the first version ran out at 131 footprints; the courtyard-based version fits 130 with room to spare). Nothing is saved in that case.
+- `place_new.py` used to stop at the first footprint it cannot place ("no room left in the board for R34"). It now parks what does not fit OUTSIDE the outline, see "place_new.py and the holding rows".
 
 ## Re-build behaviour of the board file (tested)
 
@@ -321,3 +328,30 @@ so a footprint placed by hand is never touched and a second run changes nothing.
 Parts are never rotated or shrunk. Still not a layout. Traps found while writing it: pcbnew's Python wrappers are new objects on every call, so "is this footprint one I move" must compare `m_Uuid`, not `id()`;
 only 26 footprints have a courtyard, so `kicad-cli pcb drc` (`courtyards_overlap`) checks little: compare the boxes yourself (130 footprints: no overlap, none outside the outline, after `--repark`).
 `ESD2CAN24DBZRQ1` (CC ESD diode) came from `ato create part` with pins 1 and 2 tied into one signal `IO`; the part file was edited by hand (`IO1`, `IO2`, prefix `D`, generated-file trait removed).
+
+## Control-side integration (what was learnt)
+
+- The four block authors left no notes of their own in their copies of this file (their `NOTES.md` are identical to this one), so nothing was taken over from them.
+- Merging by hand: every system net is one fresh `Electrical` with its SPEC.md name in `main.ato`, joined (`~`) to the block's pin at each end (`n_mot_l_in1 ~ sup.mot_l_in1; n_mot_l_in1 ~ mot.mot_l_in1`). Do NOT also give the block's own node a name:
+  two names for one net would be a conflict. The first build after the merge (`--no-keep-net-names`) worked and so did the offline one.
+- Instances now: `prot mon chg chg_in aon vis5 mot sns vf sup`. `+3V3_SNS` is made by `sns` (TPS22917) and feeds `mot` (encoder supply). `+5V_VIS` is made by `vis5`; `+3V3_VIS` and the old `vis` instance are gone, and with it the test pad TP on that net (a new one is on `+5V_VIS`).
+  `VIS_EN` has exactly one pull-down: `vis5.rpd`, 100 k.
+- Hand-made parts have unnamed pads (the XT30's two mounting pegs, the USB-C and Tag-Connect retention holes): atopile builds them, the pads show net `""` in `readback.py`, not an error.
+- `ato create part -s C<number>` with a number written from memory can return a different part (C4211 gave a 3 k resistor, not 3.3 k). Read the description line it prints; the manufacturer form `-s "UNI-ROYAL:0603WAF3301T5E"` found the right one (C22978). A wrong folder must be deleted AND its line in `layouts/default/fp-lib-table` removed;
+  that line was removed with a script that cuts the whole `(lib ...)` block and nothing else, not with a line tool.
+- The pack power connector is an AMASS XT30PW-M (`Xt30PwM` in `parts/parts.ato`, stock KiCad footprint), pad 2 = PACK+ and pad 1 = PACK-. The polarity is NOT established from AMASS's own drawing (could not be read); see `parts/parts.ato`, check before first use.
+  The fan keeps the JST VH header (`JST_B2P_VH_LF__SN`), so a pack plug cannot go into it.
+- I2C pull-ups are 3.3 k now (four devices on the main bus); the rise-time arithmetic is in the comment in `main.ato`. The CC sense resistors are 47 k (`charge_input.ato`).
+- `place_new.py` no longer stops when the board is full: see below.
+- The first `ato build` after merging printed 32 warnings, all of the kind "Non-LCSC parts not supported in JLCPCB BOM" (parts that are hand-made: holes, test pads, XIAO module, Tag-Connect, XT30).
+
+### Overflow parking and the area figure
+
+With 287 footprints the board is full after about 50 (the biggest ones). `place_new.py` then puts the rest into a holding area outside the outline, behind the rear edge (the edge toward the robot's origin, largest board y):
+rows as wide as the board, the first row 10 mm behind the edge (`HOLD_OFFSET`), biggest parts first, 0.5 mm apart. It prints "inside the outline N, outside (holding area) M". The outside parts are ordinary unlocked footprints at no particular place;
+a later run without `--repark` does not touch them (they are not at atopile's drop position). The picture `outline.png` is drawn with `--page-size-mode 2`, so it shows the holding rows below the board.
+
+The figure that matters (printed at the end of every run): the sum of all footprints' courtyard areas as a percentage of the board's area (the real outline, 3962 mm2). Footprints without a courtyard (239 of 287) use the box of their pads and body grown by 0.25 mm.
+Result for this board: 5124 mm2 = 129 % of the board, so the parts do not fit on ONE side even with perfect packing. Both sides together would be about 65 %, before routing. Connectors (20) are 1272 mm2 (32 %) and the 6 other parts over 4 mm tall
+(the three 100 uF bulk capacitors, the two buck inductors, the XIAO module at 15 mm by Seeed's figure) 789 mm2 (20 %): together 52 % of the board's area, all of which must go on the TOP side. The height is read from the 3D model's STEP file (z extent of its vertices; a rough measure);
+the stock-footprint connectors have no model here and show 0.0 mm (they are listed because they are connectors). The four hole footprints are in the sum (a few mm2); the keep-out around the bosses and the wire slots is not. Every footprint counted once.

@@ -3,11 +3,13 @@
 This folder holds the KiCad 9 board of the electronics bay in front of the suction fan, as ONE board file:
 `board/layouts/default/default.kicad_pcb`. The parts and nets come from an atopile project (`board/`), the mechanical
 outline, the four mounting holes and the keep-out markings come from the mechanical CAD (`../cad/layout.py`) through `outline.py`.
-So far the board holds the power side: pack connector and protector, pack monitor, charger with power path, the USB-C charge input and the two 3.3 V rails,
-about 130 parts parked inside the outline (not placed or routed), plus the four holes, test pads and the outline.
+The board now holds the whole circuit, 287 footprints (not placed or routed; 52 of them, holes included, parked inside the outline and 235 in a holding area behind the rear edge, because they do not fit):
+the power side (pack connector, an AMASS XT30, and protector, pack monitor, charger with power path, the USB-C charge input, the always-on 3.3 V rail) and the control side
+(supervisor STM32G0B1, three DRV8231A motor drivers, sensing with the switched +3V3_SNS rail and the I2C switch, the XIAO vision processor with its switched 5 V rail and the fan connectors),
+with the four holes, 24 test pads and the outline. The courtyards of all parts add up to about 129 % of the board's area (see `board/NOTES.md`): the circuit needs both sides and probably a larger board.
 There is no schematic: atopile writes parts and nets straight into the board. `board/netlist.md` lists every part's pads and every net, generated from the board.
 
-Read in this order: `board/SPEC.md` (what the power side must do, the nets, the decisions taken, the pack's harness, what the firmware must do),
+Read in this order: `board/SPEC.md` (what the power side and the control side must do, the nets, the decisions taken, the pack's harness, what the firmware must do),
 `board/REVIEW-power.md` (the independent check against the manufacturers' datasheets and what was changed after it), `board/NOTES.md` (how the toolchain behaves).
 Nothing here has been built or bench-tested.
 
@@ -17,7 +19,8 @@ Nothing here has been built or bench-tested.
   Touches nothing else (footprints, tracks and zones stay).
 - `board/`: the atopile project. `board/NOTES.md` is the working reference (how atopile behaves here, traps, picked parts). `board/parts/README.md` says where the part files come from and their licences.
 - `board/layouts/default/default.kicad_pcb`: the board. `default.kicad_pro` (minimal project file) and `fp-lib-table` sit next to it, so KiCad opens it as a project.
-- `board/place_new.py`: moves freshly added footprints from atopile's drop position (y = 0, off the board) into rows inside the outline at the rear edge. Not a layout; never moves a footprint that was placed by hand.
+- `board/place_new.py`: moves freshly added footprints from atopile's drop position (y = 0, off the board) into rows inside the outline at the rear edge, and what does not fit into rows behind the rear edge, outside the outline.
+  Prints how many are inside and outside and the sum of the courtyard areas as a percentage of the board's area (connectors and parts over 4 mm tall listed apart). Not a layout; never moves a footprint that was placed by hand.
 - `board/outline.svg`, `outline.png`: picture of the board (outline, markings, footprints).
 
 ## Regenerate
@@ -26,7 +29,8 @@ Nothing here has been built or bench-tested.
     cd pcb/board
     ato build                    # parts and nets into the board; works offline (every part is stored in board/parts/)
     python3 ../outline.py        # outline, markings, holes, aux origin  (after EVERY build: a build resets the aux origin)
-    python3 place_new.py         # only when new parts were added
+    python3 place_new.py         # only when new parts were added (--repark parks everything again)
+    python3 readback.py          # rewrites board/netlist.md from the board
 
 `outline.py` prints each assertion and the board area. It stops with a message when the board file or one of the holes h1...h4 is missing (run `ato build` first).
 It finds its own drawings again through their UUIDs, listed in the board's title-block comment 9 (survives `ato build`), removes them and draws them anew,

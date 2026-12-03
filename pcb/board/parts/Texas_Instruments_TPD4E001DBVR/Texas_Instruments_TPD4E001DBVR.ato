@@ -1,0 +1,21 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Texas_Instruments_TPD4E001DBVR_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C465736", date="2026-12-03T16:29:45.429376+00:00", checksum="0361a9d7313d4f7af0126fa452d4ffe22b695c8e5a91865c83a7acf51a554308">
+
+    trait is_atomic_part<manufacturer="Texas Instruments", partnumber="TPD4E001DBVR", footprint="SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL.kicad_mod", symbol="TPD4E001DBVR.kicad_sym", model="SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C465736", manufacturer="Texas Instruments", partno="TPD4E001DBVR">
+    trait has_designator_prefix<prefix="D">
+
+    # pins
+    signal GND ~ pin 2
+    signal IO1 ~ pin 1
+    signal IO2 ~ pin 3
+    signal IO3 ~ pin 6
+    signal IO4 ~ pin 4
+    signal VCC ~ pin 5

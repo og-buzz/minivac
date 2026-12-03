@@ -7,7 +7,7 @@ import Electrical
 # so a build needs neither the network nor the atopile sign-in.
 from "parts/Texas_Instruments_BQ7791501PWR/Texas_Instruments_BQ7791501PWR.ato" import Texas_Instruments_BQ7791501PWR_package
 from "parts/Texas_Instruments_CSD17581Q5A/Texas_Instruments_CSD17581Q5A.ato" import Texas_Instruments_CSD17581Q5A_package
-from "parts/JST_B2P_VH_LF__SN/JST_B2P_VH_LF__SN.ato" import JST_B2P_VH_LF__SN_package
+from "parts/parts.ato" import Xt30PwM
 from "parts/JST_B4B_XH_A_LF__SN/JST_B4B_XH_A_LF__SN.ato" import JST_B4B_XH_A_LF__SN_package
 from "parts/YAGEO_PA2512FKF7W0R004E/YAGEO_PA2512FKF7W0R004E.ato" import YAGEO_PA2512FKF7W0R004E_package
 from "parts/onsemi_MMSZ5246BT1G/onsemi_MMSZ5246BT1G.ato" import onsemi_MMSZ5246BT1G_package
@@ -182,11 +182,12 @@ from "parts/UNI_ROYAL_0603WAF4703T5E/UNI_ROYAL_0603WAF4703T5E.ato" import UNI_RO
 #   RHIB to LPWR, 10 Mohm on OCDP).
 #
 # Connectors:
-#   cn_pwr JST B2P-VH(LF)(SN), 3.96 mm, 2 pins, 10 A per pin (supplier text): PACK+, PACK-
+#   cn_pwr AMASS XT30PW-M (right-angle board connector, 15 A): PACK+ on pad 2 ("+" on the footprint's silkscreen), PACK- on pad 1.
+#     Polarity is UNVERIFIED against AMASS's drawing (see parts/parts.ato). Chosen so that a pack plug cannot fit the fan's JST VH header.
 #   cn_sns JST B4B-XH-A(LF)(SN), 2.5 mm, 4 pins, 3 A per pin: 1 PACK-_SNS, 2 CELL1, 3 CELL2, 4 PACK+_SNS
 #     (the usual 3S balance-lead order, lowest first). Balancing current (20 mA) flows
 #     through these wires.
-#   An XT30 PCB socket was not found in the part server, hence VH.
+#   (The XT30 replaced a JST VH header, which was the same as the fan's power connector: SPEC.md "The pack's harness".)
 # Net names: none are set here; main.ato names them (see the docstring).
 
 module Protector:
@@ -246,10 +247,10 @@ module Protector:
     u1 = new Texas_Instruments_BQ7791501PWR_package
 
     # --- connectors ----------------------------------------------------------
-    # cn_pwr: JST B2P-VH(LF)(SN), C160315, through hole, 3.96 mm, 10 A per pin
-    cn_pwr = new JST_B2P_VH_LF__SN_package
-    pack_pos ~ cn_pwr.1
-    pack_neg ~ cn_pwr.2
+    # cn_pwr: AMASS XT30PW-M, C431092, through hole, right angle, 15 A; stock KiCad footprint, pad 2 = "+", pad 1 = "-" (UNVERIFIED, see parts/parts.ato)
+    cn_pwr = new Xt30PwM
+    pack_pos ~ cn_pwr.pos
+    pack_neg ~ cn_pwr.neg
     # cn_sns: JST B4B-XH-A(LF)(SN), C144395, through hole, 2.5 mm, 3 A per pin
     cn_sns = new JST_B4B_XH_A_LF__SN_package
     pack_sns_neg ~ cn_sns.1     # own net: RIN0 only (finding 1)

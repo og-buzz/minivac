@@ -1,0 +1,26 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component STMicroelectronics_LPS27HHWTR_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C3010792", date="2026-12-03T16:27:27.840492+00:00", checksum="cc74d127dba6dea96caccea2ba6ca16f2ea934d3c4a20b2f5a5684e360fcb00f">
+
+    trait is_atomic_part<manufacturer="STMicroelectronics", partnumber="LPS27HHWTR", footprint="CLGA-10_L2.7-W2.7-P0.60-TL-EP0.6.kicad_mod", symbol="LPS27HHWTR.kicad_sym", model="CLGA-10_L2.7-W2.7-P0.60-TL-EP0.6.STEP">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C3010792", manufacturer="STMicroelectronics", partno="LPS27HHWTR">
+    trait has_designator_prefix<prefix="U">
+
+    # pins
+    signal CS ~ pin 6
+    signal GND ~ pin 8
+    GND ~ pin 9
+    GND ~ pin 11
+    signal INT_DRDY ~ pin 7
+    signal Reserved ~ pin 3
+    signal SCL_SPC ~ pin 2
+    signal SDA_SDI_SDO ~ pin 4
+    signal SDO_SA0 ~ pin 5
+    signal VDD ~ pin 10
+    signal Vdd_IO ~ pin 1
