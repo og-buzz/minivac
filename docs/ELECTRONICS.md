@@ -200,7 +200,7 @@ switch off. No sensor is ever re-addressed.
 | Button, status light (3), sounder | 5 |
 | Pack thermistor, charger interrupt, monitor alert | 3 |
 | Debug: SWD and a UART | 4 |
-| **Total** | **44** |
+| **Total** | **51** |
 
 ## How to get there
 
