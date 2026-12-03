@@ -1,0 +1,142 @@
+(footprint "Texas_Instruments_TVS2200DRVR:WSON-6_L2.0-W2.0-P0.65-BL-EP"
+	(version 20241229)
+	(generator "faebryk_convert")
+	(generator_version "v5")
+	(layer "F.Cu")
+	(tedit "5DC5F6A4")
+	(uuid "f0ff5fbd-9ad8-47c7-bfbd-d6bebad0cfa4")
+	(property "Reference" "REF**"
+		(at 0 -4.98)
+		(layer "F.SilkS")
+		(uuid "ada3b2b2-66d1-45bf-bb21-574f1393dcf7")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "WSON-6_L2.0-W2.0-P0.65-BL-EP"
+		(at 0 4.98)
+		(layer "F.Fab")
+		(uuid "db4d2cdd-6ef8-4504-827a-97adce9c9e44")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_circle
+		(center -1 1)
+		(end -0.97 1)
+		(stroke
+			(width 0.06)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(locked no)
+		(uuid "1138f547-f985-46a6-af5c-3513b7dcf024")
+	)
+	(fp_circle
+		(center -0.65 1.3)
+		(end -0.58 1.3)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "Cmts.User")
+		(locked no)
+		(uuid "56bb6f33-0b96-4026-86be-35132ca119f1")
+	)
+	(fp_circle
+		(center -1.04 1.3)
+		(end -0.98 1.3)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(locked no)
+		(uuid "cbccbef1-5248-4c94-b2ae-e0545b3d6a64")
+	)
+	(fp_line
+		(start -1.05 1.05)
+		(end -1.05 -1.05)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "13d50f03-35f3-452f-b08b-47fadec94f55")
+	)
+	(fp_line
+		(start 1.05 1.05)
+		(end 1.05 -1.05)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "0be18579-3676-4896-bda7-4a191a4986e2")
+	)
+	(pad "7" smd rect
+		(at -0 0 90)
+		(size 1 1.6)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "37dc4114-312b-4415-b3f0-7bbd8d51530a")
+	)
+	(pad "6" smd rect
+		(at -0.65 -0.98 0)
+		(size 0.4 0.45)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "6618de88-a20e-48cd-8f7b-906f03111463")
+	)
+	(pad "5" smd rect
+		(at -0 -0.98 0)
+		(size 0.4 0.45)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "0084b9b3-7541-4dc9-b5ba-e44de68d5b67")
+	)
+	(pad "4" smd rect
+		(at 0.65 -0.98 0)
+		(size 0.4 0.45)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "5ed07cdc-171a-4571-acf1-d34b7c7d9cfd")
+	)
+	(pad "3" smd rect
+		(at 0.65 0.98 0)
+		(size 0.4 0.45)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "ea63bff4-657a-47ac-b720-973bb4d6f601")
+	)
+	(pad "2" smd rect
+		(at -0 0.98 0)
+		(size 0.4 0.45)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "fe4bdce7-2505-4582-a7e4-91b2cd6c80a0")
+	)
+	(pad "1" smd rect
+		(at -0.65 0.98 0)
+		(size 0.4 0.45)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "f08d34a9-b00a-4004-a99a-7bbfd269b3c4")
+	)
+	(model "${KIPRJMOD}/../../parts/Texas_Instruments_TVS2200DRVR/WSON-6_L2.0-W2.0-H0.8-P0.65.step"
+		(offset
+			(xyz 0 0 -0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 270)
+		)
+	)
+	(embedded_fonts no)
+)

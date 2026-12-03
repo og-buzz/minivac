@@ -1,0 +1,19 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Littelfuse_0451005_MRL_package:
+    """5A 125V"""
+
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C48467", date="2026-12-03T02:30:42.178066+00:00", checksum="7fb32cea947ca85a7a4601100385e74c92716901819f63547e5572b567abc7e5">
+
+    trait is_atomic_part<manufacturer="Littelfuse", partnumber="0451005.MRL", footprint="FUSE-SMD_L6.1-W2.6.kicad_mod", symbol="0451005.MRL.kicad_sym", model="FUSE-SMD_L6.1-W2.6-H2.6.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C48467", manufacturer="Littelfuse", partno="0451005.MRL">
+    trait has_designator_prefix<prefix="F">
+
+    # pins
+    pin 1
+    pin 2

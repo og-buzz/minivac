@@ -1,0 +1,19 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component onsemi_MMSZ5246BT1G_package:
+    """稳压二极管/MMSZ5246BT1G 16V 500mW"""
+
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C52809", date="2026-12-03T02:52:48.611008+00:00", checksum="567c572460ad75a9e779edde861e64457b740d1fa1d39c703c72aa04795a3210">
+
+    trait is_atomic_part<manufacturer="onsemi", partnumber="MMSZ5246BT1G", footprint="SOD-123_L2.8-W1.8-LS3.7-RD.kicad_mod", symbol="MMSZ5246BT1G.kicad_sym", model="SOD-123_L2.8-W1.8-LS3.7-RD.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C52809", manufacturer="onsemi", partno="MMSZ5246BT1G">
+    trait has_designator_prefix<prefix="D">
+
+    # pins
+    signal A ~ pin 2
+    signal C ~ pin 1

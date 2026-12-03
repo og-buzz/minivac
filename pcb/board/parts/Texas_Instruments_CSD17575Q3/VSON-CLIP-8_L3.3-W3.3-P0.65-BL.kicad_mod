@@ -1,0 +1,154 @@
+(footprint "Texas_Instruments_CSD17575Q3:VSON-CLIP-8_L3.3-W3.3-P0.65-BL"
+	(version 20241229)
+	(generator "faebryk_convert")
+	(generator_version "v5")
+	(layer "F.Cu")
+	(tedit "5DC5F6A4")
+	(uuid "d820d2af-9ba9-4029-bd45-5bb4438f2125")
+	(property "Reference" "REF**"
+		(at 0 -5.6)
+		(layer "F.SilkS")
+		(uuid "5cc69db3-bb98-40b8-ab84-fe1c024130c5")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "VSON-CLIP-8_L3.3-W3.3-P0.65-BL"
+		(at 0 5.6)
+		(layer "F.Fab")
+		(uuid "a1f86a3e-4094-426d-aa68-a61dd4999b5b")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_circle
+		(center -0.98 1.95)
+		(end -0.88 1.95)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(layer "Cmts.User")
+		(locked no)
+		(uuid "dc61ac4e-b507-41a6-97d4-dc59b04c612f")
+	)
+	(fp_circle
+		(center -1 2.25)
+		(end -0.9 2.25)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(locked no)
+		(uuid "ba22dae3-d956-4914-a1e3-dd90820c90f4")
+	)
+	(fp_circle
+		(center -1.65 1.65)
+		(end -1.62 1.65)
+		(stroke
+			(width 0.06)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(locked no)
+		(uuid "43df56d5-97fa-47ef-8ea2-c4a720d428c3")
+	)
+	(fp_line
+		(start 1.65 -1.7)
+		(end 1.65 1.6)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "00575c1c-390f-4287-826e-c451f4699caf")
+	)
+	(fp_line
+		(start -1.65 -1.7)
+		(end -1.65 1.6)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "c7120e42-b5d3-48a1-ae24-e3d70fa78c7f")
+	)
+	(pad "1" smd rect
+		(at -0.98 1.6 0)
+		(size 0.4 0.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "72e282e6-1ceb-43b4-865d-62d8d5f23226")
+	)
+	(pad "2" smd rect
+		(at -0.32 1.6 0)
+		(size 0.4 0.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "376fa895-6d66-417f-bc01-c70c8f5c2283")
+	)
+	(pad "3" smd rect
+		(at 0.33 1.6 0)
+		(size 0.4 0.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "c63cbd76-3feb-47a7-b5fc-1a7817448f0e")
+	)
+	(pad "4" smd rect
+		(at 0.98 1.6 0)
+		(size 0.4 0.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "2f468e86-5f54-4ebc-9e08-18a90aa87d98")
+	)
+	(pad "8" smd rect
+		(at 0 -0.44 0)
+		(size 2.45 1.9)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "dbba5bb3-f3ff-441c-b6a3-b969331c79dd")
+	)
+	(pad "8" smd rect
+		(at -0.98 -1.6 0)
+		(size 0.4 0.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "ed4688e4-2940-4da9-94d7-7943b59e21b1")
+	)
+	(pad "7" smd rect
+		(at -0.32 -1.6 0)
+		(size 0.4 0.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "6415178d-481f-4f7f-a05e-c3151239e874")
+	)
+	(pad "6" smd rect
+		(at 0.33 -1.6 0)
+		(size 0.4 0.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "6a484f0f-6837-428f-a75c-6dfc73a73b27")
+	)
+	(pad "5" smd rect
+		(at 0.98 -1.6 0)
+		(size 0.4 0.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "6f614fa6-da85-46c4-a508-9938c9dcde4f")
+	)
+	(model "${KIPRJMOD}/../../parts/Texas_Instruments_CSD17575Q3/HVSON-8_L3.0-W3.0-H0.85-P0.65-BL-EP.step"
+		(offset
+			(xyz 0 0 -0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+	(embedded_fonts no)
+)

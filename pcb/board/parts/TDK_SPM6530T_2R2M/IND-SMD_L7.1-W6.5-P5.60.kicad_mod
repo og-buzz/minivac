@@ -1,0 +1,173 @@
+(footprint "TDK_SPM6530T_2R2M:IND-SMD_L7.1-W6.5-P5.60"
+	(version 20241229)
+	(generator "faebryk_convert")
+	(generator_version "v5")
+	(layer "F.Cu")
+	(tedit "5DC5F6A4")
+	(uuid "91678c91-3044-4ab0-bb9d-8095963501f2")
+	(property "Reference" "REF**"
+		(at 0 -4)
+		(layer "F.SilkS")
+		(uuid "2d8cd10d-ad1c-4d0c-96e1-311a1ae34219")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "IND-SMD_L7.1-W6.5-P5.60"
+		(at 0 4)
+		(layer "F.Fab")
+		(uuid "20b6b8ef-563e-482f-9cc5-bd6034239f09")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_circle
+		(center -3.55 3.25)
+		(end -3.52 3.25)
+		(stroke
+			(width 0.06)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(locked no)
+		(uuid "e7412333-bd49-4441-a8a6-0214c00258c6")
+	)
+	(fp_circle
+		(center 0 0)
+		(end 1.14 0)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(locked no)
+		(uuid "38e9c2f4-4699-4431-9587-4056533cec5d")
+	)
+	(fp_line
+		(start 3.7 1.93)
+		(end 3.7 3.4)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "2c0be6a6-2c95-4afd-a6b9-21531a4665d9")
+	)
+	(fp_line
+		(start 3.7 -3.4)
+		(end 3.7 -1.93)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "bfb28633-b0ad-4176-ac16-4a0f1b16da48")
+	)
+	(fp_line
+		(start -3.7 1.93)
+		(end -3.7 3.4)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "2881d6bb-3e98-40d8-a8ab-d2d468d899c4")
+	)
+	(fp_line
+		(start -3.7 -3.4)
+		(end -3.7 -1.93)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "192247c7-83a8-4db5-812b-63f616455730")
+	)
+	(fp_line
+		(start -3.7 -3.4)
+		(end 3.7 -3.4)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "1fb06c1b-a6fa-4eef-a6f7-f042600d0d71")
+	)
+	(fp_line
+		(start -2.79 -3.3)
+		(end -2.79 -2.54)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "635fe518-617e-410c-8900-f39621530fee")
+	)
+	(fp_line
+		(start -2.79 -2.54)
+		(end -3.56 -2.54)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "6c94b813-344a-4bd7-be91-c90c4a6aa316")
+	)
+	(fp_line
+		(start 3.7 3.4)
+		(end -3.7 3.4)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "42fd9b87-5dbb-4e5b-96db-b45a4f69ef3f")
+	)
+	(pad "1" smd rect
+		(at -2.8 0 0)
+		(size 2 3.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "73e10c77-42d9-4373-aa1b-9637efbb5589")
+	)
+	(pad "2" smd rect
+		(at 2.8 0 0)
+		(size 2 3.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "09c89ee3-5591-4b4d-994b-c8b2ecfce256")
+	)
+	(model "${KIPRJMOD}/../../parts/TDK_SPM6530T_2R2M/IND-SMD_L7.1-W6.5-H3.0.step"
+		(offset
+			(xyz 0 0 -0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+	(embedded_fonts no)
+)

@@ -1,0 +1,19 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Samsung_Electro_Mechanics_CL31A106KBHNNNE_package:
+    """10uF (106) ±10% 50V"""
+
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C13585", date="2026-12-03T02:42:08.115761+00:00", checksum="00ff83d39be0ea46b41fa1a4b62207b0c58238e302803be7fab539f73ea83417">
+
+    trait is_atomic_part<manufacturer="Samsung Electro-Mechanics", partnumber="CL31A106KBHNNNE", footprint="C1206.kicad_mod", symbol="CL31A106KBHNNNE.kicad_sym", model="C1206_L3.2-W1.6-H1.3.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C13585", manufacturer="Samsung Electro-Mechanics", partno="CL31A106KBHNNNE">
+    trait has_designator_prefix<prefix="C">
+
+    # pins
+    pin 1
+    pin 2

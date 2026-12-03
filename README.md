@@ -61,8 +61,9 @@ This is an early release. Known gaps:
 - The bumper has no return springs or sensors yet, and it covers the front only: it does
   not sense a hit from the side, or anything lower than 14 mm or above 50 mm. The tank has
   no fill cap, drip control or mop pad mount.
-- Electronics are a proposal (`docs/ELECTRONICS.md`); no board is designed and no firmware
-  exists.
+- Electronics: the power side of the main board (pack protection, charger, pack monitor,
+  3.3 V rails) is designed and checked against the parts' datasheets, but not laid out
+  (`pcb/`). The rest is a proposal (`docs/ELECTRONICS.md`). No firmware exists.
 
 The roadmap and the performance targets, measured the way Vacuum Wars tests robot vacuums,
 are in `docs/ROADMAP.md`.
@@ -77,6 +78,7 @@ are in `docs/ROADMAP.md`.
 | `cad/build.py` | Builds every part, assembles them, checks for clashes, writes pictures |
 | `cad/plan.py` | Draws both levels from above out of `layout.py` |
 | `cad/out/` | Built files: a STEP and a 3MF per part, the assembly as STEP, pictures and sections |
+| `pcb/` | The main circuit board: atopile source, the KiCad board with its outline taken from `cad/layout.py`, and the datasheet review of the power side. See `pcb/README.md` |
 | `docs/BOM.md` | Bill of materials: printed parts, hardware, motors, battery, electronics |
 | `docs/ROADMAP.md` | Performance criteria and roadmap |
 | `docs/ELECTRONICS.md` | Proposed electronics: power, motor drive, controller, sensors |

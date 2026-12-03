@@ -1,0 +1,231 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import Electrical
+
+from "regulator_3v3.ato" import Regulator3V3
+from "regulator_3v3.ato" import Regulator3V3Switched
+from "parts/parts.ato" import MountHoleM3
+from "parts/parts.ato" import TestPointPad
+from "protector.ato" import Protector
+from "monitor.ato" import PackMonitor
+from "charge_input.ato" import ChargeInput
+from "charger.ato" import Charger
+from "parts/UNI_ROYAL_0603WAF1002T5E/UNI_ROYAL_0603WAF1002T5E.ato" import UNI_ROYAL_0603WAF1002T5E_package
+
+module App:
+    """
+    Top level of the main board: pack protector (prot), pack monitor (mon), charger and
+    power path (chg), USB-C charge input (chg_in), the two 3.3 V regulators (aon, vis)
+    and the four mounting holes. Every net of SPEC.md's net table is defined once here.
+    """
+    aon = new Regulator3V3            # always-on rail, EN left to the internal pull-up
+    vis = new Regulator3V3Switched    # switched rail, EN pulled down
+
+    # Nets of the spec's net table (override_net_name on a fresh Electrical)
+    vsys = new Electrical
+    gnd = new Electrical
+    v3v3_aon = new Electrical
+    v3v3_vis = new Electrical
+    vis_en = new Electrical
+    vsys.override_net_name = "VSYS"
+    gnd.override_net_name = "GND"
+    v3v3_aon.override_net_name = "+3V3_AON"
+    v3v3_vis.override_net_name = "+3V3_VIS"
+    vis_en.override_net_name = "VIS_EN"
+
+    vsys ~ aon.power_in.hv
+    vsys ~ vis.power_in.hv
+    gnd ~ aon.power_in.lv
+    gnd ~ vis.power_in.lv
+    v3v3_aon ~ aon.power_out.hv
+    v3v3_vis ~ vis.power_out.hv
+    vis_en ~ vis.enable.line
+
+    # Internal nets of each instance, named apart (the same name would join them)
+    aon.sw.override_net_name = "AON_SW"
+    aon.bst.override_net_name = "AON_BST"
+    aon.bst_cap_node.override_net_name = "AON_BST_CAP"
+    aon.fb.override_net_name = "AON_FB"
+    aon.ss.override_net_name = "AON_SS"
+    aon.rt.override_net_name = "AON_RT"
+    aon.enable.line.override_net_name = "AON_EN"
+    vis.sw.override_net_name = "VIS_SW"
+    vis.bst.override_net_name = "VIS_BST"
+    vis.bst_cap_node.override_net_name = "VIS_BST_CAP"
+    vis.fb.override_net_name = "VIS_FB"
+    vis.ss.override_net_name = "VIS_SS"
+    vis.rt.override_net_name = "VIS_RT"
+
+    # Pack side and protector (protector.ato). Its system side is PACK+ / GND.
+    prot = new Protector
+    pack_pos = new Electrical
+    pack_neg = new Electrical
+    cell1 = new Electrical
+    cell2 = new Electrical
+    pack_pos.override_net_name = "PACK+"
+    pack_neg.override_net_name = "PACK-"
+    cell1.override_net_name = "CELL1"
+    cell2.override_net_name = "CELL2"
+    pack_pos ~ prot.pack_pos
+    prot.pack_sns_pos.override_net_name = "PACK+_SNS"    # Kelvin sense leads (REVIEW-power.md finding 1)
+    prot.pack_sns_neg.override_net_name = "PACK-_SNS"
+    pack_neg ~ prot.pack_neg
+    cell1 ~ prot.cell1
+    cell2 ~ prot.cell2
+    gnd ~ prot.power_out.lv
+    # prot.power_out.hv is PACK+ inside the module
+
+    prot.vdd.override_net_name = "PROT_VDD"
+    prot.avdd.override_net_name = "PROT_AVDD"
+    prot.n3.override_net_name = "PROT_VC3"
+    prot.n2.override_net_name = "PROT_VC2"
+    prot.n1.override_net_name = "PROT_VC1"
+    prot.n0.override_net_name = "PROT_VC0"
+    prot.srp.override_net_name = "PROT_SRP"
+    prot.srn.override_net_name = "PROT_SRN"
+    prot.shunt_out.override_net_name = "PROT_SNS_OUT"
+    prot.dsg_g.override_net_name = "PROT_DSG_G"
+    prot.chg_pin.override_net_name = "PROT_CHG"
+    prot.chg_g.override_net_name = "PROT_CHG_G"
+    prot.fet_mid.override_net_name = "PROT_FET_MID"
+    prot.ts.override_net_name = "PROT_TS"
+    prot.vtb.override_net_name = "PROT_VTB"
+    prot.prs.override_net_name = "PROT_PRES"
+    prot.ocdp.override_net_name = "PROT_OCDP"
+    prot.ld_pin.override_net_name = "PROT_LD"
+    prot.dsg_pin.override_net_name = "PROT_DSG"
+    prot.lpwr_nc.override_net_name = "PROT_LPWR_NC"
+    prot.cbo_nc.override_net_name = "PROT_CBO_NC"
+
+    # Pack monitor (monitor.ato): PACK+ in, BAT out, I2C, alert
+    mon = new PackMonitor
+    bat = new Electrical
+    sda = new Electrical
+    scl = new Electrical
+    mon_alert = new Electrical
+    bat.override_net_name = "BAT"
+    sda.override_net_name = "SDA"
+    scl.override_net_name = "SCL"
+    mon_alert.override_net_name = "MON_ALERT"
+
+    pack_pos ~ mon.power_pack.hv
+    gnd ~ mon.power_pack.lv
+    bat ~ mon.power_bat.hv
+    v3v3_aon ~ mon.power_3v3.hv
+    gnd ~ mon.power_3v3.lv
+    sda ~ mon.i2c.sda.line
+    scl ~ mon.i2c.scl.line
+    mon_alert ~ mon.alert.line
+    mon.sense_p.override_net_name = "SENSE_P"
+    mon.sense_n.override_net_name = "SENSE_N"
+
+    # Charge input (charge_input.ato): VBUS out; CC1_SNS, CC2_SNS (100 k from CC1, CC2) for the supervisor
+    chg_in = new ChargeInput
+    vbus = new Electrical
+    cc1 = new Electrical
+    cc2 = new Electrical
+    vbus.override_net_name = "VBUS"
+    cc1.override_net_name = "CC1"
+    cc2.override_net_name = "CC2"
+    vbus ~ chg_in.power_out.hv
+    gnd ~ chg_in.power_out.lv
+    cc1 ~ chg_in.cc1
+    cc2 ~ chg_in.cc2
+    cc1_sns = new Electrical      # CC lines after 100 k: the supervisor's pins
+    cc2_sns = new Electrical
+    cc1_sns.override_net_name = "CC1_SNS"
+    cc2_sns.override_net_name = "CC2_SNS"
+    cc1_sns ~ chg_in.cc1_sns
+    cc2_sns ~ chg_in.cc2_sns
+    chg_in.vbus_raw.override_net_name = "VBUS_RAW"
+
+    # Charger and power path (charger.ato)
+    chg = new Charger
+    chg_int = new Electrical
+    chg_stat = new Electrical
+    chg_ce = new Electrical
+    chg_qon = new Electrical
+    ntc = new Electrical
+    chg_dp = new Electrical
+    chg_dm = new Electrical
+    chg_int.override_net_name = "CHG_INT"
+    chg_stat.override_net_name = "CHG_STAT"
+    chg_ce.override_net_name = "CHG_CE"
+    chg_qon.override_net_name = "CHG_QON"
+    ntc.override_net_name = "NTC"
+    chg_dp.override_net_name = "CHG_DP"
+    chg_dm.override_net_name = "CHG_DM"
+
+    vbus ~ chg.power_in.hv
+    gnd ~ chg.power_in.lv
+    bat ~ chg.power_bat.hv
+    vsys ~ chg.power_sys.hv
+    v3v3_aon ~ chg.power_3v3.hv
+    sda ~ chg.i2c.sda.line
+    scl ~ chg.i2c.scl.line
+    chg_int ~ chg.int_n.line
+    chg_stat ~ chg.stat.line
+    chg_ce ~ chg.ce.line
+    chg_qon ~ chg.qon.line
+    ntc ~ chg.ntc
+    chg_dp ~ chg.dp
+    chg_dm ~ chg.dm
+
+    chg.sw1.override_net_name = "CHG_SW1"
+    chg.sw2.override_net_name = "CHG_SW2"
+    chg.btst1.override_net_name = "CHG_BTST1"
+    chg.btst2.override_net_name = "CHG_BTST2"
+    chg.pmid.override_net_name = "CHG_PMID"
+    chg.regn.override_net_name = "CHG_REGN"
+    chg.prog.override_net_name = "CHG_PROG"
+    chg.ilim.override_net_name = "CHG_ILIM"
+    chg.sdrv.override_net_name = "CHG_SDRV"
+    chg.bat_ic.override_net_name = "CHG_BAT_IC"
+    chg.batp.override_net_name = "CHG_BATP"
+    chg.vbus_snub.override_net_name = "CHG_VBUS_SNUB"
+    chg.led_a.override_net_name = "CHG_LED_A"
+
+    # I2C pull-ups: ONE pair for the whole board, 10 k to +3V3_AON
+    # UNI-ROYAL 0603WAF1002T5E, C25804, 0603, 10 kohm +/-1 %
+    r_sda_pu = new UNI_ROYAL_0603WAF1002T5E_package
+    r_scl_pu = new UNI_ROYAL_0603WAF1002T5E_package
+    v3v3_aon ~ r_sda_pu.1; r_sda_pu.2 ~ sda
+    v3v3_aon ~ r_scl_pu.1; r_scl_pu.2 ~ scl
+
+    # M3 mounting holes. Their places come from cad/layout.py (PCB_BOSS): `pcb/outline.py`
+    # moves these four footprints there after each `ato build`.
+    h1 = new MountHoleM3
+    h2 = new MountHoleM3
+    h3 = new MountHoleM3
+    h4 = new MountHoleM3
+
+    # Test pads (REVIEW-power.md finding 12): one 1.5 x 1.5 mm pad on each net below, two on GND.
+    # Stock footprint TestPoint:TestPoint_Pad_1.5x1.5mm (the round D1.5mm one crashes atopile 0.15.9, see NOTES.md), designators TP1...
+    tp_pack_pos = new TestPointPad
+    tp_pack_neg = new TestPointPad
+    tp_gnd1 = new TestPointPad
+    tp_gnd2 = new TestPointPad
+    tp_bat = new TestPointPad
+    tp_vsys = new TestPointPad
+    tp_vbus = new TestPointPad
+    tp_3v3_aon = new TestPointPad
+    tp_3v3_vis = new TestPointPad
+    tp_sda = new TestPointPad
+    tp_scl = new TestPointPad
+    tp_ntc = new TestPointPad
+    tp_chg_int = new TestPointPad
+    tp_mon_alert = new TestPointPad
+    pack_pos ~ tp_pack_pos.P
+    pack_neg ~ tp_pack_neg.P
+    gnd ~ tp_gnd1.P
+    gnd ~ tp_gnd2.P
+    bat ~ tp_bat.P
+    vsys ~ tp_vsys.P
+    vbus ~ tp_vbus.P
+    v3v3_aon ~ tp_3v3_aon.P
+    v3v3_vis ~ tp_3v3_vis.P
+    sda ~ tp_sda.P
+    scl ~ tp_scl.P
+    ntc ~ tp_ntc.P
+    chg_int ~ tp_chg_int.P
+    mon_alert ~ tp_mon_alert.P

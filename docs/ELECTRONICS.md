@@ -1,6 +1,12 @@
 # Minivac electronics: proposed architecture
 
-Status: a proposal, 2026-12-02. Nothing here is built or bench-tested. Part figures come
+Status: a proposal, 2026-12-02. Nothing here is built or bench-tested. The power side has
+since been designed in `pcb/board/` and checked against the parts' datasheets
+(`pcb/board/REVIEW-power.md`); where that work changed something, `pcb/board/SPEC.md` is
+the current word. The changes so far: the protector sits on the main board, not on a board
+at the pack; the only charge input is USB-C (in a vehicle, through a 12 V USB-C adapter);
+the hardware limits the input current to about 0.35 A until the firmware raises it; and
+"off" uses one extra MOSFET at the charger. Part figures come
 from datasheets and product pages collected in `research-power.md` and
 `research-controller.md` unless a line says otherwise. Lines marked *estimate* are worked
 from those figures; lines marked *not verified* are from general knowledge and still need
