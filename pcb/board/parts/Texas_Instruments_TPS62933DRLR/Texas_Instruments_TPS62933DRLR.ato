@@ -1,0 +1,26 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Texas_Instruments_TPS62933DRLR_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C3200405", date="2026-12-03T02:03:51.250519+00:00", checksum="d9972b33280745a2366881e2451e193cbbbe44785d61d1cc8ad0edbf00bfca95">
+
+    trait is_atomic_part<manufacturer="Texas Instruments", partnumber="TPS62933DRLR", footprint="SOT-583-8.kicad_mod", symbol="TPS62933DRLR.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C3200405", manufacturer="Texas Instruments", partno="TPS62933DRLR">
+    trait has_designator_prefix<prefix="U">
+
+    # Footprint: the STOCK KiCad 9 file SOT-583-8, copied here (parts/README.md). Pad numbers equal the
+    # manufacturer's pin numbers, so the pin map below is the one atopile generated for the supplier footprint.
+
+    # pins
+    signal BST ~ pin 6
+    signal EN ~ pin 2
+    signal FB ~ pin 8
+    signal GND ~ pin 4
+    signal RT ~ pin 1
+    signal SS ~ pin 7
+    signal SW ~ pin 5
+    signal VIN ~ pin 3

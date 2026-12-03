@@ -1,0 +1,27 @@
+#pragma experiment("TRAITS")
+
+import is_atomic_part
+import has_designator_prefix
+import has_part_picked
+
+# Hand-made component: the M3 mounting hole (no pads, no supplier part).
+# Everything else on the board comes from the part picker or the part search
+# (parts/<manufacturer>_<partnumber>/, written by `ato`).
+# MountingHole_3.2mm_M3.kicad_mod and R.kicad_sym (stand-in symbol) were copied
+# from the stock KiCad 9 libraries; see parts/README.md.
+# has_part_picked is only here so that ato hands out a designator (H1...) and
+# gets through the BOM step. supplier_partno is NOT a real supplier number.
+
+component MountHoleM3:
+    """M3 mounting hole, no pads. Needed in the .ato so a build does not delete it from the board."""
+    trait is_atomic_part<manufacturer="generic", partnumber="MountingHole_3.2mm_M3", footprint="MountingHole_3.2mm_M3.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="H">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="MountingHole_3.2mm_M3", manufacturer="generic", partno="MountingHole_3.2mm_M3">
+
+
+component TestPointPad:
+    """Test pad, 1.5 x 1.5 mm square SMD pad, no supplier part (stock KiCad footprint TestPoint:TestPoint_Pad_1.5x1.5mm)."""
+    trait is_atomic_part<manufacturer="generic", partnumber="TestPoint_Pad_1.5x1.5mm", footprint="TestPoint_Pad_1.5x1.5mm.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="TP">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="TestPoint_Pad_1.5x1.5mm", manufacturer="generic", partno="TestPoint_Pad_1.5x1.5mm">
+    signal P ~ pin 1

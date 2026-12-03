@@ -1,0 +1,445 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import ElectricLogic
+import Electrical
+import I2C
+
+# Battery charger with power path: TI BQ25798, 3 cells in series, one input (VBUS).
+#
+# Sources
+#   DS  = TI BQ25798 data sheet, SLUSDV2C (May 2020, revised June 2026),
+#         https://www.ti.com/lit/ds/symlink/bq25798.pdf
+#         (the table of "6.5 Electrical Characteristics" has no number of its own;
+#          it is quoted below as "DS 6.5")
+#   EVM = TI BQ25792EVM / BQ25798EVM / BQ25798BKUPEVM user's guide, SLUUCB5E
+#         (June 2020, revised July 2022), https://www.ti.com/lit/ug/sluucb5e/sluucb5e.pdf
+#         (second source: its schematic Figures 4-5, 4-6 and BOM Table 4-1)
+#   NTC = Vishay NTCLE100E3 data sheet, document 29049 (revision 07-May-2025),
+#         https://www.vishay.com/docs/29049/ntcle100.pdf (resistance table, 10 k column)
+#   CSD = TI CSD17575Q3 data sheet, https://www.ti.com/lit/ds/symlink/csd17575q3.pdf
+#
+# Every part is a ready-made component from parts/ (made with `ato create part`),
+# so a build needs neither the network nor the atopile sign-in. A ready-made part has
+# no value field: value, tolerance, rating and package are in the comment on its line.
+# Pins of a two-pin part are `.1` and `.2`; between nets a and b: `a ~ p.1; p.2 ~ b`.
+#
+# No net name is set in this module (KiCad joins nets by name); main.ato names them.
+# Internal nets, for naming from outside: sw1, sw2, btst1, btst2, pmid, regn, prog,
+# ilim, sdrv, bat_ic, batp, vbus_snub, led_a. Pin-side node of the thermistor: `ntc`.
+
+from "parts/Texas_Instruments_BQ25798RQMR/Texas_Instruments_BQ25798RQMR.ato" import Texas_Instruments_BQ25798RQMR_package
+from "parts/Texas_Instruments_CSD17575Q3/Texas_Instruments_CSD17575Q3.ato" import Texas_Instruments_CSD17575Q3_package
+from "parts/TDK_SPM6530T_2R2M/TDK_SPM6530T_2R2M.ato" import TDK_SPM6530T_2R2M_package
+from "parts/Samsung_Electro_Mechanics_CL31A106KBHNNNE/Samsung_Electro_Mechanics_CL31A106KBHNNNE.ato" import Samsung_Electro_Mechanics_CL31A106KBHNNNE_package
+from "parts/Samsung_Electro_Mechanics_CL31A106KAHNNNE/Samsung_Electro_Mechanics_CL31A106KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+from "parts/Samsung_Electro_Mechanics_CL05B104KB54PNC/Samsung_Electro_Mechanics_CL05B104KB54PNC.ato" import Samsung_Electro_Mechanics_CL05B104KB54PNC_package
+from "parts/Samsung_Electro_Mechanics_CL10A475KO8NNNC/Samsung_Electro_Mechanics_CL10A475KO8NNNC.ato" import Samsung_Electro_Mechanics_CL10A475KO8NNNC_package
+from "parts/YAGEO_CC0402KRX7R9BB473/YAGEO_CC0402KRX7R9BB473.ato" import YAGEO_CC0402KRX7R9BB473_package
+from "parts/Samsung_Electro_Mechanics_CL31B225KBHNNNE/Samsung_Electro_Mechanics_CL31B225KBHNNNE.ato" import Samsung_Electro_Mechanics_CL31B225KBHNNNE_package
+from "parts/UNI_ROYAL_0603WAF1372T5E/UNI_ROYAL_0603WAF1372T5E.ato" import UNI_ROYAL_0603WAF1372T5E_package
+from "parts/UNI_ROYAL_0603WAF7871T5E/UNI_ROYAL_0603WAF7871T5E.ato" import UNI_ROYAL_0603WAF7871T5E_package
+from "parts/UNI_ROYAL_0603WAF6492T5E/UNI_ROYAL_0603WAF6492T5E.ato" import UNI_ROYAL_0603WAF6492T5E_package
+from "parts/UNI_ROYAL_0603WAF3652T5E/UNI_ROYAL_0603WAF3652T5E.ato" import UNI_ROYAL_0603WAF3652T5E_package
+from "parts/UNI_ROYAL_0603WAF1000T5E/UNI_ROYAL_0603WAF1000T5E.ato" import UNI_ROYAL_0603WAF1000T5E_package
+from "parts/UNI_ROYAL_0603WAF1002T5E/UNI_ROYAL_0603WAF1002T5E.ato" import UNI_ROYAL_0603WAF1002T5E_package
+from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
+from "parts/Everlight_Elec_19_217_GHC_YR1S2_3T/Everlight_Elec_19_217_GHC_YR1S2_3T.ato" import Everlight_Elec_19_217_GHC_YR1S2_3T_package
+from "parts/C_K_KSR221GLFS/C_K_KSR221GLFS.ato" import C_K_KSR221GLFS_package
+from "parts/JST_S2B_PH_K_S_LF__SN/JST_S2B_PH_K_S_LF__SN.ato" import JST_S2B_PH_K_S_LF__SN_package
+from "parts/YAGEO_RC0603FR_072RL/YAGEO_RC0603FR_072RL.ato" import YAGEO_RC0603FR_072RL_package
+from "parts/UNI_ROYAL_0603WAF2001T5E/UNI_ROYAL_0603WAF2001T5E.ato" import UNI_ROYAL_0603WAF2001T5E_package
+
+module Charger:
+    """
+    BQ25798 buck-boost charger and power path for a 3-cell (3S) Li-ion pack, one
+    input (VBUS), external ship FET. Switching frequency 750 kHz, inductor 2.2 uH.
+
+    Interface
+      power_in    VBUS in (hv) and GND (lv). 4.5 V .. 24 V is fine for the IC (DS 6.3: 3.6 .. 24 V).
+      power_bat   hv = the board's BAT node, i.e. the battery side of the ship FET
+                  (after the pack monitor's shunt); lv = GND.
+      power_sys   hv = VSYS, the system rail out of the power path; lv = GND.
+      power_3v3   +3V3_AON: only the INT and STAT pull-ups use it.
+      i2c         SDA, SCL. NO pull-ups here (main.ato fits them once, 10 k, DS Table 5-1).
+      int_n, stat open-drain outputs (pull-ups to power_3v3 are inside)
+      ce          charge enable input, active LOW, 100 k pull-down inside: charging
+                  allowed when the line floats or the host is in reset
+      qon         push button to GND (inside) and wake / reset line, internal pull-up in the IC
+      ntc         the TS node; the 2-pin thermistor connector (pin 1 = TS, pin 2 = GND) is inside
+      dp, dm      USB D+ / D- of the input receptacle, to BQ25798 pins 6 and 7 (see item D+/D- below)
+
+    ------------------------------------------------------------------------------
+    PROG resistor (DS 7.3.2, Table 7-1; Table 7-2; Table 7-9)
+      13.7 k to GND = 3 cells, 750 kHz. Default charge voltage 12.6 V, charge current
+      1 A, minimum system voltage 9 V, pre-charge 120 mA, termination 200 mA, trickle
+      100 mA, input current limit 3 A (REG06 reset 12Ch = 3.00 A), timers 1 h / 2 h /
+      12 h (Table 7-9, Section 7.4.1). 750 kHz was chosen over 1.5 MHz (10.5 k) because
+      the efficiency curves for a 3S pack (DS Figures 6-5 and 6-6) are about 2 points
+      better at 5 V input and about equal at 15..20 V, and it costs a 2.2 uH inductor
+      instead of 1 uH (DS 8.2.2.2: "1.5 MHz only works with the 1 uH inductor and 750 kHz
+      only with the 2.2 uH inductor"). The firmware must never set PWM_FREQ (REG13[5]).
+    ------------------------------------------------------------------------------
+    Single input (DS 7.3.5.2, Figure 7-2, Table 7-5; Figure 8-1)
+      VAC1 and VAC2 straight to VBUS, ACDRV1 and ACDRV2 straight to GND. The IC sees
+      both ACDRV pins shorted to GND at power-up and locks EN_ACDRV1/2 at 0, DIS_ACDRV=1.
+      PMID is a separate node (internal 8 mohm sense resistor from VBUS to PMID, DS 6.5
+      RSNS); never tie PMID to VBUS.
+    ------------------------------------------------------------------------------
+    Ship FET and BAT / BATP (DS 7.3.12, Figure 7-15, Figure 8-2; EVM Figure 4-5, Q5)
+      Q1 CSD17575Q3 is the external ship FET, same part as the EVM's Q5. Its source
+      is on the BAT pins (22, 23), its drain on the battery side (power_bat), gate on
+      SDRV. Body diode: anode on the IC side, so with the FET off the battery cannot
+      reach the system through the diode (checked against the symbol in Figure 7-15).
+      SDRV drives the gate to about 5 V above BAT (DS 7.3.12: charge pump, 100 nA,
+      SDRV-BAT absolute maximum 6 V, DS 6.1). BATP is the always-on supply and sense
+      pin: on the battery side of the FET through 100 ohm (DS Table 5-1 BATP; Figure
+      7-15; EVM JP9 default is the battery side, "do not leave BATP floating").
+    ------------------------------------------------------------------------------
+    Inductor (DS 8.2.2.2 and Eq. 4, 5, 6 as printed; 750 kHz needs 2.2 uH)
+      Ripple, buck (Eq. 5) = Vsys (Vbus - Vsys) / (Vbus fsw L), largest at D = 0.5, then Vbus / (4 fsw L):
+        20 V in 3.03 A pp, 24 V in 3.64 A pp. Boost (Eq. 6) = Vbus (Vsys - Vbus) / (Vsys fsw L), largest
+        at Vbus = Vsys / 2, then Vsys / (4 fsw L) = 2.0 A pp for Vsys 13.2 V (pack 12.6 V + 0.6 V PFM offset, DS 7.3.8.1).
+      Worst case buck: 5 A at SW (DS 6.3 ISW max) with 24 V in, 12 V out: Ipeak = 5 + 3.64 / 2 = 6.8 A, Irms 5.1 A.
+        Worst case boost: input current at its maximum setting 3.3 A (DS 6.5 IINDPM_RANGE), Vbus 4.5 V, Vsys 13.2 V:
+        ripple 1.80 A pp, Ipeak 4.2 A (4.3 A at Vbus 6.6 V). Required: Isat >= 6.8 A (Eq. 4), at least 2 A (PFM, DS 8.2.2.2), Irms >= 5.1 A.
+      TDK SPM6530T-2R2M: 2.2 uH +/-20 %, Isat 8.4 A, Irms 8.2 A, DCR 19 mohm (supplier line): 23 % margin on Isat.
+        Loss in the DCR: 0.17 W at 3 A, 0.48 W at 5 A. The 5 A / 3 A system load itself comes from the battery through the BATFET
+        (supplement mode, DS 7.3.8.2), not through the inductor; the inductor carries the charge current plus the load share
+        the input can supply.
+      NOTE: the input current limit alone does not keep the SW current under the 5 A rating at high input voltage:
+        3 A at 20 V is 60 W, 6.2 A into a 9.2 V system. Firmware should lower IINDPM when VBUS is above about 12 V
+        (a plain 5 V USB sink, the intended input, is not affected). UNVERIFIED: what the converter's own peak current limit does then.
+    ------------------------------------------------------------------------------
+    Capacitors (counts and values from the DS pin table 5-1, Section 8.2.2.3, 8.2.2.4 and Figure 8-1 / 8-2)
+      VBUS  2 x 10 uF 50 V X5R 1206 + 0.1 uF 50 V X7R 0402   DS min effective 2 uF (6.3)
+      PMID  3 x 10 uF 50 V X5R 1206 + 0.1 uF 50 V X7R 0402   DS min effective 4 uF without backup mode (6.3)
+      SYS   5 x 10 uF 25 V X5R 1206 + 0.1 uF 50 V X7R 0402   DS min effective 6 uF (6.3)
+      BAT   2 x 10 uF 25 V X5R 1206 (at the BAT pins)        DS min effective 3 uF (6.3)
+      REGN  4.7 uF 16 V X5R 0603 (DS says 10 V or higher; EVM C35 is the same value and rating)
+      BTST1, BTST2  47 nF 50 V X7R 0402 each (DS: 47 nF, 10 V or higher)
+      Extra: 2 ohm + 2.2 uF 50 V X7R 1206 hot-plug snubber on VBUS (DS Figure 8-1 note 1), 47 nF at BATP (DS Figure 8-2 note 2).
+      Not fitted: backup-mode 2 x 33 uF POSCAP (no backup mode), ACFET/RBFET parts and their 294 ohm resistors (single input),
+        the TVS on BAT (DS Figure 8-1 note 2, only for hot-plugged 4S packs without ship FET).
+      Ratings: VBUS/PMID parts are 50 V (24 V input, 30 V absolute maximum on the pins, DS 6.1; the DS prefers 25 V or more for 20 V).
+        SYS/BAT parts are 25 V (SYS 13.2 V at most, 23 V absolute maximum). Effective capacitance after DC bias is NOT read from
+        a manufacturer curve. UNVERIFIED estimate from typical X5R behaviour: 50 V 1206 10 uF about 4 .. 6 uF at 20 V and about 8 uF
+        at 5 V; 25 V 1206 10 uF about 4 .. 5 uF at 12.8 V. Even at 2 uF each the DS minimums are met (VBUS 4, PMID 6, SYS 10, BAT 4 uF).
+    ------------------------------------------------------------------------------
+    Thermistor on TS (DS 7.3.9.5.1, Figure 7-12, Eq. 2 and 3; DS 6.5 JEITA comparator rows)
+      NTC: Vishay NTCLE100E3103JB0 (LCSC C141588), radial leaded, 10 k +/-5 % at 25 C, B25/85 = 3977 K +/-0.75 %; its own resistance table gives
+        R(0 C) = 32 554, R(45 C) = 4 372 ohm. The DS divider values 5.24 k / 30.31 k are for a 103AT NTC (B = 3435 K); with this NTC
+        they would give T1 = 3.5 C and T5 = 55.0 C, so the values are recomputed from this NTC's figures.
+      Fixed comparators (DS 6.5): T1 rising 73.3 % of REGN (cold stop, 72.0 % resume), T5 falling 34.2 % (hot stop, 35.5 % resume).
+      Eq. 2 and 3 with VT1 = 73.3 %, VT5 = 34.2 %, T1 = 0 C, T5 = 45 C: RT2 = 64.41 k, RT1 = 7.877 k. E96: RT2 = 64.9 k, RT1 = 7.87 k.
+      Resulting thresholds (nominal, interpolating the NTC table): cold stop 0.1 C, cold resume 2.0 C, hot stop 45.0 C, hot resume 43.5 C.
+      Worst case (NTC +/-5 % and B tolerance, resistors +/-1 %, comparator bands of DS 6.5): cold stop -2.9 .. +3.0 C, hot stop 42.7 .. 47.4 C.
+        With a 2 % NTC (NTCLE100E3103GB0): cold stop -2.3 .. +2.4 C, hot stop 43.5 .. 46.6 C; the comparator band of DS 6.5 (about +/-1.6 C)
+        dominates, so a better NTC helps little. The cold side is the one that matters. UNVERIFIED: no measurement; firmware can re-check TS by ADC.
+      Default JEITA (DS Table 7-33/7-34, reset values): T2 = 68.4 % rising (about 6.9 C with this network) and T3 = 44.8 % falling (about 33.1 C):
+        0 .. 7 C charge current is 20 % of ICHG (JEITA_ISETC = 01), 33 .. 45 C VREG is 400 mV lower and current unchanged (JEITA_VSET = 011,
+        JEITA_ISETH = 11), above 45 C and below 0 C charging stops. Acceptable without firmware: cold gets less current, warm gets less voltage.
+        Firmware can move T3 to 40.9 C (TS_WARM = 3, 37.7 %) or change the JEITA settings.
+      Open thermistor connector: TS rises to 89 % of REGN (above T1): "cold", charging suspended. Shorted: 0 %, "hot": suspended. Both fail safe.
+        With VBUS absent REGN is off, so the divider draws nothing from the battery. Divider current from REGN at 0 C: 0.17 mA.
+    ------------------------------------------------------------------------------
+    ILIM_HIZ (DS 7.3.4.3, Eq. 1, Table 5-1; Figure 8-1 divides REGN too)
+      V = 1 V + 0.8 ohm x ILIM. The pin sets a high clamp for IINDPM (the POR default of 3 A is cut down to it) and the host cannot
+      raise IINDPM above it after POR unless EN_EXTILIM (REG0F[1], reset 1 = pin enabled, reset only by REG_RST) is written 0.
+      Hardware default here: at most 0.5 A, so that any USB source (the port is a plain Rd sink, nothing is negotiated) is safe. The divider is on
+      REGN (a 3.3 V rail would also do for 0.5 A, but REGN is present exactly when VBUS is): 100 k from REGN, 36.5 k to GND.
+      REGN is 4.6 .. 5.0 V at VBUS 5 V (typ 4.8) and 4.8 .. 5.2 V at 15 V (DS 6.5 VREGN; no figure is given for 20 V).
+      Resistors +/-1 %, worst corners of the divider (36.5 k +1 %, 100 k -1 %: 0.2713; 36.5 k -1 %, 100 k +1 %: 0.2635), pin leakage +/-1.5 uA
+      (DS 6.5 ILEAK_ILIM, tested at 4 V; times the 27 k source resistance = +/-41 mV):
+        VBUS 5 V:        pin 1.17 .. 1.40 V (nominal 1.284 V at REGN 4.8 V), clamp 0.22 .. 0.50 A (nominal 0.35 A)
+        VBUS 15 .. 20 V: pin 1.23 .. 1.45 V, clamp 0.28 .. 0.56 A (a plain 5 V sink never sees more than 5 V; this is the fault case)
+      Margin to the stop: the converter stops below 0.75 V and resumes above 1.0 V (DS 7.3.4.3, Table 5-1, VIL_ILIM_HIZ 0.75 V, VIH_ILIM_HIZ 1 V);
+        the lowest pin voltage is 1.17 V, 0.17 V above the resume level, 0.42 V above the stop level. Below 1.08 V (1 V + 0.8 x 0.1 A) the
+        ADC takes the clamp as 100 mA: also 0.09 V away. So no tolerance can stop the converter or fall to the 100 mA floor.
+      Choice of 36.5 k (next E96 values with 100 k on top, worst case at 5 V in, REGN 5.0 V, resistors -1 %/+1 % without and with leakage):
+        38.3 k 0.506 / 0.558 A, 37.4 k 0.476 / 0.527 A, 36.5 k 0.446 / 0.496 A. 36.5 k is the largest value that stays at or below 0.5 A in
+        every corner including pin leakage, so it is the one closest to 0.5 A that tolerance allows (the review's 38.3 k can reach 0.506 A).
+      The actual input current is below the clamp (DS 6.5 IINDPM_ACC: setting 0.5 A gives 0.415 .. 0.50 A at VBUS 9 V).
+      Firmware lifts the limit: it reads CC1_SNS / CC2_SNS, writes EN_EXTILIM = 0 and IINDPM = 1.5 A or 3.0 A as advertised, and writes EN_EXTILIM = 1
+        again when VBUS goes away (REVIEW-power.md finding 6). If the firmware is dead the charger stays at 0.5 A or less.
+      Pin pulled below 0.75 V: converter stops switching, like HIZ but REGN stays on; above 1 V it resumes (DS 7.3.4.3, Table 5-1).
+        Nothing in this module pulls it low; a host that wants a hardware HIZ would pull the ILIM node low through a small N-FET.
+    ------------------------------------------------------------------------------
+    Ship mode, shutdown, lowest off current (DS 7.3.12, Figure 7-15; DS 6.5 QUIESCENT CURRENTS)
+      An external ship FET is needed for a true off: the IC's own BATFET is not switched off in ship mode (DS revision history for
+      7.3.12.2: "Deleted that BATFET turns off in ship mode"), only SDRV turns the external FET off. Battery currents (DS 6.5, VBAT 8 V, TJ < 85 C):
+        IQ_BAT_ON  17 uA typ / 24 uA max, battery only, ADC off (540 uA typ with ADC on)
+        IQ_BAT_OFF 11 uA typ / 16 uA max, ship mode (BATP only)
+        ISD_BAT    0.5 uA typ / 0.7 uA max, shutdown mode (BATP only, I2C disabled)
+      The CSD17575Q3 adds at most 1 uA of drain leakage at 24 V, 25 C (CSD data sheet, IDSS). Firmware must set SFET_PRESENT = 1
+      (REG14[7], reset 0) before SDRV_CTRL can be written, and SDRV_DLY = 0 gives a 10 s delay before the FET opens.
+      With no firmware the ship FET stays on (SDRV_CTRL = 00 "IDLE", DS 7.3.12).
+      Wake from ship mode: input plugged in, QON low for tSM_EXIT (1 s, or 15 ms with WKUP_DLY = 1), SDRV_CTRL = 00 or REG_RST by I2C
+      (only if a host is powered). Wake from shutdown: input plugged in only (DS 7.3.12.1). QON low for tRST (10 s) at any time
+      resets system power (ship FET open 350 ms): a stuck button causes repeated resets.
+      UNVERIFIED: the gate (4.4 nF, Qg 23 nC at 4.5 V) is charged by 100 nA, so turn-on after a wake takes of the order of 0.2 s.
+    ------------------------------------------------------------------------------
+    Logic pins (DS 6.1: 6 V absolute maximum on QON, D+, D-, CE, STAT, SCL, SDA, INT, ILIM_HIZ, PROG, TS, REGN)
+      INT   out, open drain, active-low 256 us pulse; 10 k to +3V3_AON (DS Table 5-1; REGN is not recommended, 7.3.4.1)
+      STAT  out, open drain (LOW = charging, HIGH = done or disabled, 1 Hz blink = fault); 10 k to +3V3_AON for the host and the LED
+            from REGN through 2.0 k (DS Figure 8-1 shows 2.2 k) (green LED, Vf about 2.8 V, so about 1 mA when low and dark when the node
+            sits at 3.3 V). UNVERIFIED: the LED part's chemistry (a red LED would glow faintly at the 3.3 V level).
+      CE    in, active LOW, VIL 0.4 V, VIH 1.3 V; 100 k to GND: charging allowed when the host floats or is in reset (DS 7.3.9.1: charging when EN_CHG = 1, reset 1, and CE low)
+      QON   in with internal pull-up (200 k to 3.2 V, DS 6.5; 3.6 .. 3.8 V open circuit, DS Table 5-1); button to GND. UNVERIFIED: the host
+            input must accept up to 3.8 V or sit behind a series resistor.
+      SDA, SCL  open drain, 10 k pull-ups to +3V3_AON in main.ato; address 0x6B (DS 7.3.14.5); VIH 1.3 V, so 3.3 V logic is fine
+      In host reset: INT, STAT, SDA, SCL are only read by the host. CE floats and is pulled low (charging allowed). QON is not driven.
+    ------------------------------------------------------------------------------
+    D+ / D- (DS 7.3.4.5, Table 7-4; EVM Table 1-3 JP6, JP10, JP11)
+      Brought out on dp and dm. The DS gives no instruction for unconnected D+/D-. The EVM JP10 shorts D+ to D- "to simulate a DCP type
+      adapter" (DS Table 7-4: DCP = 3.25 A, then clamped by the ILIM_HIZ pin). Left open the result is not described (UNVERIFIED);
+      Table 7-4 lists SDP = 500 mA as the other likely outcome. Choices: route the receptacle's D+/D-, or short dp to dm
+      (0 ohm at the charge input), or set AUTO_INDET_EN = 0 (REG11[6]) from firmware, after which IINDPM keeps its 3 A reset value, clamped by the ILIM_HIZ pin to 0.5 A (DS 7.3.4.5).
+    ------------------------------------------------------------------------------
+    Watchdog and timers (DS 7.4.1, Tables 7-9, REG0E, REG10, REG09)
+      After power-up the IC is in default mode and the watchdog is NOT running (it starts with the first I2C write). Once running, reset
+      value 40 s (WATCHDOG = 101). On expiry the registers return to their defaults (12.6 V, 1 A, 120 mA, 200 mA, JEITA as above),
+      WD_FLAG is set and INT is pulled low; EN_CHG default 1, so charging continues with the defaults unless STOP_WD_CHG (REG09[5]) = 1.
+      Timers: trickle 1 h fixed, pre-charge 2 h, fast charge 12 h (all enabled, half-speed during input or thermal regulation).
+      Acceptable: the defaults are safe for the pack; STOP_WD_CHG = 1 is the option for "stop charging when the host is dead".
+    ------------------------------------------------------------------------------
+    Dissipation (DS 6.4 RthetaJA 44.2 C/W, DS 7.3.13.2, REG16 Table 7-32)
+      3 A discharge: BATFET only, 11 mohm x 9 = 0.10 W (33 mV; DS 6.5 RBATFET; 55 mV at 5 A). Rated: 6 A continuous, 10 A for 1 s (DS 6.3).
+        Ship FET adds 3.2 mohm max (10 mV at 3 A); together 43 mV and 0.13 W at 3 A, 71 mV and 0.36 W at 5 A.
+      Charging from 5 V, input limited to about 2.9 A: about 1.0 A into a 12 V pack. Efficiency about 90 % (DS Figure 6-5, read by eye):
+        14.6 W in, about 1.3 W lost in all, minus 0.17 W in the inductor: IC about 1.1 W, TJ about 49 C above ambient with the DS RthetaJA.
+        From 9 V at 1.5 A: efficiency about 94 %, IC about 0.9 W. UNVERIFIED: readings of the curves, real board thermal resistance.
+      Thermal regulation (DS 7.3.13.2): above TREG (reset 120 C, programmable 60 .. 120 C) the charge current is reduced; shutdown at TSHUT (reset 150 C, 30 C hysteresis).
+    ------------------------------------------------------------------------------
+    Layout rules from the DS (8.4.1, priority order; Figure 8-20, 8-21)
+      1 the 0.1 uF PMID and SYS capacitors on the IC's layer, shortest path to PMID/GND and SYS/GND, one 10 uF in parallel
+      2 SW1/SW2 to the inductor through vias under the IC to an inner layer, small copper area; BTST capacitors may be reached from both sides
+      3 REGN capacitor close, two vias to the ground plane   4 0.1 uF at VBUS close, two vias to ground   5 BAT capacitors close to BAT and GND
+      6 via count to match the current   7 BATP and TS away from SW1/SW2. The package has no exposed pad: GND is pin 27 only (0.22 x 1.0 mm).
+    """
+    power_in = new ElectricPower
+    power_bat = new ElectricPower
+    power_sys = new ElectricPower
+    power_3v3 = new ElectricPower
+    i2c = new I2C
+    int_n = new ElectricLogic
+    stat = new ElectricLogic
+    ce = new ElectricLogic
+    qon = new ElectricLogic
+    ntc = new Electrical        # TS node (named NTC from main.ato)
+    dp = new Electrical         # USB D+ to pin 6
+    dm = new Electrical         # USB D- to pin 7
+
+    # one ground
+    power_in.lv ~ power_bat.lv
+    power_in.lv ~ power_sys.lv
+    power_in.lv ~ power_3v3.lv
+
+    # what the module needs and promises
+    assert power_in.voltage within 4.5V to 24V          # DS 6.3 VBUS 3.6 .. 24 V
+    assert power_bat.voltage within 8V to 14V           # DS 6.1: BAT, BATP absolute maximum 20 V
+    assert power_3v3.voltage within 3.2V to 3.4V
+
+    int_n.reference ~ power_3v3
+    stat.reference ~ power_3v3
+    ce.reference ~ power_3v3
+    qon.reference ~ power_3v3
+    i2c.scl.reference ~ power_3v3   # I2C has one shared reference; the pull-ups are in main.ato
+
+    # internal nodes
+    sw1 = new Electrical
+    sw2 = new Electrical
+    btst1 = new Electrical
+    btst2 = new Electrical
+    pmid = new Electrical
+    regn = new Electrical
+    prog = new Electrical
+    ilim = new Electrical
+    sdrv = new Electrical
+    bat_ic = new Electrical     # BAT pins 22 and 23, IC side of the ship FET
+    batp = new Electrical       # BATP pin, IC side of its 100 ohm
+    vbus_snub = new Electrical  # between the snubber resistor and its capacitor
+    led_a = new Electrical      # between the LED resistor and the LED anode
+
+    # U1: TI BQ25798RQMR, LCSC C2876593, VQFN-HR 29 (4 x 4 mm). Pin names of the
+    # component: nCE = CE, nINT = INT, nQON = QON, Dpos = D+, Dneg = D-.
+    u1 = new Texas_Instruments_BQ25798RQMR_package
+
+    # --- power pins -----------------------------------------------------
+    u1.VBUS ~ power_in.hv           # pins 2, 3 (DS Table 5-1)
+    u1.VAC1 ~ power_in.hv           # pin 9, DS 7.3.5.2 / Table 7-5: shorted to VBUS
+    u1.VAC2 ~ power_in.hv           # pin 8, same
+    u1.ACDRV1 ~ power_in.lv         # pin 11, DS Table 5-1 "Tie ACDRV1 to GND if no ACFET1 and RBFET1"
+    u1.ACDRV2 ~ power_in.lv         # pin 10, same
+    u1.PMID ~ pmid                  # pin 29
+    u1.GND ~ power_in.lv            # pin 27, the only ground pin; there is no exposed pad (DS RQM0029A)
+    u1.SW1 ~ sw1                    # pin 28
+    u1.SW2 ~ sw2                    # pin 26
+    u1.BTST1 ~ btst1                # pin 4
+    u1.BTST2 ~ btst2                # pin 19
+    u1.REGN ~ regn                  # pin 5
+    u1.SYS ~ power_sys.hv           # pin 25
+    u1.BAT ~ bat_ic                 # pins 22, 23
+    u1.SDRV ~ sdrv                  # pin 24
+    u1.BATP ~ batp                  # pin 18
+    u1.PROG ~ prog                  # pin 20
+    u1.ILIM_HIZ ~ ilim              # pin 17
+    u1.TS ~ ntc                     # pin 16
+    u1.SDA ~ i2c.sda.line           # pin 15
+    u1.SCL ~ i2c.scl.line           # pin 14
+    u1.nINT ~ int_n.line              # pin 21
+    u1.STAT ~ stat.line             # pin 1
+    u1.nCE ~ ce.line                # pin 13
+    u1.nQON ~ qon.line              # pin 12
+    u1.Dpos ~ dp                    # pin 6
+    u1.Dneg ~ dm                    # pin 7
+
+    # --- PROG: 3 cells, 750 kHz (DS Table 7-1) -----------------------------
+    # rprog: UNI-ROYAL 0603WAF1372T5E, C22793, 0603, 13.7 kohm +/-1 %, 100 mW
+    rprog = new UNI_ROYAL_0603WAF1372T5E_package
+    prog ~ rprog.1; rprog.2 ~ power_in.lv
+
+    # --- inductor (DS 8.2.2.2, Eq. 4 to 6; worked numbers in the notes above) --
+    # l1: TDK SPM6530T-2R2M, C76855, 7.1 x 6.5 x 3.0 mm, 2.2 uH +/-20 %, Isat 8.4 A,
+    #     Irms 8.2 A, DCR 19 mohm (supplier description line)
+    l1 = new TDK_SPM6530T_2R2M_package
+    sw1 ~ l1.1; l1.2 ~ sw2
+
+    # --- bootstrap capacitors (DS Table 5-1 BTST1/BTST2, Figure 8-1) ---------
+    # 47 nF, rating 10 V or higher, between SWx and BTSTx
+    # cbtst1, cbtst2: YAGEO CC0402KRX7R9BB473, 0402, 47 nF +/-10 %, 50 V, X7R
+    cbtst1 = new YAGEO_CC0402KRX7R9BB473_package
+    cbtst2 = new YAGEO_CC0402KRX7R9BB473_package
+    btst1 ~ cbtst1.1; cbtst1.2 ~ sw1
+    btst2 ~ cbtst2.1; cbtst2.2 ~ sw2
+
+    # --- REGN (DS Table 5-1 REGN; Figure 8-1; EVM C35 is 4.7 uF 16 V X5R 0603) ---
+    # creg: Samsung CL10A475KO8NNNC, C19666, 0603, 4.7 uF +/-10 %, 16 V, X5R
+    creg = new Samsung_Electro_Mechanics_CL10A475KO8NNNC_package
+    regn ~ creg.1; creg.2 ~ power_in.lv
+
+    # --- VBUS: 2 x 10 uF + 0.1 uF (DS Table 5-1 VBUS, 8.2.2.3, Figure 8-1) ---------
+    # cvbus1, cvbus2: Samsung CL31A106KBHNNNE, C13585, 1206, 10 uF +/-10 %, 50 V, X5R
+    cvbus1 = new Samsung_Electro_Mechanics_CL31A106KBHNNNE_package
+    cvbus2 = new Samsung_Electro_Mechanics_CL31A106KBHNNNE_package
+    power_in.hv ~ cvbus1.1; cvbus1.2 ~ power_in.lv
+    power_in.hv ~ cvbus2.1; cvbus2.2 ~ power_in.lv
+    # cvbus_hf: Samsung CL05B104KB54PNC, C307331, 0402, 100 nF +/-10 %, 50 V, X7R
+    cvbus_hf = new Samsung_Electro_Mechanics_CL05B104KB54PNC_package
+    power_in.hv ~ cvbus_hf.1; cvbus_hf.2 ~ power_in.lv
+    # Hot-plug snubber, DS Figure 8-1 note 1 (2 ohm + 2.2 uF, "recommended if hot
+    # plugging adapters > 15 V"; EVM RSNUB 2.0 ohm, CSNUB 2.2 uF, not fitted on the EVM)
+    # rsnub: YAGEO RC0603FR-072RL, C185341, 0603, 2 ohm +/-1 %, 100 mW
+    rsnub = new YAGEO_RC0603FR_072RL_package
+    # csnub: Samsung CL31B225KBHNNNE, 1206, 2.2 uF +/-10 %, 50 V, X7R
+    csnub = new Samsung_Electro_Mechanics_CL31B225KBHNNNE_package
+    power_in.hv ~ rsnub.1; rsnub.2 ~ vbus_snub
+    vbus_snub ~ csnub.1; csnub.2 ~ power_in.lv
+
+    # --- PMID: 3 x 10 uF + 0.1 uF (DS Table 5-1 PMID, 8.2.2.3). No backup mode, so
+    # no 2 x 33 uF POSCAP. ---------------------------------------------------------
+    # cpmid1..3: Samsung CL31A106KBHNNNE, C13585, 1206, 10 uF, 50 V, X5R
+    cpmid1 = new Samsung_Electro_Mechanics_CL31A106KBHNNNE_package
+    cpmid2 = new Samsung_Electro_Mechanics_CL31A106KBHNNNE_package
+    cpmid3 = new Samsung_Electro_Mechanics_CL31A106KBHNNNE_package
+    pmid ~ cpmid1.1; cpmid1.2 ~ power_in.lv
+    pmid ~ cpmid2.1; cpmid2.2 ~ power_in.lv
+    pmid ~ cpmid3.1; cpmid3.2 ~ power_in.lv
+    # cpmid_hf: Samsung CL05B104KB54PNC, C307331, 0402, 100 nF, 50 V, X7R
+    cpmid_hf = new Samsung_Electro_Mechanics_CL05B104KB54PNC_package
+    pmid ~ cpmid_hf.1; cpmid_hf.2 ~ power_in.lv
+
+    # --- SYS: 5 x 10 uF + 0.1 uF (DS Table 5-1 SYS, 8.2.2.4, Figure 8-1) -----------
+    # csys1..5: Samsung CL31A106KAHNNNE, C9807, 1206, 10 uF +/-10 %, 25 V, X5R
+    csys1 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    csys2 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    csys3 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    csys4 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    csys5 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    power_sys.hv ~ csys1.1; csys1.2 ~ power_in.lv
+    power_sys.hv ~ csys2.1; csys2.2 ~ power_in.lv
+    power_sys.hv ~ csys3.1; csys3.2 ~ power_in.lv
+    power_sys.hv ~ csys4.1; csys4.2 ~ power_in.lv
+    power_sys.hv ~ csys5.1; csys5.2 ~ power_in.lv
+    # csys_hf: Samsung CL05B104KB54PNC, C307331, 0402, 100 nF, 50 V, X7R
+    csys_hf = new Samsung_Electro_Mechanics_CL05B104KB54PNC_package
+    power_sys.hv ~ csys_hf.1; csys_hf.2 ~ power_in.lv
+
+    # --- BAT: 2 x 10 uF at the BAT pins (DS Table 5-1 BAT, Figure 8-2; EVM C38, C39 sit
+    # on the IC side of the ship FET) -------------------------------------------
+    # cbat1, cbat2: Samsung CL31A106KAHNNNE, C9807, 1206, 10 uF, 25 V, X5R
+    cbat1 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    cbat2 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    bat_ic ~ cbat1.1; cbat1.2 ~ power_in.lv
+    bat_ic ~ cbat2.1; cbat2.2 ~ power_in.lv
+
+    # --- ship FET (see the notes) ----------------------------------------------
+    # q1: Texas Instruments CSD17575Q3, C529277, VSON-CLIP-8 3.3 x 3.3 mm, 30 V, 60 A,
+    #     RDS(on) 2.6 mohm typ / 3.2 mohm max at VGS 4.5 V (CSD data sheet, Section 5.1)
+    q1 = new Texas_Instruments_CSD17575Q3_package
+    q1.S ~ bat_ic
+    q1.D ~ power_bat.hv
+    q1.G ~ sdrv
+
+    # --- BATP: 100 ohm to the battery side, 47 nF at the pin --------------------------
+    # DS Table 5-1 BATP ("Place 100 ohm series resistance"); the 47 nF is the optional
+    # part of DS Figure 8-2 (note 2: hot plugging battery packs with long leads)
+    # rbatp: UNI-ROYAL 0603WAF1000T5E, 0603, 100 ohm +/-1 %, 100 mW
+    rbatp = new UNI_ROYAL_0603WAF1000T5E_package
+    # cbatp: YAGEO CC0402KRX7R9BB473, 0402, 47 nF, 50 V, X7R
+    cbatp = new YAGEO_CC0402KRX7R9BB473_package
+    batp ~ rbatp.1; rbatp.2 ~ power_bat.hv
+    batp ~ cbatp.1; cbatp.2 ~ power_in.lv
+
+    # --- ILIM_HIZ: input current limit at most 0.5 A (DS 7.3.4.3 Eq. 1: V = 1 V + 0.8 ohm x I) ---
+    # 0.5 A is 1.4 V = 0.28 x REGN (5.0 V maximum at 5 V in): 100 k from REGN, 36.5 k to GND gives 0.2674 nominal,
+    # worst case 1.17 .. 1.40 V = 0.22 .. 0.50 A at 5 V in; the pin never gets near 0.75 V (stop) or 1.0 V (resume). See the module comment.
+    # rilim_top: UNI-ROYAL 0603WAF1003T5E, C25803, 0603, 100 kohm +/-1 %
+    # rilim_bot: UNI-ROYAL 0603WAF3652T5E, C23029, 0603, 36.5 kohm +/-1 %
+    rilim_top = new UNI_ROYAL_0603WAF1003T5E_package
+    rilim_bot = new UNI_ROYAL_0603WAF3652T5E_package
+    regn ~ rilim_top.1; rilim_top.2 ~ ilim
+    ilim ~ rilim_bot.1; rilim_bot.2 ~ power_in.lv
+
+    # --- TS: 10 kohm NTC, charge window 0 .. 45 C (DS 7.3.9.5.1, Figure 7-12, Eq. 2, 3) ----
+    # rt1: REGN to TS, UNI-ROYAL 0603WAF7871T5E, 0603, 7.87 kohm +/-1 %
+    # rt2: TS to GND,  UNI-ROYAL 0603WAF6492T5E, 0603, 64.9 kohm +/-1 %
+    rt1 = new UNI_ROYAL_0603WAF7871T5E_package
+    rt2 = new UNI_ROYAL_0603WAF6492T5E_package
+    regn ~ rt1.1; rt1.2 ~ ntc
+    ntc ~ rt2.1; rt2.2 ~ power_in.lv
+
+    # --- STAT: open drain. 10 k pull-up to +3V3_AON for the host (DS Table 5-1), and the
+    # indicator LED from REGN as in DS Figure 8-1 / 8-2 (EVM D13 + R38 do the same from 3.3 V).
+    # rstat_pu: UNI-ROYAL 0603WAF1002T5E, C25804, 0603, 10 kohm +/-1 %
+    rstat_pu = new UNI_ROYAL_0603WAF1002T5E_package
+    power_3v3.hv ~ rstat_pu.1; rstat_pu.2 ~ stat.line
+    # rled: UNI-ROYAL 0603WAF2001T5E, 0603, 2.00 kohm +/-1 % (DS shows 2.2 k; about 1.1 mA)
+    rled = new UNI_ROYAL_0603WAF2001T5E_package
+    # led1: Everlight 19-217/GHC-YR1S2/3T, C72043, 0603, emerald green (518 .. 535 nm), 3.3 V typ at 20 mA
+    #       (LCSC stock 0 when picked: choose another green 0603 LED if it stays so; pins A = 2, C = 1)
+    led1 = new Everlight_Elec_19_217_GHC_YR1S2_3T_package
+    regn ~ rled.1; rled.2 ~ led_a
+    led_a ~ led1.A; led1.C ~ stat.line
+
+    # --- INT: open drain, 10 k to +3V3_AON (DS Table 5-1, 7.3.4.1)
+    # rint_pu: UNI-ROYAL 0603WAF1002T5E, 0603, 10 kohm +/-1 %
+    rint_pu = new UNI_ROYAL_0603WAF1002T5E_package
+    power_3v3.hv ~ rint_pu.1; rint_pu.2 ~ int_n.line
+
+    # --- CE: active low, must not float (DS Table 5-1). 100 k to GND: charging allowed by default.
+    # rce_pd: UNI-ROYAL 0603WAF1003T5E, C25803, 0603, 100 kohm +/-1 %
+    rce_pd = new UNI_ROYAL_0603WAF1003T5E_package
+    ce.line ~ rce_pd.1; rce_pd.2 ~ power_in.lv
+
+    # --- QON: push button to GND, as DS Figure 7-15 / EVM S1; the IC has the pull-up (RQON 200 k, DS 6.5)
+    # s_qon: C&K KSR221GLFS, C221785, SMD 6.0 x 3.8 mm tactile switch, 50 mA 32 V (EVM S1 part)
+    s_qon = new C_K_KSR221GLFS_package
+    qon.line ~ s_qon.1; s_qon.2 ~ power_in.lv
+
+    # --- thermistor connector, 2 pins: 1 = TS, 2 = GND (DS Figure 7-12; EVM J7)
+    # j_ntc: JST S2B-PH-K-S(LF)(SN), C173752, PH 2.0 mm, 2 pins, right angle, through hole.
+    #        Mating housing PHR-2 with the NTC's leads; the NTC (Vishay NTCLE100E3103JB0) is taped to the middle cell.
+    j_ntc = new JST_S2B_PH_K_S_LF__SN_package
+    ntc ~ j_ntc.1; j_ntc.2 ~ power_in.lv
+

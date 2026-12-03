@@ -1,0 +1,19 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Samsung_Electro_Mechanics_CL31B225KBHNNNE_package:
+    """2.2uF (225) ±10% 50V"""
+
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C50254", date="2026-12-03T03:12:19.752418+00:00", checksum="217d84867012e6fc5a5d3e552b485179b57fee36eeaf20e0d5d447b1f6ae4d0d">
+
+    trait is_atomic_part<manufacturer="Samsung Electro-Mechanics", partnumber="CL31B225KBHNNNE", footprint="C1206.kicad_mod", symbol="CL31B225KBHNNNE.kicad_sym", model="C1206_L3.2-W1.6-H1.3.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C50254", manufacturer="Samsung Electro-Mechanics", partno="CL31B225KBHNNNE">
+    trait has_designator_prefix<prefix="C">
+
+    # pins
+    pin 1
+    pin 2

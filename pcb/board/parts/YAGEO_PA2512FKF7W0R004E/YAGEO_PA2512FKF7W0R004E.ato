@@ -1,0 +1,17 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component YAGEO_PA2512FKF7W0R004E_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C326588", date="2026-12-03T02:52:35.730949+00:00", checksum="67ff10397803b03cfdcfb8bc650cdba6f6494411aa28ed83363804d5bc015481">
+
+    trait is_atomic_part<manufacturer="YAGEO", partnumber="PA2512FKF7W0R004E", footprint="RES-SMD_L6.4-W3.2-A.kicad_mod", symbol="PA2512FKF7W0R004E.kicad_sym", model="RES-SMD_L6.4-W3.2-A.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C326588", manufacturer="YAGEO", partno="PA2512FKF7W0R004E">
+    trait has_designator_prefix<prefix="R">
+
+    # pins
+    pin 2
+    pin 1

@@ -1,0 +1,19 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Diodes_Incorporated_1N4148WS_7_F_package:
+    """1N4148WS-7-F"""
+
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C60580", date="2026-12-03T02:53:02.241050+00:00", checksum="c7a0b54b50e9bf449ab6fda5320e274c077b70d7f10911fb404e82b886fb797b">
+
+    trait is_atomic_part<manufacturer="Diodes Incorporated", partnumber="1N4148WS-7-F", footprint="SOD-323_L1.8-W1.3-LS2.5-RD.kicad_mod", symbol="1N4148WS-7-F.kicad_sym", model="2.STEP">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C60580", manufacturer="Diodes Incorporated", partno="1N4148WS-7-F">
+    trait has_designator_prefix<prefix="D">
+
+    # pins
+    signal A ~ pin 2
+    signal C ~ pin 1

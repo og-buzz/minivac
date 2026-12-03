@@ -1,0 +1,17 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component COILANK_INTERNATIONAL_APS0650M4R7A_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C47327217", date="2026-12-03T02:15:36.377593+00:00", checksum="dd916c840071db72d7efcd8185a1574b0294e62d63f8a7888136813c7c84e6d4">
+
+    trait is_atomic_part<manufacturer="COILANK INTERNATIONAL", partnumber="APS0650M4R7A", footprint="IND-SMD_L7.7-W6.6_APS0650.kicad_mod", symbol="APS0650M4R7A.kicad_sym", model="IND-SMD_L7.7-W6.6_APS0650.STEP">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C47327217", manufacturer="COILANK INTERNATIONAL", partno="APS0650M4R7A">
+    trait has_designator_prefix<prefix="L">
+
+    # pins
+    pin 2
+    pin 1

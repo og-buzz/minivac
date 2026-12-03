@@ -1,0 +1,33 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Korean_Hroparts_Elec_TYPE_C_31_M_12_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C165948", date="2026-12-03T02:30:51.779423+00:00", checksum="d1ba4e6eac67d4259274affabe02b4735856ce23fb1d004347fbadd00188a309">
+
+    trait is_atomic_part<manufacturer="Korean Hroparts Elec", partnumber="TYPE-C-31-M-12", footprint="USB_C_Receptacle_HRO_TYPE-C-31-M-12.kicad_mod", symbol="TYPE-C-31-M-12.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C165948", manufacturer="Korean Hroparts Elec", partno="TYPE-C-31-M-12">
+    trait has_designator_prefix<prefix="J">
+
+    # pins. STOCK footprint USB_C_Receptacle_HRO_TYPE-C-31-M-12: the 16-pin part's joined contacts
+    # A4B9, B4A9, A1B12, B1A12 are two overlapping pads each (A4 + B9 ...), the four shell pins are S1.
+    signal CC1 ~ pin A5
+    signal CC2 ~ pin B5
+    signal DN1 ~ pin A7
+    signal DN2 ~ pin B7
+    signal DP1 ~ pin A6
+    signal DP2 ~ pin B6
+    signal EH ~ pin S1
+    signal GND ~ pin A1
+    GND ~ pin B12
+    GND ~ pin B1
+    GND ~ pin A12
+    signal SBU1 ~ pin A8
+    signal SBU2 ~ pin B8
+    signal VBUS ~ pin A4
+    VBUS ~ pin B9
+    VBUS ~ pin B4
+    VBUS ~ pin A9

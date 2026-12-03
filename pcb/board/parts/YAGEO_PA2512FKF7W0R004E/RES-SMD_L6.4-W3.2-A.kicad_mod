@@ -1,0 +1,138 @@
+(footprint "YAGEO_PA2512FKF7W0R004E:RES-SMD_L6.4-W3.2-A"
+	(version 20241229)
+	(generator "faebryk_convert")
+	(generator_version "v5")
+	(layer "F.Cu")
+	(tedit "5DC5F6A4")
+	(uuid "df1230cb-9382-4929-8df6-36b27f6a97e1")
+	(property "Reference" "REF**"
+		(at 0 -4)
+		(layer "F.SilkS")
+		(uuid "44a60f3e-e4d3-48b1-964f-a5f673abc04d")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "RES-SMD_L6.4-W3.2-A"
+		(at 0 4)
+		(layer "F.Fab")
+		(uuid "a3b3efb9-8e25-403e-9a4a-45e3f3155973")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_circle
+		(center -3.2 1.6)
+		(end -3.17 1.6)
+		(stroke
+			(width 0.06)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(locked no)
+		(uuid "21a9f621-4916-4f98-bdf2-8c2b17abb9a3")
+	)
+	(fp_line
+		(start -4.45 -1.97)
+		(end -1.65 -1.97)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "81f98f2a-7b30-4905-b1a1-b7f0b9863b4e")
+	)
+	(fp_line
+		(start -4.45 2.03)
+		(end -4.45 -1.97)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "ed665694-9d3f-44e4-808a-626bc8f2767c")
+	)
+	(fp_line
+		(start -1.65 2.03)
+		(end -4.45 2.03)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "c9f49d7e-bb65-4b6e-86e8-b46fd666966f")
+	)
+	(fp_line
+		(start 1.65 -2.03)
+		(end 4.44 -2.03)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "d45d6d8b-e76a-4c1b-a200-b5c0e97f0c83")
+	)
+	(fp_line
+		(start 4.44 1.97)
+		(end 1.65 1.97)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "a176f604-7457-49b9-82ba-0a728c2ba888")
+	)
+	(fp_line
+		(start 4.44 -2.03)
+		(end 4.44 1.97)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "25fe2cb7-ccaf-4ac5-94d2-a67fab4c19b9")
+	)
+	(pad "1" smd rect
+		(at -2.55 0 0)
+		(size 3 3.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "01408aac-907f-4138-b8f3-04a26ff11aac")
+	)
+	(pad "2" smd rect
+		(at 2.55 0 0)
+		(size 3 3.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "475451f5-59c6-4536-be45-b44a8e7580f0")
+	)
+	(model "${KIPRJMOD}/../../parts/YAGEO_PA2512FKF7W0R004E/RES-SMD_L6.4-W3.2-A.step"
+		(offset
+			(xyz 0 0 -0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+	(embedded_fonts no)
+)

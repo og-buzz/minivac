@@ -1,0 +1,42 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Texas_Instruments_BQ7791501PWR_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C2876947", date="2026-12-03T02:28:25.894439+00:00", checksum="13cb495c2d0d6a4e324728e46be5ce650d85d5cdc3471de75e806d9f7c5937c8">
+
+    trait is_atomic_part<manufacturer="Texas Instruments", partnumber="BQ7791501PWR", footprint="TSSOP-24_4.4x7.8mm_P0.65mm.kicad_mod", symbol="BQ7791501PWR.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C2876947", manufacturer="Texas Instruments", partno="BQ7791501PWR">
+    trait has_designator_prefix<prefix="U">
+
+    # Footprint: the STOCK KiCad 9 file TSSOP-24_4.4x7.8mm_P0.65mm, copied here (parts/README.md). Pad numbers equal the
+    # manufacturer's pin numbers, so the pin map below is the one atopile generated for the supplier footprint.
+
+    # pins
+    signal AVDD ~ pin 2
+    signal CBI ~ pin 16
+    signal CBO ~ pin 21
+    signal CCFG ~ pin 20
+    signal CHG ~ pin 13
+    signal CTRC ~ pin 23
+    signal CTRD ~ pin 24
+    signal DSG ~ pin 12
+    signal LD ~ pin 14
+    signal LPWR ~ pin 15
+    signal OCDP ~ pin 17
+    signal PRES ~ pin 22
+    signal SRN ~ pin 11
+    signal SRP ~ pin 10
+    signal TS ~ pin 18
+    signal VC0 ~ pin 8
+    signal VC1 ~ pin 7
+    signal VC2 ~ pin 6
+    signal VC3 ~ pin 5
+    signal VC4 ~ pin 4
+    signal VC5 ~ pin 3
+    signal VDD ~ pin 1
+    signal VSS ~ pin 9
+    signal VTB ~ pin 19

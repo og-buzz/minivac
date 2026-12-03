@@ -1,0 +1,114 @@
+(footprint "C_K_KSR221GLFS:KEY-SMD_2P-L6.0-W3.8-LS7.30-L"
+	(version 20241229)
+	(generator "faebryk_convert")
+	(generator_version "v5")
+	(layer "F.Cu")
+	(tedit "5DC5F6A4")
+	(uuid "41610e90-b8bf-4453-ad53-ee39e6857237")
+	(property "Reference" "REF**"
+		(at 0 -4)
+		(layer "F.SilkS")
+		(uuid "3002b332-2532-4fbe-be5a-9e3c53ba23f8")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "KEY-SMD_2P-L6.0-W3.8-LS7.30-L"
+		(at 0 4)
+		(layer "F.Fab")
+		(uuid "ca62f332-6cbc-4fe2-a69c-7ee96ad375d5")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_circle
+		(center 3.65 -1.9)
+		(end 3.68 -1.9)
+		(stroke
+			(width 0.06)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(locked no)
+		(uuid "6bcc257c-58c1-47c9-a923-5776c2f175b9")
+	)
+	(fp_line
+		(start -3.08 -1.98)
+		(end 3.08 -1.98)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "2ff098a1-7544-4894-b717-b61af0d4da08")
+	)
+	(fp_line
+		(start 3.08 -1.98)
+		(end 3.08 -0.73)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "254b4763-5a90-4f77-8f6d-c0110d809ed2")
+	)
+	(fp_line
+		(start -3.08 1.98)
+		(end 3.08 1.98)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "bc8d062b-042c-4bc8-8e97-1e7eef51a743")
+	)
+	(fp_line
+		(start 3.08 1.98)
+		(end 3.08 0.73)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "95df50dd-218e-4876-a9b7-c83baa36a6ac")
+	)
+	(pad "1" smd rect
+		(at 3.28 0 0)
+		(size 1.55 1.2)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "2f59807a-94c4-46fb-a9d0-7a521ad7dff6")
+	)
+	(pad "2" smd rect
+		(at -3.28 0 0)
+		(size 1.55 1.2)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "fae88bc5-9c37-4bae-ac98-1642935c5b90")
+	)
+	(model "${KIPRJMOD}/../../parts/C_K_KSR221GLFS/KEY-SMD_2P-L6.0-W3.8-H2.5-LS7.30.step"
+		(offset
+			(xyz 0 0 -0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+	(embedded_fonts no)
+)

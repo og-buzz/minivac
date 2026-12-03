@@ -1,0 +1,17 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Milliohm_HoLLR1206_1W_5mR_1_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C2988648", date="2026-12-03T02:30:37.679845+00:00", checksum="d7f3e73c525df156e5fa8b29355e38fd586ae8d3e3c01d67c0a5f9e6fde600b8">
+
+    trait is_atomic_part<manufacturer="Milliohm", partnumber="HoLLR1206-1W-5mR-1%", footprint="R1206.kicad_mod", symbol="HOLLR1206-1W-5MR-1%.kicad_sym", model="R1206_L3.2-W1.6-H0.6.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C2988648", manufacturer="Milliohm", partno="HoLLR1206-1W-5mR-1%">
+    trait has_designator_prefix<prefix="R">
+
+    # pins
+    pin 2
+    pin 1
