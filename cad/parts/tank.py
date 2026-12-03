@@ -61,7 +61,7 @@ def steps():
                                                    "distance": BOSS_Z1 - Z0_CAV + OV, "direction": "positive"}}]
     ys = (PIN_Y, -PIN_Y)
     # front faces (X = TANK_X1), cut along -X; YZ sketch has x = Y, y = Z
-    st += cut_circles("tank_dowel", "YZ", TANK_X1, [(y, PIN_Z) for y in ys], 4.2, 6.0, "negative")
+    st += cut_circles("tank_dowel", "YZ", TANK_X1, [(y, PIN_Z) for y in ys], DOWEL_HOLE_D, DOWEL_HOLE_DEPTH, "negative")
     st += cut_circles("tank_magnet", "YZ", TANK_X1, [(y, MAG_Z) for y in ys], MAG_D, MAG_POCKET, "negative")
     # fill port: start inside the cavity (X = -72), cut out through the wall (to -76)
     st += cut_circles("tank_fill", "YZ", -R_CAV + 1.4, [(0, 44.0)], 10.0, 4.0, "negative")
@@ -95,7 +95,7 @@ def expected_volume():
     boss = ((X - GLIDE_R[0]) ** 2 + (Y - GLIDE_R[1]) ** 2 <= (BOSS_D / 2) ** 2) & cav & ~solids
     v = outer.sum() * cell * (TANK_Z1 - TANK_Z0) - (cav & ~solids).sum() * cell * (Z1_CAV - Z0_CAV)
     v += boss.sum() * cell * (BOSS_Z1 - Z0_CAV)                       # boss standing in the cavity
-    v -= 2 * pi * 2.1 ** 2 * 6.0 + 2 * pi * (MAG_D / 2) ** 2 * MAG_POCKET   # dowel and magnet holes
+    v -= 2 * pi * (DOWEL_HOLE_D / 2) ** 2 * DOWEL_HOLE_DEPTH + 2 * pi * (MAG_D / 2) ** 2 * MAG_POCKET   # dowel and magnet holes
     v -= pi * 5 ** 2 * WALL                                          # fill port through the wall
     v -= 2 * pi * 0.75 ** 2 * WALL                                   # outlets
     v -= pi * (GLIDE_HOLE_D / 2) ** 2 * GLIDE_HOLE_DEPTH             # glide hole (floor 1.6 + 3.9 into the boss)

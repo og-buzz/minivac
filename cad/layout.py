@@ -303,6 +303,7 @@ TANK_NOTCH_X = BULK_X0 - 0.4       # -53.8 the corridor block it wraps round end
 TANK_NOTCH_Y = COR_Y1 + 0.4        # 40.7
 TANK_Z0, TANK_Z1 = 4.0, 51.5
 PIN_Y, PIN_Z = BOSS[1], 30.0   # dowel dia 4 holes in the wheel-box rear walls, mirrored in Y
+DOWEL_HOLE_D, DOWEL_HOLE_DEPTH = 4.2, 6.0   # hole for a 4 x 12 dowel pin, the same in the Base and the Tank
 MAG_Y, MAG_Z = BOSS[1], 20.0   # magnet pockets, mirrored in Y
 TANK_OUTLET = (-78.0, 7.0)     # two outlet holes dia 1.5, mirrored in Y
 

@@ -107,7 +107,7 @@ replaces the BQ77915 and INA228 but has to be configured before use.
 
 | Motor | Driver | Notes |
 |---|---|---|
-| Two wheels, one brush roll: N20 gearmotors with **12 V windings** | TI DRV8231A, one per motor | 4.5…33 V, 3.7 A peak, 1 µA asleep. Current limit set by a resistor, so a stalled or jammed motor is limited in hardware; a current-sense output goes to the supervisor. The sleep pins are pulled low, so all three are off while the supervisor is in reset |
+| Two wheels, one brush roll: N20 gearmotors with **12 V windings** | TI DRV8231A, one per motor | 4.5…33 V, 3.7 A peak, 1 µA asleep. Current limit set by a reference voltage and a resistor, so a stalled or jammed motor is limited in hardware; a current-sense output goes to the supervisor. The sleep pins are pulled low, so all three are off while the supervisor is in reset |
 | Fan: 22xx-size brushless outrunner | see below | |
 
 Use 12 V N20 motors, not 6 V ones. A 12 V N20 stalls at about 0.75 A; a 6 V high-power one

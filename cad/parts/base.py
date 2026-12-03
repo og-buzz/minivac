@@ -248,8 +248,8 @@ def steps():
     hole_up("guardholes_a", [(BOSS[0], sy * BOSS[1]) for sy in (1, -1)])
     mark("5c guard insert holes (below)")
     off = X_REAR - 0.5
-    feature("dowels", "YZ", off, 6.0 + 0.5,
-            lambda: [circle((s * PIN_Y, PIN_Z), INS) for s in (1, -1)], op="cut")
+    feature("dowels", "YZ", off, DOWEL_HOLE_DEPTH + 0.5,
+            lambda: [circle((s * PIN_Y, PIN_Z), DOWEL_HOLE_D) for s in (1, -1)], op="cut")
     mark("5d dowel holes")
     feature("magnets", "YZ", off, MAG_DEPTH + 0.5,
             lambda: [circle((s * MAG_Y, MAG_Z), MAG_D) for s in (1, -1)], op="cut")
