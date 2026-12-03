@@ -6,7 +6,9 @@ since been designed in `pcb/board/` and checked against the parts' datasheets
 the current word. The changes so far: the protector sits on the main board, not on a board
 at the pack; the only charge input is USB-C (in a vehicle, through a 12 V USB-C adapter);
 the hardware limits the input current to about 0.35 A until the firmware raises it; and
-"off" uses one extra MOSFET at the charger. Part figures come
+"off" uses one extra MOSFET at the charger. On 2026-12-03 the design was split into three
+boards: the main board, a pack board at the cells with the protector and the pack fuse,
+and a camera board at the front window. Part figures come
 from datasheets and product pages collected in `research-power.md` and
 `research-controller.md` unless a line says otherwise. Lines marked *estimate* are worked
 from those figures; lines marked *not verified* are from general knowledge and still need
