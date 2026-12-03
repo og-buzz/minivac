@@ -1,0 +1,185 @@
+
+== coupon_fits
+  bodies: 1   names: ['coupon_fits']
+  bounding box: X 0.00..58.00  Y 0.00..43.00  Z 0.00..12.60
+  volume: 11.915 cm3   closed: True   faces: {'cone': 1, 'cylinder': 35, 'plane': 51}
+  holes read back (inspect.hole_stacks), intended vs built:
+    row    x,y            intended d  built d  intended depth built depth  design?
+    insert 12.0,8.0             3.80    3.800            8.00       8.000  
+    insert 23.0,8.0             4.00    4.000            8.00       8.000  
+    insert 34.0,8.0             4.20    4.200            8.00       8.000  DESIGN
+    insert 45.0,8.0             4.40    4.400            8.00       8.000  
+    magnet 12.0,19.0            6.00    6.000            2.20       2.200  
+    magnet 22.0,19.0            6.10    6.100            2.20       2.200  
+    magnet 32.0,19.0            6.20    6.200            2.20       2.200  DESIGN
+    magnet 42.0,19.0            6.30    6.300            2.20       2.200  
+    glide  12.0,29.5            4.90    4.900            5.50       5.500  
+    glide  21.0,29.5            5.00    5.000            5.50       5.500  DESIGN
+    glide  30.0,29.5            5.10    5.100            5.50       5.500  
+    dowel  12.0,37.3            4.10    4.100            6.00       6.000  
+    dowel  20.0,37.3            4.20    4.200            6.00       6.000  DESIGN
+    dowel  28.0,37.3            4.30    4.300            6.00       6.000  
+    seat insert hole     intended d 4.20 depth 8.00; built d 4.200 depth 8.000
+    seat clearance hole  intended d 3.40 depth 2.00; built d 3.400 depth 2.000
+    boss outer cylinders (x, y, dia): [(12.0, 8.0, 8.4), (23.0, 8.0, 8.4), (34.0, 8.0, 8.4), (45.0, 8.0, 8.4), (51.5, 34.5, 8.4)]
+    cone: radius 3.000 at Z 10.000, half angle 45.0 deg (countersink: 90 degrees included)
+    dimples 1.5 mm: 4 (expected 4), row dots 1.2 mm: 10 (expected 10)
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    at Z 8.0: area 104.27 mm2, extent 14.00 x 11.40 mm (255 facets)
+    at Z 8.0: area 4.75 mm2, extent 4.20 x 4.20 mm (68 facets)
+  lowest vertex in the 3MF: Z 0.0000
+
+== coupon_bores
+  bodies: 1   names: ['coupon_bores']
+  bounding box: X 0.00..44.00  Y -7.00..7.00  Z -0.00..8.20
+  volume: 1.823 cm3   closed: True   faces: {'cylinder': 7, 'plane': 14}
+  D bores (STEP read-back; the volume must also equal the analytic one):
+    volume 1822.717 mm3, analytic 1822.717 mm3 (difference +0.0000)
+    bore cylinders (hub axis x, diameter): [(10.0, 2.8), (22.0, 2.9), (34.0, 3.0)]
+    flats' distance from the axis, on +Y, sorted: [0.9, 0.95, 1.0]
+    intended (diameter, flat): [(2.8, 0.9), (2.9, 0.95), (3.0, 1.0)]
+    hub outside cylinders (x, diameter): [(10.0, 8.0), (22.0, 8.0), (34.0, 8.0)]; hub height 8.2
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    none
+  lowest vertex in the 3MF: Z -0.0000
+
+== coupon_roll_end
+  bodies: 1   names: ['coupon_roll_end']
+  bounding box: X -12.25..12.25  Y -12.25..12.25  Z -0.00..16.00
+  volume: 2.416 cm3   closed: True   faces: {'cone': 4, 'cylinder': 14, 'plane': 25}
+  point test against the real roll (Y 20..36): 900 points, 178 inside, 0 disagree
+    ok  socket: inside, near the +X corner             (5.47, 0, 13.0) expected outside, got outside
+    ok  socket: beyond the corner                      (6.17, 0, 13.0) expected inside, got inside
+    ok  socket: just inside the flat (Z)               (0, -4.8, 13.0) expected outside, got outside
+    ok  socket: just past the flat (Z)                 (0, -5.2, 13.0) expected inside, got inside
+    ok  socket floor, Y 30.4: below it                 (3.5, 0, 10.2) expected inside, got inside
+    ok  socket mouth chamfer, 12 across at Y 36        (0, -5.7, 15.9) expected outside, got outside
+    ok  shaft hole dia 4 (Y 27.5..30.4)                (1.9, 0, 9.0) expected outside, got outside
+    ok  outside the shaft hole                         (2.1, 0, 9.0) expected inside, got inside
+    ok  rod bore dia 2.9 (Y 20..26)                    (1.4, 0, 3.0) expected outside, got outside
+    ok  outside the rod bore                           (1.5, 0, 3.0) expected inside, got inside
+    ok  end of the rod bore, Y 26                      (0, 0, 6.3) expected inside, got inside
+    ok  hub, r 8 (Y 26.5..36)                          (7.8, 0, 13.0) expected inside, got inside
+    ok  beyond the hub                                 (8.3, 0, 13.0) expected outside, got outside
+    ok  core, r 4 at Y 21                              (3.8, 0, 1.0) expected inside, got inside
+  hex socket width across flats and bores read back from the STEP file:
+    cylinder diameters: [2.9, 4.0, 8.0, 16.0, 28.0]  (design: rod bore 2.9, shaft hole 4.0, core 8.0, hub 16.0, tip 28.0)
+    socket flats' signed distance from the axis, three directions: [[-5.0, 5.0], [-5.0, 5.0], [-5.0, 5.0]]  (design +-5.0)
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    at Z 6.0: area 6.58 mm2, extent 2.90 x 2.90 mm (125 facets)
+    plus 18 patches under 0.5 mm2 each (largest 0.08 mm2, (2.66, 2.83) ...): tessellation slivers of 45 degree cones and arches, not flat ceilings
+  lowest vertex in the 3MF: Z -0.0000
+
+== coupon_motor_pocket
+  bodies: 1   names: ['coupon_motor_pocket']
+  bounding box: X 31.40..52.90  Y 37.00..68.00  Z -0.00..16.00
+  volume: 2.429 cm3   closed: True   faces: {'cylinder': 3, 'plane': 46}
+  point test against the real base (box X 31.4..52.9, Y 36.5..68.0): 1200 points, 278 inside, 0 disagree
+    ok  pocket air, mid                                (42.7, 55, 8.0) expected outside, got outside
+    ok  pocket width: just inside the -X wall face     (36.65, 43.6, 8.0) expected outside, got outside
+    ok  pocket width: just inside the +X wall face     (48.75, 43.6, 8.0) expected outside, got outside
+    ok  roof over the pocket                           (42.7, 55, 13.7) expected inside, got inside
+    ok  wire notch through the roof                    (42.7, 62, 13.7) expected outside, got outside
+    ok  pocket end wall                                (42.7, 65.6, 8.0) expected inside, got inside
+    ok  -X finger wall                                 (36.0, 43.6, 6.0) expected inside, got inside
+    ok  -X slit 1 (Y 39.800000000000004..40.6)         (36.0, 40.2, 6.0) expected outside, got outside
+    ok  -X slit 2 (Y 46.6..47.4)                       (36.0, 47.0, 6.0) expected outside, got outside
+    ok  -X wall beyond slit 1                          (36.0, 39.5, 6.0) expected inside, got inside
+    ok  -X wall beyond slit 2                          (36.0, 47.7, 6.0) expected inside, got inside
+    ok  -X slit reaches the pocket roof (Z 19.0)       (36.0, 40.2, 13.0) expected outside, got outside
+    ok  -X slit stops at the roof (Z 19.3)             (36.0, 40.2, 13.3) expected inside, got inside
+    ok  -X floor relief slot                           (35.0, 43.6, 1.0) expected outside, got outside
+    ok  -X floor under the finger                      (36.0, 43.6, 0.8) expected inside, got inside
+    ok  -X barb, full height (Z 7.9)                   (36.9, 43.6, 1.9) expected inside, got inside
+    ok  -X barb tip not beyond 0.6 (Z 7.9)             (37.3, 43.6, 1.9) expected outside, got outside
+    ok  -X no barb above Z 8.8                         (36.9, 43.6, 3.0) expected outside, got outside
+    ok  -X barb starts at Z 6.0 (Z 6.2)                (36.65, 43.6, 0.2) expected inside, got inside
+    ok  -X no barb along the slit-side Y               (36.9, 40.3, 1.9) expected outside, got outside
+    ok  +X finger wall                                 (49.4, 43.6, 6.0) expected inside, got inside
+    ok  +X slit 1 (Y 39.800000000000004..40.6)         (49.4, 40.2, 6.0) expected outside, got outside
+    ok  +X slit 2 (Y 46.6..47.4)                       (49.4, 47.0, 6.0) expected outside, got outside
+    ok  +X wall beyond slit 1                          (49.4, 39.5, 6.0) expected inside, got inside
+    ok  +X wall beyond slit 2                          (49.4, 47.7, 6.0) expected inside, got inside
+    ok  +X slit reaches the pocket roof (Z 19.0)       (49.4, 40.2, 13.0) expected outside, got outside
+    ok  +X slit stops at the roof (Z 19.3)             (49.4, 40.2, 13.3) expected inside, got inside
+    ok  +X floor relief slot                           (50.4, 43.6, 1.0) expected outside, got outside
+    ok  +X floor under the finger                      (49.4, 43.6, 0.8) expected inside, got inside
+    ok  +X barb, full height (Z 7.9)                   (48.5, 43.6, 1.9) expected inside, got inside
+    ok  +X barb tip not beyond 0.6 (Z 7.9)             (48.1, 43.6, 1.9) expected outside, got outside
+    ok  +X no barb above Z 8.8                         (48.5, 43.6, 3.0) expected outside, got outside
+    ok  +X barb starts at Z 6.0 (Z 6.2)                (48.75, 43.6, 0.2) expected inside, got inside
+    ok  +X no barb along the slit-side Y               (48.5, 40.3, 1.9) expected outside, got outside
+    ok  shaft slot in the end wall, |X - roll axis| < 2.5 (42.7, 37.8, 6.0) expected outside, got outside
+    ok  end wall beside the shaft slot                 (45.7, 37.8, 6.0) expected inside, got inside
+  planes at the layout's numbers (coupon frame: Z = real Z - 6):
+    ok  plane Y = 39.80  slit 1 faces
+    ok  plane Y = 40.60  slit 1 finger side
+    ok  plane Y = 46.60  slit 2 finger side
+    ok  plane Y = 47.40  slit 2 outer face
+    ok  plane X = 36.60  pocket -X wall inner face
+    ok  plane X = 48.80  pocket +X wall inner face
+    ok  plane Z = 13.10  pocket roof underside
+    ok  plane Z = 14.30  block top
+    ok  plane X = 39.70  wire notch side (-X)
+    ok  plane Y = 60.00  wire notch end
+    pocket width 12.20 (12 mm motor + 0.2), finger Y length 6.00, slit 0.8, barb 0.6 high
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    at Z (10.49, 10.5): area 0.62 mm2, extent 0.45 x 1.60 mm (20 facets)
+    at Z 13.1: area 295.92 mm2, extent 14.60 x 26.40 mm (115 facets)
+    plus 51 patches under 0.5 mm2 each (largest 0.43 mm2, (10.04, 10.22) ...): tessellation slivers of 45 degree cones and arches, not flat ceilings
+  lowest vertex in the 3MF: Z -0.0000
+
+== coupon_cradle
+  bodies: 1   names: ['coupon_cradle']
+  bounding box: X -17.00..17.00  Y 47.80..74.70  Z 0.00..34.00
+  volume: 10.034 cm3   closed: True   faces: {'cylinder': 3, 'plane': 33}
+  point test against the real base (box X -17.0..17.0, Y 47.8..76.0): 1200 points, 385 inside, 0 disagree
+    ok  channel air                                    (0, 61.5, 19.0) expected outside, got outside
+    ok  channel floor (pedestal, Z < 19)               (0, 61.5, 12.0) expected inside, got inside
+    ok  channel width: just inside the wall            (5.1, 61.5, 19.0) expected outside, got outside
+    ok  channel wall                                   (5.2, 61.5, 19.0) expected inside, got inside
+    ok  outside face of the wall                       (6.8, 61.5, 19.0) expected outside, got outside
+    ok  -X channel wall                                (-5.2, 61.5, 19.0) expected inside, got inside
+    ok  wall top 30.75                                 (5.95, 61.5, 24.7) expected inside, got inside
+    ok  above the wall top                             (5.95, 61.5, 24.8) expected outside, got outside
+    ok  lug (X 4.0..5.15, Y 60.5..64.4, Z 19..20.4)    (4.58, 62.45, 13.7) expected inside, got inside
+    ok  inside the lug's X (channel centre side)       (3.7, 62.45, 13.7) expected outside, got outside
+    ok  above the lug                                  (4.58, 62.45, 14.7) expected outside, got outside
+    ok  lug starts at Y 60.5                           (4.58, 60.2, 13.7) expected outside, got outside
+    ok  lug ends at Y 64.4                             (4.58, 64.7, 13.7) expected outside, got outside
+    ok  -X lug                                         (-4.58, 62.45, 13.7) expected inside, got inside
+    ok  cap boss body                                  (13.75, 69.5, 19.0) expected inside, got inside
+    ok  cap boss insert hole (dia 4.2, 8 deep from 30.75) (10.75, 69.5, 20.75) expected outside, got outside
+    ok  below the insert hole bottom                   (10.75, 69.5, 16.45) expected inside, got inside
+    ok  -X cap boss body                               (-13.75, 69.5, 19.0) expected inside, got inside
+    ok  -X cap boss insert hole                        (-10.75, 69.5, 20.75) expected outside, got outside
+    ok  front plate                                    (3.5, 74.1, 24.0) expected inside, got inside
+    ok  U slot (5 wide) above the shaft axis           (0, 74.1, 24.0) expected outside, got outside
+    ok  U slot just below its bottom (Z 22.5)          (0, 74.1, 16.3) expected inside, got inside
+    ok  U slot just above its bottom                   (0, 74.1, 16.7) expected outside, got outside
+    ok  U slot at the axis height                      (0, 74.1, 19.0) expected outside, got outside
+    ok  plate top 40                                   (3.5, 74.1, 33.9) expected inside, got inside
+    ok  space behind the block (encoder room)          (0, 48.5, 19.0) expected outside, got outside
+  planes at the layout's numbers (coupon frame: Z = real Z - 6):
+    ok  plane X = 5.15  channel wall inner
+    ok  plane X = -5.15  channel wall inner (-X)
+    ok  plane X = 6.75  cradle outer face
+    ok  plane X = 4.00  lug inner face
+    ok  plane X = -4.00  lug inner face (-X)
+    ok  plane Y = 60.50  lug Y start
+    ok  plane Y = 64.40  lug Y end
+    ok  plane Y = 65.50  cap boss inner Y
+    ok  plane X = 14.75  cap boss outer X
+    ok  plane Y = 73.50  front plate inner
+    ok  plane Y = 74.70  front plate outer
+    ok  plane Z = 13.00  channel floor / lug base
+    ok  plane Z = 14.40  lug top
+    ok  plane Z = 24.75  cradle wall top
+    ok  plane Z = 34.00  plate top
+    U slot cylinder(s): radius [2.5], axis position (x, z) [(0.0, 19.0)] (design: x 0, z 19.0)
+    cylinder diameters in the piece: [4.2, 5.0] (insert holes 4.2)
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    none
+  lowest vertex in the 3MF: Z 0.0000
+
+Summary: coupon_fits: ok; coupon_bores: ok; coupon_roll_end: ok; coupon_motor_pocket: ok; coupon_cradle: ok

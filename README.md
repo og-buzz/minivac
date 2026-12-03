@@ -8,6 +8,10 @@ the floor of a motorhome.
 without clashes, and it has been through a design review. Nothing has been printed, fitted
 or tested yet, and every performance figure in this repository is an estimate.
 
+**Next: a prototype, built in steps.** `docs/PROTOTYPE.md` gives the order: small fit-test
+prints first, then a suction rig, a rolling chassis on ready-made boards, sensing and
+power, and only then a revised body and the custom circuit boards.
+
 ![Minivac 0.1](cad/out/assembly_iso.png)
 
 ## What is in it
@@ -78,7 +82,10 @@ are in `docs/ROADMAP.md`.
 | `cad/build.py` | Builds every part, assembles them, checks for clashes, writes pictures |
 | `cad/plan.py` | Draws both levels from above out of `layout.py` |
 | `cad/out/` | Built files: a STEP and a 3MF per part, the assembly as STEP, pictures and sections |
-| `pcb/` | The main circuit board: atopile source, the KiCad board with its outline taken from `cad/layout.py`, and the datasheet review of the power side. See `pcb/README.md` |
+| `pcb/` | The three circuit boards (main, pack, camera): atopile source, the KiCad boards, the datasheet reviews, and `pcb/BOM.md` with stock and prices. See `pcb/README.md` |
+| `docs/PROTOTYPE.md` | The prototype plan: what to build in which order, and the test that ends each step |
+| `docs/prototype-fit-tests.md`, `cad/coupons.py`, `cad/out/coupons/` | Five small pieces to print first, to try the real inserts, magnets, motors and rod in |
+| `docs/prototype-shopping.md` | What to buy for each step, with sources and the prices seen, and where real products differ from what the design assumed |
 | `docs/BOM.md` | Bill of materials: printed parts, hardware, motors, battery, electronics |
 | `docs/ROADMAP.md` | Performance criteria and roadmap |
 | `docs/ELECTRONICS.md` | Proposed electronics: power, motor drive, controller, sensors |
