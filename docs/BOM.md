@@ -72,9 +72,12 @@ test before committing; the diameter is one number, `INSERT_D`, in `cad/layout.p
 |---|---|---|
 | 18650 lithium-ion cell, 3.0…3.5 Ah, with welded tabs | 3 | in series |
 | Nickel strip or 18 AWG silicone wire | as needed | cell links and leads |
-| 10 kΩ NTC thermistor | 1 | taped to the rear cell |
+| 10 kΩ NTC thermistor (Vishay NTCLE100E3103JB0) | 1 | taped to the middle cell of the series string, on a 2-wire lead to the main board |
 
 ## Electronics (proposal, not final)
+
+The boards themselves now have a parts list with supplier numbers, stock and prices in
+`pcb/BOM.md`; where it and the table below differ, `pcb/BOM.md` is the newer.
 
 | Function | Part | Qty | Price seen |
 |---|---|---|---|
