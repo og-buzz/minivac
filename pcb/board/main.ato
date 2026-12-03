@@ -6,7 +6,7 @@ from "regulator_3v3.ato" import Regulator3V3
 from "regulator_5v.ato" import Regulator5VSwitched
 from "parts/parts.ato" import MountHoleM3
 from "parts/parts.ato" import TestPointPad
-from "protector.ato" import Protector
+from "pack_input.ato" import PackInput
 from "monitor.ato" import PackMonitor
 from "charge_input.ato" import ChargeInput
 from "charger.ato" import Charger
@@ -16,15 +16,15 @@ from "parts/UNI_ROYAL_0603WAF2703T5E/UNI_ROYAL_0603WAF2703T5E.ato" import UNI_RO
 from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
 from "motor_drive.ato" import MotorDrive
 from "sensing.ato" import Sensing
-from "vision_fan.ato" import VisionFan
+from "fan_io.ato" import FanIo
 from "supervisor.ato" import Supervisor
 
 module App:
     """
-    Top level of the main board: pack protector (prot), pack monitor (mon), charger and
+    Top level of the main board: pack input (pk), pack monitor (mon), charger and
     power path (chg), USB-C charge input (chg_in), the always-on 3.3 V regulator (aon), the switched
     5 V regulator for the vision processor (vis5), the motor drive (mot), the sensing block (sns),
-    vision and fan (vf), the supervisor (sup) and the four mounting holes.
+    fan and camera-lead connections (vf), the supervisor (sup) and the four mounting holes.
     Every net of SPEC.md's two net tables is defined once here, under its SPEC.md name.
     """
     aon = new Regulator3V3            # always-on rail, EN left to the internal pull-up
@@ -54,46 +54,13 @@ module App:
     aon.rt.override_net_name = "AON_RT"
     aon.enable.line.override_net_name = "AON_EN"
 
-    # Pack side and protector (protector.ato). Its system side is PACK+ / GND.
-    prot = new Protector
+    # Pack input (pack_input.ato): the XT30 that takes the lead from the pack board. PACK+ is the fused, protected positive; the pack board's switched
+    # negative output is this board's GND. PACK-, CELL1, CELL2, PACK+_SNS, PACK-_SNS and all PROT_ nets exist only on the pack board.
+    pk = new PackInput
     pack_pos = new Electrical
-    pack_neg = new Electrical
-    cell1 = new Electrical
-    cell2 = new Electrical
     pack_pos.override_net_name = "PACK+"
-    pack_neg.override_net_name = "PACK-"
-    cell1.override_net_name = "CELL1"
-    cell2.override_net_name = "CELL2"
-    pack_pos ~ prot.pack_pos
-    prot.pack_sns_pos.override_net_name = "PACK+_SNS"    # Kelvin sense leads (REVIEW-power.md finding 1)
-    prot.pack_sns_neg.override_net_name = "PACK-_SNS"
-    pack_neg ~ prot.pack_neg
-    cell1 ~ prot.cell1
-    cell2 ~ prot.cell2
-    gnd ~ prot.power_out.lv
-    # prot.power_out.hv is PACK+ inside the module
-
-    prot.vdd.override_net_name = "PROT_VDD"
-    prot.avdd.override_net_name = "PROT_AVDD"
-    prot.n3.override_net_name = "PROT_VC3"
-    prot.n2.override_net_name = "PROT_VC2"
-    prot.n1.override_net_name = "PROT_VC1"
-    prot.n0.override_net_name = "PROT_VC0"
-    prot.srp.override_net_name = "PROT_SRP"
-    prot.srn.override_net_name = "PROT_SRN"
-    prot.shunt_out.override_net_name = "PROT_SNS_OUT"
-    prot.dsg_g.override_net_name = "PROT_DSG_G"
-    prot.chg_pin.override_net_name = "PROT_CHG"
-    prot.chg_g.override_net_name = "PROT_CHG_G"
-    prot.fet_mid.override_net_name = "PROT_FET_MID"
-    prot.ts.override_net_name = "PROT_TS"
-    prot.vtb.override_net_name = "PROT_VTB"
-    prot.prs.override_net_name = "PROT_PRES"
-    prot.ocdp.override_net_name = "PROT_OCDP"
-    prot.ld_pin.override_net_name = "PROT_LD"
-    prot.dsg_pin.override_net_name = "PROT_DSG"
-    prot.lpwr_nc.override_net_name = "PROT_LPWR_NC"
-    prot.cbo_nc.override_net_name = "PROT_CBO_NC"
+    pack_pos ~ pk.power.hv
+    gnd ~ pk.power.lv
 
     # Pack monitor (monitor.ato): PACK+ in, BAT out, I2C, alert
     mon = new PackMonitor
@@ -266,8 +233,9 @@ module App:
     mot.port_r.enc_a_cn.override_net_name = "ENC_R_A_CN"
     mot.port_r.enc_b_cn.override_net_name = "ENC_R_B_CN"
 
-    # ---- vision and fan (vision_fan.ato), fed at its 5 V pad from +5V_VIS ----
-    vf = new VisionFan
+    # ---- fan, second button and the 5-wire lead to the camera board (fan_io.ato), the lead fed from +5V_VIS ----
+    # (instance name vf kept from the old VisionFan block, so the atopile addresses of the fan parts did not change)
+    vf = new FanIo
     vfan = new Electrical
     vfan.override_net_name = "VFAN"
     v5_vis ~ vf.power_5v.hv
@@ -276,32 +244,10 @@ module App:
     gnd ~ vf.power_sys.lv
     chg_qon ~ vf.chg_qon
     vfan ~ vf.vfan
-    vf.xiao_5v.override_net_name = "XIAO_5V"
-    # XIAO pads that stay open (deliberately, see vision_fan.ato): named so that no pad gets a generated net name
-
-    vf.xiao.D0.override_net_name = "XIAO_D0_NC"
-    vf.xiao.D1.override_net_name = "XIAO_D1_NC"
-    vf.xiao.D2.override_net_name = "XIAO_D2_NC"
-    vf.xiao.D3.override_net_name = "XIAO_D3_NC"
-    vf.xiao.D4.override_net_name = "XIAO_D4_NC"
-    vf.xiao.D5.override_net_name = "XIAO_D5_NC"
-    vf.xiao.D8.override_net_name = "XIAO_D8_NC"
-    vf.xiao.D9.override_net_name = "XIAO_D9_NC"
-    vf.xiao.D10.override_net_name = "XIAO_D10_NC"
-    vf.xiao.V3V3.override_net_name = "XIAO_3V3_OUT_NC"
-    vf.xiao.MTDI.override_net_name = "XIAO_MTDI_NC"
-    vf.xiao.MTDO.override_net_name = "XIAO_MTDO_NC"
-    vf.xiao.EN.override_net_name = "XIAO_EN_NC"
-    vf.xiao.MTMS.override_net_name = "XIAO_MTMS_NC"
-    vf.xiao.MTCK.override_net_name = "XIAO_MTCK_NC"
-    vf.xiao.USB_DN.override_net_name = "XIAO_USB_DN_NC"
-    vf.xiao.USB_DP.override_net_name = "XIAO_USB_DP_NC"
-    vf.xiao.BAT_P.override_net_name = "XIAO_BAT_P_NC"
-    vf.vis_mod_tx.override_net_name = "VIS_MOD_TX"
-    vf.vis_mod_rx.override_net_name = "VIS_MOD_RX"
-    vf.led_a.override_net_name = "CAM_LED_A"
-    vf.led_k.override_net_name = "CAM_LED_K"
-    vf.cam_gate.override_net_name = "CAM_LED_G"
+    vf.vis_mod_tx.override_net_name = "VIS_MOD_TX"        # lead pin 4, at the camera connector (before the 4.7 k to VIS_RX)
+    vf.vis_mod_rx.override_net_name = "VIS_MOD_RX"        # lead pin 3, at the camera connector (after the 4.7 k from VIS_TX)
+    vf.cam_led_out.override_net_name = "CAM_LED_OUT"      # lead pin 5, after the 1 k from CAM_LED
+    vf.esd_vcc.override_net_name = "VIS_ESD_VCC"          # VCC of the lead's ESD array: a 100 nF only (fan_io.ato)
     vf.fan_thr_out.override_net_name = "FAN_THR_OUT"      # at the fan connector, after the 1 k series resistor (FAN_THR is before it)
     vf.fan_tlm_in.override_net_name = "FAN_TLM_IN"        # at the fan connector, before the 1 k series resistor
     vf.fan_tlm_buf.override_net_name = "FAN_TLM_BUF"      # buffer input, after that resistor (FAN_TLM is the buffer's output)
@@ -442,10 +388,9 @@ module App:
     h3 = new MountHoleM3
     h4 = new MountHoleM3
 
-    # Test pads (REVIEW-power.md finding 12): one 1.5 x 1.5 mm pad on each net below, two on GND.
+    # Test pads (REVIEW-power.md finding 12): one 1.5 x 1.5 mm pad on each net below, two on GND (the pads on PACK- and the cell taps went with the protector).
     # Stock footprint TestPoint:TestPoint_Pad_1.5x1.5mm (the round D1.5mm one crashes atopile 0.15.9, see NOTES.md), designators TP1...
     tp_pack_pos = new TestPointPad
-    tp_pack_neg = new TestPointPad
     tp_gnd1 = new TestPointPad
     tp_gnd2 = new TestPointPad
     tp_bat = new TestPointPad
@@ -459,7 +404,6 @@ module App:
     tp_chg_int = new TestPointPad
     tp_mon_alert = new TestPointPad
     pack_pos ~ tp_pack_pos.P
-    pack_neg ~ tp_pack_neg.P
     gnd ~ tp_gnd1.P
     gnd ~ tp_gnd2.P
     bat ~ tp_bat.P

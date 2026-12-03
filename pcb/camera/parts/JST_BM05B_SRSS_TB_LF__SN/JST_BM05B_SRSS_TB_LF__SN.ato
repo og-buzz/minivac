@@ -1,0 +1,22 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+
+# Hand-completed component (NOT written by `ato create part`): `ato create part -s C160391` aborts because the
+# part service lists C160391 twice ("-a" needs one match). Same pattern as the other JST SH parts:
+# supplier number C160391, JST BM05B-SRSS-TB(LF)(SN), 5 circuits, 1.00 mm, vertical (top entry), 1 A per contact.
+# Footprint: the STOCK KiCad 9 file Connector_JST:JST_SH_BM05B-SRSS-TB_1x05-1MP_P1.00mm_Vertical (pads 1..5 and two
+# mounting pads called MP). The symbol file is borrowed from the BM04B folder (never drawn: no schematic in this flow).
+# No 3D model.
+component JST_BM05B_SRSS_TB_LF__SN_package:
+    trait is_atomic_part<manufacturer="JST", partnumber="BM05B-SRSS-TB(LF)(SN)", footprint="JST_SH_BM05B-SRSS-TB_1x05-1MP_P1.00mm_Vertical.kicad_mod", symbol="BM05B-SRSS-TB(LF)(SN).kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C160391", manufacturer="JST", partno="BM05B-SRSS-TB(LF)(SN)">
+    trait has_designator_prefix<prefix="J">
+
+    # pins
+    pin 1
+    pin 2
+    pin 3
+    pin 4
+    pin 5
+    pin MP

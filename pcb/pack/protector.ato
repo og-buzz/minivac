@@ -7,8 +7,6 @@ import Electrical
 # so a build needs neither the network nor the atopile sign-in.
 from "parts/Texas_Instruments_BQ7791501PWR/Texas_Instruments_BQ7791501PWR.ato" import Texas_Instruments_BQ7791501PWR_package
 from "parts/Texas_Instruments_CSD17581Q5A/Texas_Instruments_CSD17581Q5A.ato" import Texas_Instruments_CSD17581Q5A_package
-from "parts/parts.ato" import Xt30PwM
-from "parts/JST_B4B_XH_A_LF__SN/JST_B4B_XH_A_LF__SN.ato" import JST_B4B_XH_A_LF__SN_package
 from "parts/YAGEO_PA2512FKF7W0R004E/YAGEO_PA2512FKF7W0R004E.ato" import YAGEO_PA2512FKF7W0R004E_package
 from "parts/onsemi_MMSZ5246BT1G/onsemi_MMSZ5246BT1G.ato" import onsemi_MMSZ5246BT1G_package
 from "parts/Diodes_Incorporated_1N4148WS_7_F/Diodes_Incorporated_1N4148WS_7_F.ato" import Diodes_Incorporated_1N4148WS_7_F_package
@@ -24,7 +22,7 @@ from "parts/UNI_ROYAL_0603WAF4701T5E/UNI_ROYAL_0603WAF4701T5E.ato" import UNI_RO
 from "parts/UNI_ROYAL_0603WAF4703T5E/UNI_ROYAL_0603WAF4703T5E.ato" import UNI_ROYAL_0603WAF4703T5E_package
 
 # =====================================================================================
-# Pack connector and protector: TI BQ7791501, 3 cells, low-side N-channel MOSFETs.
+# Protector: TI BQ7791501, 3 cells, low-side N-channel MOSFETs.
 #
 # Datasheets (referred to below as "DS" and "FET DS"):
 #   DS      TI BQ77915, SLUSCU0L (March 2018, revised August 2023), 56 pages,
@@ -181,18 +179,15 @@ from "parts/UNI_ROYAL_0603WAF4703T5E/UNI_ROYAL_0603WAF4703T5E.ato" import UNI_RO
 #   -30 V), HIBERNATE trigger on PRES, thermistor, stacking parts (RCTRC, RCTRD, RCB,
 #   RHIB to LPWR, 10 Mohm on OCDP).
 #
-# Connectors:
-#   cn_pwr AMASS XT30PW-M (right-angle board connector, 15 A): PACK+ on pad 2 ("+" on the footprint's silkscreen), PACK- on pad 1.
-#     Polarity is UNVERIFIED against AMASS's drawing (see parts/parts.ato). Chosen so that a pack plug cannot fit the fan's JST VH header.
-#   cn_sns JST B4B-XH-A(LF)(SN), 2.5 mm, 4 pins, 3 A per pin: 1 PACK-_SNS, 2 CELL1, 3 CELL2, 4 PACK+_SNS
-#     (the usual 3S balance-lead order, lowest first). Balancing current (20 mA) flows
-#     through these wires.
-#   (The XT30 replaced a JST VH header, which was the same as the fan's power connector: SPEC.md "The pack's harness".)
+# Wiring to the cells (pack board): solder pads in main.ato in place of the two connectors the block had on the main
+#   board (AMASS XT30PW-M on PACK+/PACK-, JST XH 4-pin on PACK-_SNS, CELL1, CELL2, PACK+_SNS). Balancing current
+#   (20 mA) flows through the sense wires.
 # Net names: none are set here; main.ato names them (see the docstring).
+# Pack board: power_out.lv is OUT- (the protector's switched negative), power_out.hv = pack_pos = PACK+ (before the fuse).
 
 module Protector:
     """
-    Pack connector, BQ7791501 protector, sense resistor and two N-channel MOSFETs.
+    BQ7791501 protector, sense resistor and two N-channel MOSFETs.
 
     Interface:
       power_out   system side: power_out.hv = PACK+, power_out.lv = GND. GND is the far
@@ -214,8 +209,8 @@ module Protector:
     # balance leads carry no load current. DS Figure 9-11 (page 28) draws every RIN from the cell
     # stack's own taps (top and bottom of the stack), while RVDD and RHIB hang on PACK+ and VSS,
     # CIN and the other returns on PACK-; this is that arrangement, nothing else moves with it.
-    pack_sns_pos = new Electrical   # J4.4 -> RIN3 only
-    pack_sns_neg = new Electrical   # J4.1 -> RIN0 only
+    pack_sns_pos = new Electrical   # sense pad S+ -> RIN3 only
+    pack_sns_neg = new Electrical   # sense pad S- -> RIN0 only
 
     pack_pos ~ power_out.hv
     assert power_out.voltage within 8V to 14V
@@ -246,17 +241,9 @@ module Protector:
     # U1: TI BQ7791501PWR, LCSC C2876947, TSSOP-24 (pin numbers checked against DS Table 7-1)
     u1 = new Texas_Instruments_BQ7791501PWR_package
 
-    # --- connectors ----------------------------------------------------------
-    # cn_pwr: AMASS XT30PW-M, C431092, through hole, right angle, 15 A; stock KiCad footprint, pad 2 = "+", pad 1 = "-" (UNVERIFIED, see parts/parts.ato)
-    cn_pwr = new Xt30PwM
-    pack_pos ~ cn_pwr.pos
-    pack_neg ~ cn_pwr.neg
-    # cn_sns: JST B4B-XH-A(LF)(SN), C144395, through hole, 2.5 mm, 3 A per pin
-    cn_sns = new JST_B4B_XH_A_LF__SN_package
-    pack_sns_neg ~ cn_sns.1     # own net: RIN0 only (finding 1)
-    cell1 ~ cn_sns.2
-    cell2 ~ cn_sns.3
-    pack_sns_pos ~ cn_sns.4     # own net: RIN3 only (finding 1)
+    # --- pack wiring ---------------------------------------------------------
+    # The seeded main-board version had two connectors here (an XT30 on PACK+/PACK- and a 4-pin JST XH on the
+    # sense nets). On the pack board they are solder pads, placed in main.ato; the nets are the same.
 
     # --- supply (DS Figure 9-11, Table 8.3, Table 10-1) ------------------------
     # rvdd: UNI-ROYAL 0603WAF1001T5E, C21190, 0603, 1 kohm 1 %, 100 mW (DS: 1 kohm 5 %)

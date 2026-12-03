@@ -3,10 +3,10 @@
 
 atopile puts every new footprint on a row at y = 0, x = 0, 10, 20 ... mm (outside the board).
 This script moves ONLY footprints still sitting exactly on such a place (y = 0, x a multiple
-of 10 mm, not locked, not a mounting hole) into a holding area INSIDE the board outline (the real outline: arc and camera notch).
+of 10 mm, not locked, not a mounting hole) into a holding area INSIDE the board outline (the real outline: arc, camera notch, wings, and without the round boss holes).
 Parts are packed by their courtyard rectangles (the bounding box of the F.CrtYd / B.CrtYd polygon; the footprint's own box,
 grown by 0.25 mm, when it has no courtyard), biggest first, from the rear edge towards the front, 0.5 mm apart. The free area is the
-outline shrunk by 1.5 mm, minus the four mounting-boss circles (8.4 mm diameter, plus the gap), the two wire-slot rectangles and the
+outline shrunk by 1.5 mm, minus the four mounting-boss circles (8.4 mm diameter, plus the gap), the round holes through the board (Edge.Cuts circles, grown by the margin), the two wire-slot rectangles and the
 courtyards of every footprint that is not being moved. A footprint that has been moved by hand is never touched, so running this
 again changes nothing.
 
@@ -201,7 +201,16 @@ for fp in board.GetFootprints():
         continue
     obstacles.append(rect(fp))
 
-# The real outline (arc, camera notch) is shrunk by the edge margin; the wire slots through the deck are obstacles.
+# The round holes through the board (Edge.Cuts circles: the two holes round the lid bosses) are obstacles too, grown by the edge margin
+# (their rim is a board edge). The outline polygon below also has them as holes; the explicit circles make the keep-out certain.
+n_edge_holes = 0
+for d in edge:
+    if d.GetShape() == pcbnew.SHAPE_T_CIRCLE:
+        c = d.GetCenter()
+        circles.append((mm(c.x), mm(c.y), mm(d.GetRadius()) + EDGE_MARGIN - GAP))   # in_free_area adds GAP
+        n_edge_holes += 1
+
+# The real outline (arc, camera notch, wing steps) is shrunk by the edge margin; the wire slots through the deck are obstacles.
 outline = pcbnew.SHAPE_POLY_SET()
 board.GetBoardPolygonOutlines(outline)
 outline.Deflate(pcbnew.FromMM(EDGE_MARGIN), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, pcbnew.FromMM(0.01))
@@ -214,6 +223,7 @@ try:
                           ys[1] + EDGE_MARGIN, 150 - L.WIRE_X0 + EDGE_MARGIN))
 except ImportError:
     pass
+print(f"obstacles: {len(circles) - n_edge_holes} mounting bosses, {n_edge_holes} round holes in the outline (Edge.Cuts circles)")
 
 SAMPLE = 0.25
 

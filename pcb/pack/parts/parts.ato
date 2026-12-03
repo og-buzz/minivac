@@ -1,0 +1,50 @@
+#pragma experiment("TRAITS")
+
+import is_atomic_part
+import has_designator_prefix
+import has_part_picked
+
+# Hand-made component: the M3 mounting hole (no pads, no supplier part).
+# Everything else on the board comes from the part picker or the part search
+# (parts/<manufacturer>_<partnumber>/, written by `ato`).
+# MountingHole_3.2mm_M3.kicad_mod and R.kicad_sym (stand-in symbol) were copied
+# from the stock KiCad 9 libraries; see parts/README.md.
+# has_part_picked is only here so that ato hands out a designator (H1...) and
+# gets through the BOM step. supplier_partno is NOT a real supplier number.
+
+component MountHoleM3:
+    """M3 mounting hole, no pads. Needed in the .ato so a build does not delete it from the board."""
+    trait is_atomic_part<manufacturer="generic", partnumber="MountingHole_3.2mm_M3", footprint="MountingHole_3.2mm_M3.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="H">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="MountingHole_3.2mm_M3", manufacturer="generic", partno="MountingHole_3.2mm_M3">
+
+
+component TestPointPad:
+    """Test pad, 1.5 x 1.5 mm square SMD pad, no supplier part (stock KiCad footprint TestPoint:TestPoint_Pad_1.5x1.5mm)."""
+    trait is_atomic_part<manufacturer="generic", partnumber="TestPoint_Pad_1.5x1.5mm", footprint="TestPoint_Pad_1.5x1.5mm.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="TP">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="TestPoint_Pad_1.5x1.5mm", manufacturer="generic", partno="TestPoint_Pad_1.5x1.5mm">
+    signal P ~ pin 1
+
+
+component WirePad18AWG:
+    """
+    Solder pad for one 18 AWG (0.82 mm2) wire, 5 A continuous: through-hole pad 2.75 mm with a 1.75 mm hole.
+    Stock KiCad footprint Connector_Wire:SolderWire-1sqmm_1x01_D1.4mm_OD2.7mm (for a 1 mm2 wire; conductor 1.4 mm,
+    the 18 AWG conductor is about 1.2 mm), unchanged. No supplier part.
+    """
+    trait is_atomic_part<manufacturer="generic", partnumber="SolderWire-1sqmm_1x01_D1.4mm_OD2.7mm", footprint="SolderWire-1sqmm_1x01_D1.4mm_OD2.7mm.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="W">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="SolderWire-1sqmm_1x01_D1.4mm_OD2.7mm", manufacturer="generic", partno="SolderWire-1sqmm_1x01_D1.4mm_OD2.7mm">
+    signal P ~ pin 1
+
+
+component WirePadSense:
+    """
+    Solder pad for one thin sense wire (about 26 AWG, 0.15 mm2; the balancing current is 20 mA): through-hole pad 1.7 mm with a 0.7 mm hole.
+    Stock KiCad footprint Connector_Wire:SolderWire-0.15sqmm_1x01_D0.5mm_OD1.5mm, unchanged. No supplier part.
+    """
+    trait is_atomic_part<manufacturer="generic", partnumber="SolderWire-0.15sqmm_1x01_D0.5mm_OD1.5mm", footprint="SolderWire-0.15sqmm_1x01_D0.5mm_OD1.5mm.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="W">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="SolderWire-0.15sqmm_1x01_D0.5mm_OD1.5mm", manufacturer="generic", partno="SolderWire-0.15sqmm_1x01_D0.5mm_OD1.5mm">
+    signal P ~ pin 1

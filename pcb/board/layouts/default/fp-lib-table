@@ -106,13 +106,6 @@
 		(descr "atopile: part lib: JST_B2P_VH_LF__SN")
 	)
 	(lib
-		(name "JST_B4B_XH_A_LF__SN")
-		(type "KiCad")
-		(uri "${KIPRJMOD}/../../parts/JST_B4B_XH_A_LF__SN")
-		(options "")
-		(descr "atopile: part lib: JST_B4B_XH_A_LF__SN")
-	)
-	(lib
 		(name "JST_S2B_PH_K_S_LF__SN")
 		(type "KiCad")
 		(uri "${KIPRJMOD}/../../parts/JST_S2B_PH_K_S_LF__SN")
@@ -197,25 +190,11 @@
 		(descr "atopile: part lib: Texas_Instruments_BQ25798RQMR")
 	)
 	(lib
-		(name "Texas_Instruments_BQ7791501PWR")
-		(type "KiCad")
-		(uri "${KIPRJMOD}/../../parts/Texas_Instruments_BQ7791501PWR")
-		(options "")
-		(descr "atopile: part lib: Texas_Instruments_BQ7791501PWR")
-	)
-	(lib
 		(name "Texas_Instruments_CSD17575Q3")
 		(type "KiCad")
 		(uri "${KIPRJMOD}/../../parts/Texas_Instruments_CSD17575Q3")
 		(options "")
 		(descr "atopile: part lib: Texas_Instruments_CSD17575Q3")
-	)
-	(lib
-		(name "Texas_Instruments_CSD17581Q5A")
-		(type "KiCad")
-		(uri "${KIPRJMOD}/../../parts/Texas_Instruments_CSD17581Q5A")
-		(options "")
-		(descr "atopile: part lib: Texas_Instruments_CSD17581Q5A")
 	)
 	(lib
 		(name "Texas_Instruments_INA228AIDGSR")
@@ -267,13 +246,6 @@
 		(descr "atopile: part lib: UNI_ROYAL_0603WAF2001T5E")
 	)
 	(lib
-		(name "UNI_ROYAL_0603WAF3304T5E")
-		(type "KiCad")
-		(uri "${KIPRJMOD}/../../parts/UNI_ROYAL_0603WAF3304T5E")
-		(options "")
-		(descr "atopile: part lib: UNI_ROYAL_0603WAF3304T5E")
-	)
-	(lib
 		(name "UNI_ROYAL_0603WAF4701T5E")
 		(type "KiCad")
 		(uri "${KIPRJMOD}/../../parts/UNI_ROYAL_0603WAF4701T5E")
@@ -316,25 +288,11 @@
 		(descr "atopile: part lib: YAGEO_CC0402KRX7R9BB473")
 	)
 	(lib
-		(name "YAGEO_PA2512FKF7W0R004E")
-		(type "KiCad")
-		(uri "${KIPRJMOD}/../../parts/YAGEO_PA2512FKF7W0R004E")
-		(options "")
-		(descr "atopile: part lib: YAGEO_PA2512FKF7W0R004E")
-	)
-	(lib
 		(name "YAGEO_RC0603FR_072RL")
 		(type "KiCad")
 		(uri "${KIPRJMOD}/../../parts/YAGEO_RC0603FR_072RL")
 		(options "")
 		(descr "atopile: part lib: YAGEO_RC0603FR_072RL")
-	)
-	(lib
-		(name "onsemi_MMSZ5246BT1G")
-		(type "KiCad")
-		(uri "${KIPRJMOD}/../../parts/onsemi_MMSZ5246BT1G")
-		(options "")
-		(descr "atopile: part lib: onsemi_MMSZ5246BT1G")
 	)
 	(lib
 		(name "Texas_Instruments_TVS2200DRVR")
@@ -419,13 +377,6 @@
 		(uri "${KIPRJMOD}/../../parts/JST_SM06B_SRSS_TB_LF__SN")
 		(options "")
 		(descr "atopile: part lib: JST_SM06B_SRSS_TB_LF__SN")
-	)
-	(lib
-		(name "MDD_SS14")
-		(type "KiCad")
-		(uri "${KIPRJMOD}/../../parts/MDD_SS14")
-		(options "")
-		(descr "atopile: part lib: MDD_SS14")
 	)
 	(lib
 		(name "STMicroelectronics_LPS27HHWTR")
@@ -580,5 +531,12 @@
 		(uri "${KIPRJMOD}/../../parts/UNI_ROYAL_0603WAF5902T5E")
 		(options "")
 		(descr "atopile: part lib: UNI_ROYAL_0603WAF5902T5E")
+	)
+	(lib
+		(name "JST_BM05B_SRSS_TB_LF__SN")
+		(type "KiCad")
+		(uri "${KIPRJMOD}/../../parts/JST_BM05B_SRSS_TB_LF__SN")
+		(options "")
+		(descr "atopile: part lib: JST_BM05B_SRSS_TB_LF__SN")
 	)
 )

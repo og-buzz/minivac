@@ -1,0 +1,37 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import Electrical
+
+from "parts/parts.ato" import Xt30PwM
+
+# Pack input of the main board: the XT30 that takes the battery lead from the pack board (pcb/pack/).
+#
+# The pack board holds the protector, the cell taps and the pack fuse. What arrives here on the lead is the fused, protected positive (PACK+) and the
+# protector's switched negative output, which is this board's GND (SPEC.md "Three boards"). There is no PACK- net on this board.
+#
+# cn_pwr: AMASS XT30PW-M (C431092), right-angle board connector, 15 A, stock KiCad footprint, pad 2 = "+" = PACK+, pad 1 = "-" = GND.
+#   Polarity is UNVERIFIED against AMASS's drawing (see parts/parts.ato): check the contact marking and the lead with a meter before first use.
+#   The fan's power connector is a JST VH header on purpose, so the pack's plug cannot be put into it.
+#
+# Nothing else is fitted here, on purpose. What the parts on PACK+ ask for (the INA228 pack monitor: bus-voltage pin VBUS 0..85 V, filtered sense inputs, its own
+# 10 ohm + 100 nF filter in monitor.ato; no input capacitor or clamp is asked for in its data sheet's application section) is already there.
+#   Bulk or ceramic capacitance at the connector is NOT added: REVIEW-power.md section 4.2 puts the protector's turn-on inrush limit (SCD at 24 A minimum for at least
+#   528 us) at roughly 2 mF in total behind it, VSYS and BAT already hold about 40 uF effective, the fan and motor bulk is counted in REVIEW-control.md 4.5, and
+#   REVIEW-control.md says capacitance placed behind a lead's inductance adds inrush and does nothing for the loop. The pack board now sits at the far end of a lead
+#   (inductance, and the hot-plug ring of the lead against the board's ceramics is NOT analysed here: UNVERIFIED; the INA228's 85 V limit is far above twice 12.6 V).
+#   No reverse-polarity or surge clamp is added either: nothing in the data sheets on PACK+ asks for one and the connector is keyed.
+#
+# Interface:
+#   power       hv = PACK+ (the XT30's positive pad), lv = GND (its negative pad)
+#   Nets are named from main.ato.
+
+module PackInput:
+    """
+    XT30 pack input: power.hv = PACK+, power.lv = GND. See the comments at the top of the file.
+    """
+    power = new ElectricPower
+
+    cn_pwr = new Xt30PwM
+    power.hv ~ cn_pwr.pos
+    power.lv ~ cn_pwr.neg

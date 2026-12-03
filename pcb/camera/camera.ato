@@ -1,0 +1,197 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import Electrical
+
+# Camera board: the XIAO ESP32S3 Sense mount, its 5 V supply and the camera light, carved from the main board's vision_fan.ato
+# (the fan connection and the second-button connector stay on the main board). The circuit is that of the main-board design,
+# unchanged except where marked "camera board"; the series resistors in the two serial lines and the pull-down on the receive line
+# are on the MAIN board (they protect the supervisor's side and limit the current into this board when it is unpowered).
+#
+# Documents (all fetched 2026-12-03; part numbers and sections are cited next to each value):
+#   [SD]   Seeed Studio XIAO ESP32-S3 Series Datasheet, file Seeed_Studio_XIAO_ESP32-S3_Series_Datasheet-26.11.3.pdf,
+#          https://files.seeedstudio.com/wiki/XIAO/Seeed_Studio_XIAO_ESP32-S3_Series_Datasheet-26.11.3.pdf
+#   [SW]   Seeed wiki, https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+#   [SS]   Seeed schematic XIAO ESP32S3 Sense V1.51 (V1.3 sheets), 202003753_XIAO ESP32S3 Sense_V1.51_SCH_260611.pdf,
+#          https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/new-res/202003753_XIAO%20ESP32S3%20Sense_V1.51_SCH_260611.pdf
+#   [SP]   Seeed PCB file of the same revision (XIAO_ESP32S3-Sense_V1.51_SCH&PCB_260611.zip, same folder, res/)
+#   [SF]   Seeed footprint XIAO-ESP32-S3-SMD, https://files.seeedstudio.com/wiki/XIAO-KiCad-Library/New_XIAO_Series_Footprints.zip
+#   [ES]   Espressif ESP32-S3 Series Datasheet v1.6, https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/res/esp32-s3_datasheet.pdf
+#   [AO]   Alpha & Omega AO3400A datasheet, Rev 3.1 July 2023, https://www.aosmd.com/res/data_sheets/AO3400A.pdf
+#   [SS14] MDD SS14 (LCSC C2480), https://www.lcsc.com/datasheet/lcsc_datasheet_2312180756_MDD-Microdiode-Electronics-SS14_C2480.pdf
+#   [JS]   JST SH connector series (BM05B-SRSS-TB), https://www.jst-mfg.com/product/pdf/eng/eSH.pdf (1 A per contact, 1.00 mm)
+#
+# All parts are ready-made components from parts/ (no network, no sign-in at build time). Value, rating and
+# package are in the comment of each line. Pins of a two-pin part are `.1` and `.2`.
+#
+# THE SUPPLY OF THE MODULE (read this first)
+#   Seeed does NOT allow the module to be supplied at its 3V3 pad: [SD] section 8.1.1 "The 3V3 pin is a regulated output from
+#   the on-board DC-DC converter and shall not be used as an external power input"; section 4.3.1 "do not use the 3V3 pin as a
+#   power input"; Table 4-1 "Output only - do not apply external voltage". The schematic [SS] explains why it would not work anyway:
+#   the 3V3 net is the output node of the SGM6029C buck (L4 470 nH to VOS), whose input VIN is fed from VBUS through D2 (LMBR4010)
+#   and from the battery pad through Q1 (LP0404N3 P-MOSFET); with 3.3 V forced onto the output, the buck's high-side body diode
+#   would lift VIN to about 2.6 V and the converter (VIN min 1.95 V, EN tied to VIN) would start and fight the external source;
+#   the charge chip (SGM40567, VBUS to BAT) does not see the 3V3 net. That reading of the schematic is mine, not Seeed's statement.
+#   The documented inputs are USB-C, the BAT pads (3.3 to 4.2 V, Table 6-2) and 5 V at the VBUS pad "through a series Schottky
+#   diode (anode to the supply, cathode to the 5V pin)" ([SD] 4.3.1, 8.1.1). This block therefore feeds pad 14 (VBUS) from the switched
+#   5 V rail `+5V_VIS` (regulator_5v.ato) through a Schottky diode. Consequence: one more buck regulator on the board
+#   (made in regulator_5v.ato from the same TPS62933 design with its 5 V values), two conversions in series (about 88 % x 90 %),
+#   and `+3V3_VIS` is not needed by this block.
+#
+# Interface of this module (the lead to the main board is the 5-pin connector j_lead; its pins are named from the camera board):
+#   power_5v    +5V_VIS (switched 5 V rail from the main board): feeds the module through D1 and the camera light; .lv is GND
+#   lead pins   1 +5V_VIS, 2 GND, 3 VIS_MOD_RX (serial INTO the module = the main board's transmit), 4 VIS_MOD_TX (serial OUT of
+#               the module = the main board's receive), 5 CAM_LED (camera light on when high, floating = off)
+# Internal nets for naming from outside (main.ato): xiao_5v, vis_mod_tx, vis_mod_rx, cam_led, led_a, led_k, cam_gate.
+
+from "parts/vision_parts.ato" import XiaoEsp32s3Sense
+from "parts/parts.ato" import TestPointPad
+from "parts/MDD_SS14/MDD_SS14.ato" import MDD_SS14_package
+from "parts/Alpha___Omega_Semicon_AO3400A/Alpha___Omega_Semicon_AO3400A.ato" import Alpha___Omega_Semicon_AO3400A_package
+from "parts/Samsung_Electro_Mechanics_CL31A226KAHNNNE/Samsung_Electro_Mechanics_CL31A226KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A226KAHNNNE_package
+from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
+from "parts/UNI_ROYAL_0603WAF1000T5E/UNI_ROYAL_0603WAF1000T5E.ato" import UNI_ROYAL_0603WAF1000T5E_package
+from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
+from "parts/JST_BM05B_SRSS_TB_LF__SN/JST_BM05B_SRSS_TB_LF__SN.ato" import JST_BM05B_SRSS_TB_LF__SN_package
+from "parts/JST_S2B_PH_K_S_LF__SN/JST_S2B_PH_K_S_LF__SN.ato" import JST_S2B_PH_K_S_LF__SN_package
+
+module Camera:
+    """
+    Camera board: XIAO ESP32S3 Sense mount, its 5 V supply, the camera light, the 5-pin lead connector and four test pads. See the comments at the top of the file.
+    """
+    power_5v = new ElectricPower
+
+    vis_mod_tx = new Electrical     # module pad 7 (D6 / GPIO43 / U0TXD): module to the main board (lead pin 4)
+    vis_mod_rx = new Electrical     # module pad 8 (D7 / GPIO44 / U0RXD): main board to module (lead pin 3)
+    cam_led = new Electrical        # lead pin 5, the camera light's switch input
+    xiao_5v = new Electrical        # module pad 14 (VBUS), after the Schottky diode
+    led_a = new Electrical          # camera light anode lead (after the current resistors)
+    led_k = new Electrical          # camera light cathode lead (MOSFET drain)
+    cam_gate = new Electrical       # MOSFET gate
+
+    # ===================================================================================================
+    # 1. The vision processor: Seeed XIAO ESP32S3 Sense
+    # ===================================================================================================
+    # Pad pattern and footprint: see parts/vision_parts.ato and XIAO-ESP32-S3-Sense-SMD.kicad_mod.
+    #   14 edge pads, pitch 2.54 mm in two columns 16.165 mm apart [SF, SD Table 7-3 / 7-4: carrier pads 2.75 x 2.00 mm];
+    #   board 21.0 x 17.8 mm (+/-0.1) [SD Table 7-2]; bottom lands (8 round D 1.70 mm, BAT+/BAT- 2.50 x 1.10 mm, thermal pad
+    #   2.75 x 2.50 mm) [SD Table 7-4, 7-8: bottom keep-out 13.21 x 8.24 mm]. The bottom lands are part of the footprint
+    #   (solder joints under the module); only GND (pads 13, 18, 24, 25) and VBUS (pad 14) are connected here.
+    # Pads: 12 = 3V3 output, 13 = GND, 14 = 5V (VBUS); USB D-/D+ = bottom pads 21/22; serial port = D6 (TX, GPIO43) and D7 (RX, GPIO44);
+    #   BOOT = GPIO0 only on button K2 (no pad), RESET/EN = button K1 and bottom pad 17 [SD Table 3-2, 7.5.2, Seeed PCB file SP].
+    # Peak and average current [SW, SD Table 4-2 and 4-6, ES Table 4-6]:
+    #   Seeed webcam peak 347 mA at 5 V (Sense, image capture), Wi-Fi active 110 mA typ (wiki), "System active + charging" 164 mA at 5 V
+    #   (SD Table 4-2, Sense). ESP32-S3 alone, 802.11b 1 Mbps at 21 dBm, 100 % duty: 340 mA peak at 3.3 V (ES Table 4-6), which is
+    #   about 340 mA * 3.3 V / (5 V * 0.9) = 0.25 A at the 5 V pad with the module's own converter. Design figure: 0.4 A peak,
+    #   0.1 to 0.15 A average. The 5 V regulator is rated 3 A (0.4 A used), so the supply has a margin of seven.
+    # Decoupling next to pad 14: the module has 2.2 uF + 4.7 uF on its regulator input [SS, C3, C4]. Added: 2 x 22 uF 25 V X5R 1206 (about
+    #   15 uF effective each at 4.6 V, DC bias not checked: UNVERIFIED) as the reservoir for the transmit bursts, and 100 nF.
+    #   A 0.35 A burst lasting 100 us takes 0.35 A * 100 us / 30 uF = 1.2 V from the reservoir alone: the buck's loop (tens of us) refills it,
+    #   the figure is only a bound; with the regulator's own 2 x 22 uF the droop at the pad stays within the 3.3 V module's input range (1.95 to 5.5 V, SD Table 4-4).
+    xiao = new XiaoEsp32s3Sense
+    xiao.GND ~ power_5v.lv
+
+    # D1: MDD SS14, C2480, SMA, Schottky 40 V 1 A, VF 0.55 V at 1 A (about 0.35 V at 0.35 A), cathode (K) to the module [SD 4.3.1, SS14]
+    d1 = new MDD_SS14_package
+    power_5v.hv ~ d1.A
+    d1.K ~ xiao_5v
+    xiao.VBUS ~ xiao_5v
+    # cv1, cv2: Samsung CL31A226KAHNNNE, C12891, 1206, 22 uF +/-10 %, 25 V, X5R
+    cv1 = new Samsung_Electro_Mechanics_CL31A226KAHNNNE_package
+    cv2 = new Samsung_Electro_Mechanics_CL31A226KAHNNNE_package
+    # cv3: YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF +/-10 %, 50 V, X7R
+    cv3 = new YAGEO_CC0603KRX7R9BB104_package
+    xiao_5v ~ cv1.1; cv1.2 ~ power_5v.lv
+    xiao_5v ~ cv2.1; cv2.2 ~ power_5v.lv
+    xiao_5v ~ cv3.1; cv3.2 ~ power_5v.lv
+
+    # Serial port to the main board's supervisor, on the module's UART0 pads D6/D7 (GPIO43/44). The USB port (GPIO19/20 on the module's own USB-C)
+    # stays free for programming; the module's BOOT/EN are not touched. GPIO43/44 are not strapping pins; the strapping pins are
+    # GPIO0 (BOOT, no pad), GPIO3 (D2, pad 3), GPIO45 and GPIO46 (not on any pad) [ES Table 2-9]. Keep pad 3 (D2) and the bottom pads
+    # 15/16/19/20 (GPIO41/40/42/39) unloaded: they are left open here.
+    # camera board: the series resistors (4.7 k each) and the 100 k pull-down on the receive line are on the MAIN board; this board wires the module's pads
+    #   straight to the lead. The analysis (what the 4.7 k does into an unpowered module, why the pull-down) is in the main board's vision_fan.ato / SPEC.md.
+    # The module has its own 45 k pull-up (WPU) on its receive pin [ES Table 4-4].
+    xiao.D7 ~ vis_mod_rx
+    xiao.D6 ~ vis_mod_tx
+
+    # Unused pads, deliberately open (nothing on them, no pull-ups): D0..D5 and D8..D10 (pads 1..6, 9..11), 3V3 (pad 12, an OUTPUT: do not
+    # connect; Seeed gives 650 mA at 3.3 V on battery, 1000 mA on USB, Table 4-2: nothing here uses it), the bottom pads MTDI, MTDO, EN,
+    # MTMS, MTCK, USB D-, USB D+ and BAT+ (15..17, 19..23). BAT+ is the module's battery pad: nothing is connected (it has no
+    # reverse protection, Table 6-1); the module's charger is inactive without USB.
+    # Antenna: U.FL connector at the module's bottom end (4.04 mm from the left edge, 1.6 mm above the bottom edge) with an external
+    # FPC antenna on an 80 mm cable; Seeed gives no copper keep-out, only 5 mm cable bend clearance and "away from metal, batteries, motors,
+    # large copper areas" [SD 7.5.3, 8.2.2]. The footprint's user drawing layer shows the 5 mm circle.
+    # Height: Seeed gives 5.0 mm (+/-0.2) for the module and 15.0 mm (+/-0.3) for the Sense assembly WITH the expansion board and camera
+    #   [SD 7.1, Table 7-2, 7-10]. That is 2.4 to 3.0 mm more than the 12.3 mm bay (+ solder gap). With the camera moved to a ribbon, the height
+    #   of the expansion board alone is not given by Seeed: UNVERIFIED, measure it.
+
+    # ===================================================================================================
+    # 2. Camera light: 2-pin connector, low-side switch
+    # ===================================================================================================
+    # Rail: +5V_VIS. A white LED has VF 2.8 to 3.4 V at 60 mA (assumed, typical 3.1 V: no LED is chosen yet, UNVERIFIED); 3.3 V rails
+    #   cannot drive it with a series resistor (no headroom), VSYS (9..12.6 V) would waste 0.4..0.55 W. +5V_VIS is switched off with the
+    #   vision processor, so the light cannot burn while the camera is off.
+    # Resistor: R = (VRAIL - VF - Vds) / I = (4.98 V - 3.1 V - 0.002 V) / 60 mA = 31.3 ohm; three 100 ohm 0603 in parallel = 33.3 ohm:
+    #   I = 56 mA typ (VF 3.1), 65 mA (VF 2.8), 47 mA (VF 3.4); rail tolerance 4.83..5.14 V moves this by about +/-3 mA.
+    #   Dissipation 56 mA^2 * 33.3 = 0.105 W in total, 35 mW per resistor (35 % of 100 mW). A shorted LED lead is NOT covered:
+    #   150 mA * 5 V = 0.75 W over three 0603 (0.25 W each): the resistors would be overloaded for as long as CAM_LED stays high (UNVERIFIED risk,
+    #   firmware limits the on time; a 1206 1/4 W resistor would not cure it either).
+    #   rl1..rl3: UNI-ROYAL 0603WAF1000T5E, C22775, 0603, 100 ohm +/-1 %, 100 mW
+    # MOSFET Q1: Alpha & Omega AO3400A, C20917, SOT-23, 30 V, 5.7 A [AO]: VGS(th) 0.65 / 1.05 / 1.45 V (min/typ/max, ID 250 uA); with
+    #   the supervisor's 3.0 V (low end of 3.3 V) gate the threshold max 1.45 V is passed with 1.55 V to spare; RDS(on) 32 mohm max at VGS 4.5 V,
+    #   48 mohm max at 2.5 V (so below 48 mohm at 3.0 V): drop at 60 mA below 3 mV; total gate charge Qg 6 nC typ, 7 nC max (VGS 4.5 V);
+    #   gate resistor 100 ohm: tau = 100 ohm * 630 pF (Ciss) = 63 ns; the gate drive current peaks at 33 mA, well inside the supervisor pin.
+    #   Gate pull-down 100 k: off when CAM_LED floats (supervisor in reset). Absolute max VGS +/-12 V, VDS 30 V.
+    # Connector J: JST S2B-PH-K-S(LF)(SN), C173752, 2 mm side entry, 2 A, 100 V [RV 3.1]: pin 1 = LED anode lead (+5V_VIS through the resistors),
+    #   pin 2 = LED cathode lead (to the MOSFET drain).
+    # rl1..rl3 are 100 ohm 0603 parts: UNI-ROYAL 0603WAF1000T5E
+    rl1 = new UNI_ROYAL_0603WAF1000T5E_package
+    rl2 = new UNI_ROYAL_0603WAF1000T5E_package
+    rl3 = new UNI_ROYAL_0603WAF1000T5E_package
+    power_5v.hv ~ rl1.1; rl1.2 ~ led_a
+    power_5v.hv ~ rl2.1; rl2.2 ~ led_a
+    power_5v.hv ~ rl3.1; rl3.2 ~ led_a
+    q_led = new Alpha___Omega_Semicon_AO3400A_package
+    q_led.D ~ led_k
+    q_led.S ~ power_5v.lv
+    q_led.G ~ cam_gate
+    # rg: UNI-ROYAL 0603WAF1000T5E, 100 ohm gate resistor
+    rg = new UNI_ROYAL_0603WAF1000T5E_package
+    cam_led ~ rg.1; rg.2 ~ cam_gate
+    # rg_pd: UNI-ROYAL 0603WAF1003T5E, 100 kohm gate pull-down
+    rg_pd = new UNI_ROYAL_0603WAF1003T5E_package
+    cam_gate ~ rg_pd.1; rg_pd.2 ~ power_5v.lv
+    j_led = new JST_S2B_PH_K_S_LF__SN_package
+    j_led.1 ~ led_a
+    j_led.2 ~ led_k
+
+    # ===================================================================================================
+    # 3. The lead to the main board and the test pads (camera board)
+    # ===================================================================================================
+    # J: JST BM05B-SRSS-TB(LF)(SN), C160391, SH 1.00 mm, 5 circuits, top entry, 1 A per contact [JS]; same family as the main board's sensor leads.
+    #   Pin 1 +5V_VIS, 2 GND, 3 VIS_MOD_RX (into the module), 4 VIS_MOD_TX (out of the module), 5 CAM_LED. The two shell tabs (MP) go to GND, as in sensing.ato.
+    #   Current on pin 1: 0.4 A peak (module) + 65 mA (light) is under 1 A; GND carries the same.
+    # Nothing else is added at this end of the lead (ESD arrays, clamps, series parts), for these reasons:
+    #   - the lead is a few centimetres long inside the robot, not reachable by the user; the module's only exposed port is its own USB-C, which has its own protection;
+    #   - the module's I/O pins have no 3.3 V rail on this board to reference a steering-diode array to (the 3V3 pad is an OUTPUT and stays open), and a TVS for 3.3 V
+    #     lines would have to clamp below the pin's 3.6 V limit with no leakage into the idle serial line: no such part was chosen without a datasheet check;
+    #   - the serial lines already have the main board's 4.7 k in series; the CAM_LED gate already has its 100 ohm (rg) and 100 k pull-down.
+    #   Hot plug: the module's 2 x 22 uF + 100 nF charge from the rail at connection: the main board's 5 V regulator has soft start, but plugging the lead live is not advised (no inrush limiter here).
+    j_lead = new JST_BM05B_SRSS_TB_LF__SN_package
+    power_5v.hv ~ j_lead.1
+    power_5v.lv ~ j_lead.2
+    vis_mod_rx ~ j_lead.3
+    vis_mod_tx ~ j_lead.4
+    cam_led ~ j_lead.5
+    power_5v.lv ~ j_lead.MP
+
+    # Test pads: 1.5 x 1.5 mm, stock footprint (parts/parts.ato): +5V_VIS, GND, and the module's two serial pads
+    tp_5v_vis = new TestPointPad
+    tp_gnd = new TestPointPad
+    tp_rx = new TestPointPad
+    tp_tx = new TestPointPad
+    power_5v.hv ~ tp_5v_vis.P
+    power_5v.lv ~ tp_gnd.P
+    vis_mod_rx ~ tp_rx.P
+    vis_mod_tx ~ tp_tx.P

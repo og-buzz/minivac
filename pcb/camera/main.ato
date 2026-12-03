@@ -1,0 +1,53 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import Electrical
+
+from "camera.ato" import Camera
+from "parts/parts.ato" import MountHoleM3
+
+module App:
+    """
+    Top level of the camera board: the Camera module (cam), the two mounting holes.
+    The nets that cross the lead to the main board carry the main board's names (+5V_VIS, GND, CAM_LED, VIS_MOD_RX, VIS_MOD_TX);
+    the module's open pads get the XIAO_..._NC names the main board uses. Lead pinout: see camera.ato and README.md.
+    """
+    cam = new Camera
+
+    v5_vis = new Electrical
+    gnd = new Electrical
+    v5_vis.override_net_name = "+5V_VIS"
+    gnd.override_net_name = "GND"
+    v5_vis ~ cam.power_5v.hv
+    gnd ~ cam.power_5v.lv
+
+    cam.xiao_5v.override_net_name = "XIAO_5V"
+    cam.vis_mod_rx.override_net_name = "VIS_MOD_RX"      # serial into the module (lead pin 3)
+    cam.vis_mod_tx.override_net_name = "VIS_MOD_TX"      # serial out of the module (lead pin 4)
+    cam.cam_led.override_net_name = "CAM_LED"            # lead pin 5
+    cam.led_a.override_net_name = "CAM_LED_A"
+    cam.led_k.override_net_name = "CAM_LED_K"
+    cam.cam_gate.override_net_name = "CAM_LED_G"
+
+    # XIAO pads that stay open (deliberately, see camera.ato): named so that no pad gets a generated net name
+    cam.xiao.D0.override_net_name = "XIAO_D0_NC"
+    cam.xiao.D1.override_net_name = "XIAO_D1_NC"
+    cam.xiao.D2.override_net_name = "XIAO_D2_NC"
+    cam.xiao.D3.override_net_name = "XIAO_D3_NC"
+    cam.xiao.D4.override_net_name = "XIAO_D4_NC"
+    cam.xiao.D5.override_net_name = "XIAO_D5_NC"
+    cam.xiao.D8.override_net_name = "XIAO_D8_NC"
+    cam.xiao.D9.override_net_name = "XIAO_D9_NC"
+    cam.xiao.D10.override_net_name = "XIAO_D10_NC"
+    cam.xiao.V3V3.override_net_name = "XIAO_3V3_OUT_NC"
+    cam.xiao.MTDI.override_net_name = "XIAO_MTDI_NC"
+    cam.xiao.MTDO.override_net_name = "XIAO_MTDO_NC"
+    cam.xiao.EN.override_net_name = "XIAO_EN_NC"
+    cam.xiao.MTMS.override_net_name = "XIAO_MTMS_NC"
+    cam.xiao.MTCK.override_net_name = "XIAO_MTCK_NC"
+    cam.xiao.USB_DN.override_net_name = "XIAO_USB_DN_NC"
+    cam.xiao.USB_DP.override_net_name = "XIAO_USB_DP_NC"
+    cam.xiao.BAT_P.override_net_name = "XIAO_BAT_P_NC"
+
+    # M3 mounting holes. Their places come from outline_rect.py (run it after each `ato build`).
+    h1 = new MountHoleM3
+    h2 = new MountHoleM3

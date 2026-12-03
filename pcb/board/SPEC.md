@@ -136,16 +136,23 @@ Taken on the reviewer's advice without asking: the surge clamp is a flat-clamp p
 pack is left to keyed connectors and the pack fuse, the protector's gate resistors keep
 TI's values, and the always-on regulator has no under-voltage divider.
 
-## The pack's harness (not on this board)
+## Leads between the boards and to the pack
 
-| Lead | Connector on the board | What |
+| Lead | Ends | What |
 |---|---|---|
-| Power, 2 wires, 18 AWG or heavier | AMASS XT30, right-angle on the board; the pack's lead carries the mating half with shrouded contacts | `PACK+` and `PACK-`. A 15 A slow-acting fuse in the `PACK+` wire, at the pack. It has to ride through the protector's own trips (18 A for 0.2 s), so that the protector acts first and the fuse only if the protector fails. The fan's power connector is a different type (JST VH) on purpose: a pack plug must not fit it, because that would connect the cells past the protector |
-| Sense, 4 wires, thin | JST XH 4-pin | pin 1 `PACK-_SNS`, 2 `CELL1`, 3 `CELL2`, 4 `PACK+_SNS`: the usual order of a three-cell balance lead. Each wire starts at the cell tab, not at the power wire |
-| Thermistor, 2 wires | JST PH 2-pin | 10 kΩ NTC (Vishay NTCLE100E3103JB0, B 3977 K: the charger's resistor network is worked out for this part), taped to the middle cell |
+| Cell tabs to the pack board | eight labelled solder pads on the pack board | `B+` and `B-`: 18 AWG from the top and bottom of the stack. `S+`, `C2`, `C1`, `S-`: thin sense wires, each starting at its own cell tab, not at a power wire |
+| Pack board to main board, 2 wires, 18 AWG | solder pads `OUT+`, `OUT-` on the pack board; AMASS XT30 at the main board | `OUT+` is the stack's positive after the 15 A pack fuse; `OUT-` is the protector's switched negative and becomes the main board's `GND`. The fan's power connector on the main board is a different type (JST VH) on purpose |
+| Thermistor, 2 wires | JST PH 2-pin on the main board | 10 kΩ NTC (Vishay NTCLE100E3103JB0, B 3977 K: the charger's resistor network is worked out for this part), taped to the middle cell |
+| Main board to camera board, 5 wires | JST SH 5-pin at both ends, wired pin 1 to pin 1 | 1 `+5V_VIS`, 2 `GND`, 3 serial into the camera module, 4 serial out of it, 5 camera light. Check the cable is a straight one: ready-made SH cables come both straight and reversed |
 
-Before the pack is first plugged in, check its polarity at the plug with a meter. Nothing
-on the board blocks a reversed pack; the fuse is what limits the damage.
+Before the pack is first plugged in, check the polarity at the XT30 with a meter, on the
+lead and on the board: the connector maker's drawing carries no plus and minus marks, and
+the board's wiring follows KiCad's footprint markings only. Nothing on the main board
+blocks a reversed pack; the fuse is what limits the damage.
+
+The pack fuse fitted is a very-fast-acting 15 A part (no slow 15 A surface-mount part was
+found). By its time-current graph it does not open at the protector's highest trip
+(18 A for 0.2 s); repeated trips in quick succession were not analysed.
 
 ## What the firmware must do
 
