@@ -154,7 +154,7 @@ Named in `pcb/board/SPEC.md` ("Leads between the boards and to the pack", "The c
 | 18650 lithium-ion cell, 3.0 to 3.5 Ah, welded tabs | 3 | pack board and cell tabs (`docs/BOM.md`, Battery) | none |
 | Nickel strip or 18 AWG silicone wire for cell links and leads | as needed | pack board, XT30 lead (`docs/BOM.md`) | none |
 | XT30 female plug on the 2-wire 18 AWG lead from pack board `OUT+`/`OUT-` to the main board | 1 | main board XT30PW-M (`board/SPEC.md`, Leads) | none |
-| 10 kohm NTC thermistor, Vishay NTCLE100E3103JB0, B 3977 K, taped to the middle cell, 2 wires | 1 | main board JST PH 2-pin (`chg.j_ntc`) (`board/SPEC.md`, Leads) | none (`docs/BOM.md` says "rear cell"; `SPEC.md` says middle cell) |
+| 10 kohm NTC thermistor, Vishay NTCLE100E3103JB0, B 3977 K, taped to the middle cell, 2 wires | 1 | main board JST PH 2-pin (`chg.j_ntc`) (`board/SPEC.md`, Leads) | none |
 | 5-wire lead with JST SH 5-pin at both ends, straight (not reversed) | 1 | main board `vf.j_cam` to camera board J1 (`board/SPEC.md`, `camera/README.md`) | none |
 | White LED on its own 2-wire lead with a mating JST PH 2-pin plug | 1 | camera board J2 (`camera/README.md`); LED not chosen | none |
 | N20 gearmotor, 12 V winding, about 100 rpm, with two-channel magnetic encoder, soldered leads or top-entry connector, and mating JST SH 6-pin leads | 2 | main board `mot.port_l.j`, `mot.port_r.j` (`docs/BOM.md`, Motors) | none |
