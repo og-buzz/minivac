@@ -1,0 +1,16 @@
+# generated on every build
+__pycache__/
+cad/build/
+cad/out/*.sc
+*.bak
+
+# working files that stay local
+NOTES.local.md
+archive/
+render/
+cad/out/chk/
+cad/out/chk_*
+
+# reviewers' scratch files: keep only their pictures
+cad/out/review_*/*
+!cad/out/review_*/*.png
