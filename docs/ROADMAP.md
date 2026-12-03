@@ -1,0 +1,92 @@
+# Minivac: performance criteria and roadmap
+
+The yardstick is the set of robot vacuum tests published by Vacuum Wars, with targets set
+for a 175 mm robot whose reference job is the floor of a 36 ft Class A motorhome (a
+Fleetwood Bounder 35K: an estimated 10…15 m² of open floor with the slides out).
+
+Source notes are in `vacuumwars-scoring.md`. The test procedures were read twice and the
+two reads agree; the averages and per-robot numbers were read once, through a tool that
+summarises pages. Vacuum Wars does not publish its category weights, most of its
+quantities (grams of sand, run times) or a noise test.
+
+## How the targets are set
+
+- Tests and units follow Vacuum Wars, so a home result can be put beside their numbers.
+- **Must** is what makes the robot useful in the reference motorhome. **Aim** is the Vacuum
+  Wars average where a robot this size can reach it, and a scaled figure where it cannot
+  (bin, area per charge).
+- Every figure in the "Minivac 0.1" column is an estimate from the CAD. Nothing has been
+  built or measured.
+
+## Criteria
+
+| # | Test, as Vacuum Wars runs it | Vacuum Wars average (best seen) | Minivac 0.1 (estimate) | Must | Aim | Depends on |
+|---|---|---|---|---|---|---|
+| 1 | Suction at the nozzle, manometer, max power | 0.99 kPa (1.23; 0.41 on a top-20 robot) | not known. See "Fan against air path" below | ≥ 0.6 kPa | ≥ 1.0 kPa | fan bench test |
+| 2 | Airflow at the nozzle, anemometer, max power | 17 CFM = 8 L/s (21 CFM) | design point 10.6 CFM = 5 L/s, at about 15,000 rpm | ≥ 8 CFM | ≥ 10.6 CFM | fan bench test |
+| 3 | Carpet deep clean: sand worked into medium-pile carpet, 3 runs, bin weighed | 78 % (94 %; lowest seen 61 %) | no figure until tested: a 91 mm roll with four flexible fins and no bristles | ≥ 50 % | ≥ 78 % | carpet test; bristle strips if fins alone fall short |
+| 4 | Pet hair: 2.5 in hair pressed into carpet, 2 runs | 82 % (100 %) | no figure until tested | ≥ 60 % | ≥ 82 % | carpet test |
+| 5 | Hair tangle: 7 in hair on hard floor, 2 runs, share left wrapped on the brushes | 26 % (0 %) | unknown; the roll comes out after four screws | ≤ 26 % | ≤ 10 %, roll comes out without tools | test; a tool-free guard latch |
+| 6 | Crevices: coffee grounds in 1/8 in and 1/4 in deep hard-floor grooves | score about 2 (1.0…2.5; scale not published) | expected weak: under 5 m/s at the mouth and no flexible seal behind the roll; the slot under the guard behind the roll is where the air moves fastest along the floor | ≥ 80 % by weight out of the 1/8 in groove in one pass | the same out of the 1/4 in groove | a sealing strip behind the roll; fan bench test |
+| 7 | Surface debris, hard floor and carpet (not scored, used to find deal-breakers) | every ranked robot passes | the mouth under the nose is 12 mm high with lanes 17.6 mm wide between its fins; there is 10 mm under the roll's core and a pocket between two fins carries a 10 mm ball; untested | ≥ 95 % by weight of debris up to 10 mm on hard floor in one pass | the same on low-pile carpet | roll test with real debris |
+| 8 | Navigation efficiency on a fixed floor plan | 0.7 m²/min (0.91) | 0.4 m²/min at 150 mm/s with the 91 mm roll | ≥ 0.3 m²/min: the reference floor in under 50 min | ≥ 0.5 m²/min | odometry, lane driving |
+| 9 | Area covered per charge | 109 m² = 1,170 sq ft | about 30 m² | ≥ 20 m²: the reference floor with margin | ≥ 30 m² at max power | power budget, battery |
+| 10 | Run time at max power (Vacuum Wars reports minutes per 1 % of battery, average 1.56) | about 156 min | about 75 min | ≥ 45 min | ≥ 90 min | fan power measured |
+| 11 | Obstacle avoidance: cords, shoes, fabric, toys, simulated pet waste, plus a mixed course; out of 24 | 16 (24). By sensor: single-line laser 3.6, structured light 7.1, plus one camera 18.5 | sensors proposed, none fitted: an 8 × 8 zone distance sensor and a camera, three drop sensors, two bumper sensors | stops for anything 30 mm tall or more; never drives off a step | ≥ 12 of 24 on a home copy of the course | electronics and software |
+| 12 | Threshold climbing: starts at 19 mm, adds 6 mm strips | about 20 mm traditional limit (57 mm with lifting wheels) | under 1 mm: fixed wheels, glides 0.3 mm and guard 1.2 mm off the floor | ≥ 10 mm | ≥ 19 mm: Vacuum Wars' first step | sprung wheels, sloped nose, casters in place of glides |
+| 13 | Mopping: dried coffee and grape-juice stains; water left on a 4 × 4 ft area, by towel weight | about 1 g left (0…3 g) | gravity drip onto a dragged pad from a 179 ml tank; no valve, so it drips when parked | ≤ 3 g left, and no drip when parked | ≤ 1 g, and dried coffee gone in 4 passes | drip valve or wick, pad mount |
+| 14 | Dust bin | 377 ml (under 300 ml is "small") | 84 ml gross; perhaps half of that usable, because the cyclone is squat | one full clean of the reference floor without emptying | 150 ml | measured dust load; layout |
+| 15 | Height | 97 mm (79.5 mm shortest) | 75.5 mm | ≤ 80 mm | ≤ 76 mm | keep |
+| 16 | Diameter (not a Vacuum Wars figure) | not published | 175 mm | ≤ 180 mm: still prints on a 180 mm bed | 175 mm | climbing layout |
+| 17 | Noise at 1 m, max power (not tested by Vacuum Wars) | not published | unknown; a drone motor and a printed fan will not be quiet | measure it | ≤ 65 dBA | fan bench test |
+| 18 | Strip left uncleaned along a wall (no numeric Vacuum Wars test) | not published | 33.5 mm on the right, 51.5 mm on the left (the roll is off-centre to make room for its motor) | ≤ 35 mm on the right | ≤ 10 mm | side brush; wall-following on the right |
+
+Not targets: Vacuum Wars' averages for bin size and area per charge. A 175 mm robot with
+three 18650 cells cannot reach them and the reference motorhome does not need them.
+
+## Fan against air path
+
+Every figure here is an estimate from the model, by the method of the design reviews
+(`REVIEW.md`); the reviewer puts the flow at ±30 %.
+
+| | Iteration before 0.1 | Minivac 0.1 |
+|---|---|---|
+| Loss of the whole path at 5 L/s | 1.6…2.6 kPa | 0.9…1.7 kPa, central 1.27 |
+| Fan speed for 5 L/s | about 19,600 rpm | about 15,200 rpm (12,000…19,400) |
+| Power into the air at 5 L/s | about 21 W | about 12.8 W (7.7…21.4) |
+| Flow at 15,000 rpm | about 3.8 L/s | 3.9…6.3 L/s, central 4.9 |
+
+Most of the gain came from two places: the exhaust port (144 mm² to 278 mm²) and the roll,
+which used to fill its chamber. At 0.1 the cyclone is the largest single loss (about
+520 Pa), and the loss at the roll is the least certain term. None of this is measured: the
+fan bench is the first thing to build.
+
+## Roadmap
+
+| Stage | What | Criteria it serves | State |
+|---|---|---|---|
+| 1 | First prints and fit: base, roll, guard, cup and one wheel against real motors, inserts and cells | all | not started |
+| 2 | Suction bench rig: fan, cyclone, cup and collector; measure suction, airflow, power and noise | 1, 2, 6, 10, 17 | not started. If it misses the Must figures, the fan changes before anything else |
+| 3 | Brush roll trials: rice, oats, cereal, kibble, hair, a carpet tile; fin thickness and how hard the fins press | 3, 4, 5, 7 | roll, guard and mouth are drawn; untested |
+| 4 | Electronics: bench build from ready-made boards, then one board for the front bay | 8…11 | architecture proposed in `ELECTRONICS.md` |
+| 5 | Sensing and safety: bumper springs and hall sensors, drop sensors, distance sensor, camera, gyro | 8, 11 | openings and board bosses exist; no parts mounted |
+| 6 | Navigation software: lanes, map, obstacle classes | 8, 11 | not started |
+| 7 | Climbing: sprung wheel arms, sloped nose, casters | 12 | not started; will cost height or diameter |
+| 8 | Fine filtration: a pleated exhaust filter | (air quality) | not started. The filter frame in 0.1 carries only a coarse mesh that protects the fan |
+| 9 | Crevices and edges: a flexible strip behind the roll, a side brush | 6, 18 | not started |
+| 10 | Mop: drip valve or wick, pad mount, fill cap | 13 | tank shell only |
+| 11 | A bigger or better-shielded bin, if the trials show 84 ml is too small | 14 | a baffle disc is in 0.1; untested |
+
+## Home test kit
+
+Kitchen scale reading 0.01 g; play sand; a medium-pile carpet tile; ground coffee; a board
+with 1/8 in and 1/4 in deep grooves; hair cut to 2.5 in and 7 in; a U-tube water manometer
+(1 kPa is 102 mm of water); a vane anemometer; 6 mm plywood strips and a 19 mm board; paper
+towels; a 4 × 4 ft square marked with tape; a phone sound meter; rice, oats, cat litter,
+cereal and kibble.
+
+## Open questions
+
+- Which floors does the vehicle have: carpet anywhere, or vinyl throughout?
+- How high are the steps the robot must cross (slide-out floor lips, door sills, rugs)?
+- Pets on board? That decides how much weight criteria 4 and 5 carry.
