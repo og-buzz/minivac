@@ -39,11 +39,11 @@ choice you took.
 | `CC1`, `CC2` | the receptacle's configuration pins, each with its 5.1 kΩ to `GND` |
 | `CC1_SNS`, `CC2_SNS` | the same through 100 kΩ, for the supervisor's analogue inputs |
 | `+3V3_AON` | always-on 3.3 V (supervisor, I2C pull-ups, charger and monitor logic) |
-| `+3V3_VIS` | switched 3.3 V for the vision processor |
+| `+5V_VIS` | switched 5 V for the vision processor and the camera light (the camera board may only be supplied at its 5 V pad) |
 | `SDA`, `SCL` | I2C bus, pulled up to `+3V3_AON` once, in `main.ato` |
 | `CHG_INT`, `CHG_STAT`, `CHG_CE`, `CHG_QON` | charger: interrupt out, status out, charge enable in, button / ship-mode wake |
 | `MON_ALERT` | pack monitor alert out |
-| `VIS_EN` | enable of the switched 3.3 V rail; the rail must be OFF when this net floats |
+| `VIS_EN` | enable of the switched 5 V rail; the rail must be OFF when this net floats |
 | `NTC` | thermistor node at the charger |
 
 ## Blocks
@@ -57,7 +57,7 @@ Each block is one `.ato` file with one module, used from `main.ato`.
 | Charger and power path | `charger.ato`, `Charger` | TI BQ25798, configured for three cells, single input | `power_in` (`VBUS`), `power_bat` (`BAT`), `power_sys` (`VSYS`), `I2C`, `CHG_INT`, `CHG_STAT`, `CHG_CE`, `CHG_QON`, `NTC` |
 | Charge input | `charge_input.ato`, `ChargeInput` | USB-C receptacle (power only, 5.1 kΩ on each CC pin), fuse, surge clamp, reverse-polarity protection | `power_out` (`VBUS`) |
 | Always-on 3.3 V | `regulator_3v3.ato`, `Regulator3V3` (exists) | TI TPS62933 | `power_in` from `VSYS`, `power_out` `+3V3_AON` |
-| Switched 3.3 V | the same module, second instance, with a pull-down on its enable | TI TPS62933 | `power_in` from `VSYS`, `power_out` `+3V3_VIS`, `enable` = `VIS_EN` |
+| Switched 5 V | `regulator_5v.ato`, `Regulator5VSwitched`, with a pull-down on its enable | TI TPS62933 | `power_in` from `VSYS`, `power_out` `+5V_VIS`, `enable` = `VIS_EN` |
 
 Connectors that belong to these blocks: the pack (two power pins rated 5 A or more each
 for `PACK+` and `PACK-`, and separate small pins for the four sense lines `PACK+`, `CELL2`,
@@ -90,8 +90,8 @@ Charge input: fuse rating; the clamp's stand-off and clamping voltage against th
 charger's absolute maximum; how reverse polarity is blocked and what it costs in voltage
 drop at 3 A.
 
-Switched 3.3 V: the pull-down on enable that holds the regulator off against its internal
-pull-up, with the arithmetic.
+Switched 5 V: the pull-down on enable that holds the regulator off against its internal
+pull-up, with the arithmetic; the feedback divider and inductor for 5 V.
 
 ## Decisions taken (2026-12-03)
 
@@ -119,9 +119,9 @@ TI's values, and the always-on regulator has no under-voltage divider.
 
 | Lead | Connector on the board | What |
 |---|---|---|
-| Power, 2 wires, 18 AWG or heavier | J3, JST VH 2-pin | `PACK+` and `PACK-`. A 15 A slow-acting fuse in the `PACK+` wire, at the pack. It has to ride through the protector's own trips (18 A for 0.2 s), so that the protector acts first and the fuse only if the protector fails |
-| Sense, 4 wires, thin | J4, JST XH 4-pin | pin 1 `PACK-_SNS`, 2 `CELL1`, 3 `CELL2`, 4 `PACK+_SNS`: the usual order of a three-cell balance lead. Each wire starts at the cell tab, not at the power wire |
-| Thermistor, 2 wires | J2, JST PH 2-pin | 10 kΩ NTC (Vishay NTCLE100E3103JB0, B 3977 K: the charger's resistor network is worked out for this part), taped to the middle cell |
+| Power, 2 wires, 18 AWG or heavier | AMASS XT30, right-angle on the board; the pack's lead carries the mating half with shrouded contacts | `PACK+` and `PACK-`. A 15 A slow-acting fuse in the `PACK+` wire, at the pack. It has to ride through the protector's own trips (18 A for 0.2 s), so that the protector acts first and the fuse only if the protector fails. The fan's power connector is a different type (JST VH) on purpose: a pack plug must not fit it, because that would connect the cells past the protector |
+| Sense, 4 wires, thin | JST XH 4-pin | pin 1 `PACK-_SNS`, 2 `CELL1`, 3 `CELL2`, 4 `PACK+_SNS`: the usual order of a three-cell balance lead. Each wire starts at the cell tab, not at the power wire |
+| Thermistor, 2 wires | JST PH 2-pin | 10 kΩ NTC (Vishay NTCLE100E3103JB0, B 3977 K: the charger's resistor network is worked out for this part), taped to the middle cell |
 
 Before the pack is first plugged in, check its polarity at the plug with a meter. Nothing
 on the board blocks a reversed pack; the fuse is what limits the damage.
@@ -159,6 +159,33 @@ Pack monitor (INA228, address 0x40):
 
 Regulators: the vision rail is off until `VIS_EN` is driven high; drive it push-pull to
 3.3 V.
+
+Supervisor (STM32G0B1), at manufacture and at start-up:
+- Program the option bytes before anything else: brown-out reset on at its highest level,
+  and the independent watchdog in hardware mode. Both are off in a factory-fresh part.
+  Read the option bytes back with the programmer first to confirm their factory values.
+- Enable the switchable protection diode on the two CC sense pins.
+
+Sensor rail and buses:
+- To switch the sensor rail off: deselect every channel of the I2C switch (or hold
+  `MUX_RST` low), drive `SPI_SCK`, `SPI_MOSI`, `FLOW_CS` and `TOF_LPN` low or release
+  them, then drive `SNS_EN` low. Keep it off for at least 50 ms when power-cycling.
+- To switch it on: drive `SNS_EN` high, wait at least 10 ms, then release `MUX_RST`.
+- Ignore `BUMP_L` and `BUMP_R` while the rail is off (they read "pressed"). With the rail
+  on, a broken bumper lead also reads "pressed". A hit can be reported up to 75 ms late.
+- The two barometers differ by up to 0.5 hPa: zero them against each other with the fan
+  stopped.
+- Read the drop sensors in turn, not all at once (22 mA each while ranging).
+
+Vision processor:
+- Keep the serial receiver off, and `VIS_TX` high-impedance, while `VIS_EN` is low.
+
+Motors:
+- Drive each bridge in slow decay (one input held high, the other carrying the inverted
+  PWM) at about 25 kHz; the current reading is then valid at any time.
+- The hardware current limit (about 1 A) is above the motors' stall current: detect a
+  stall from the current reading.
+- A coast longer than about 1 ms puts a driver to sleep; allow 250 µs for it to wake.
 
 ## The control side
 
@@ -201,7 +228,10 @@ sensor choices are in `docs/research-sensing-robots.md` and `docs/research-sensi
   re-addressed, so a sensor that resets by itself cannot collide with another. The
   charger (0x6B) and pack monitor (0x40) stay on the main bus.
 - **Vision processor**: a Seeed XIAO ESP32S3 Sense soldered flat on the board (castellated
-  edge pads), supplied from `+3V3_VIS`, its camera on a ribbon to the front window. Two
+  edge pads), supplied at its 5 V pad from `+5V_VIS` through a diode (its maker forbids
+  feeding its 3.3 V pad), its camera on a ribbon to the front window. Open: the maker
+  gives 15.0 mm for the board with its camera expansion fitted, and the bay has 12.3 mm
+  above this board; see the mechanical notes in `docs/ROADMAP.md`. Two
   serial lines to the supervisor. Because the supervisor is powered when the vision
   processor is not, every line between them has a series resistor that limits the current
   into the unpowered part, and the supervisor's side defaults to high impedance.
@@ -272,7 +302,7 @@ and say so); what each sensor draws.
 
 Vision and fan: the XIAO's pad pattern and which pads carry supply, ground, the serial
 port and boot/enable (from Seeed's documentation); whether it may be supplied at its
-3.3 V pad with nothing on its 5 V pad; its peak current against the `+3V3_VIS` regulator
+3.3 V pad with nothing on its 5 V pad (settled: it may not, so it is fed at its 5 V pad); its peak current against the vision regulator
 and the decoupling it needs; series resistor values and the arithmetic for current into
 an unpowered part; the camera-light switch (LED current, default off); the fan fuse and
 connector for 3 A continuous and 5 A for a second; what a typical hobby speed controller

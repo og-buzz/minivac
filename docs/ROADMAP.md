@@ -77,6 +77,25 @@ fan bench is the first thing to build.
 | 10 | Mop: drip valve or wick, pad mount, fill cap | 13 | tank shell only |
 | 11 | A bigger or better-shielded bin, if the trials show 84 ml is too small | 14 | a baffle disc is in 0.1; untested |
 
+## What the electronics need from the body
+
+The main board's design (`pcb/board/SPEC.md`) has run ahead of the body in these places.
+They are the work list for the next mechanical revision, which will get its own review.
+
+| Need | Today | To do |
+|---|---|---|
+| Forward distance sensor: a carrier board upright behind the front wall, on the centre line, tilted down a little | a 10 × 6 mm window 20 mm right of centre, no mount | move and size the window for a 45° field tilted down; a mount for the carrier; keep the camera beside it |
+| Floor optical-flow sensor: 15…35 mm above the floor, looking straight down, away from the brush's debris | nothing | a window in the base and a mount; find a place that stays clean |
+| Three drop sensors on carrier boards | three 5 mm windows in the raised nose floor, inside the debris mouth, no mounts | mounts; decide whether the windows can stay where dust is thrown, or move |
+| Bumper hall switches and magnets, and springs to return the bumper | nothing | pockets for two switches by the band, two magnets on the band, return springs |
+| Camera board: 15.0 mm tall with its camera fitted, lying on the main board | 12.3 mm above the board | lower the board on shorter posts (leaving about 2.5 mm under it), or carry the camera on a ribbon and measure the rest, or choose a flatter board |
+| Camera on a ribbon at the front window, with a light | a 9 mm window, no mount | a camera mount and a place for the light |
+| USB-C receptacle on the board's edge | the charge-jack hole is at 35° right of straight ahead, where the board has a straight side 5 mm short of the wall | move the hole to where the board's curved edge meets the wall (within about 30° of straight ahead), or give the board a lobe |
+| Duct barometer on a lead | nothing | a port into the duct before the fan and a mount |
+| Fan speed controller, off the main board | nothing | a place for it near the fan, with its lead to the board |
+| Pack harness: XT30 lead with a 15 A fuse at the pack, 4-wire sense lead, thermistor on the middle cell | cell trays with wire notches | routes for the three leads to the board; room for the fuse |
+| A button on the shell, in parallel with the board's | nothing | a button and its lead |
+
 ## Home test kit
 
 Kitchen scale reading 0.01 g; play sand; a medium-pile carpet tile; ground coffee; a board
