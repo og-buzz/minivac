@@ -8,6 +8,27 @@ The two objectives are maximum reliability and maximum battery life. Where a dat
 offers a choice, take the one that fails safe and draws less when idle, and say which
 choice you took.
 
+## Three boards (decided 2026-12-03)
+
+With everything on one board the parts covered 66 % of both sides before routing, so two
+functions leave it, and the main board grows.
+
+| Board | Folder | Holds | Joined to the main board by |
+|---|---|---|---|
+| Main board | `pcb/board/` | pack monitor, charger, USB-C input, 3.3 V and 5 V regulators, supervisor, motor drivers, sensing, fan connection | |
+| Pack board | `pcb/pack/` | the protector block (BQ77915, its two MOSFETs, sense resistor, balancing), pads for the cell tabs and taps, and the 15 A pack fuse | a 2-wire power lead ending in an XT30 (`PACK+` after the fuse, and the protector's switched negative, which is the main board's `GND`) |
+| Camera board | `pcb/camera/` | the Seeed XIAO ESP32S3 Sense, its supply diode and decoupling, and the camera-light switch | a 5-wire lead: `+5V_VIS`, `GND`, the two serial lines, `CAM_LED` |
+
+The pack is then protected by itself, lead included, and the camera board's 15 mm height
+no longer has to fit above the main board. The thermistor still goes from the middle cell
+straight to the main board (it belongs to the charger). The main board's outline extends
+past the two lid bosses to the shell on both sides (about 49 cm², holes round the bosses),
+which also brings the USB-C receptacle to the wall.
+
+On the main board, `PACK+` now means the fused, protected positive arriving at the XT30;
+the nets `PACK-`, `CELL1`, `CELL2`, `PACK+_SNS` and `PACK-_SNS` exist only on the pack
+board. Where this section and the older text below differ, this section is right.
+
 ## The pack and the loads
 
 - Battery: three 18650 lithium-ion cells in series, 3.0…3.5 Ah. 9.0 V empty, 11.1 V

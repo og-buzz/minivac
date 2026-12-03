@@ -1,14 +1,14 @@
-(footprint "NCC_EMVE250ARA101MF80G:CAP-SMD_BD6.3-L6.6-W6.6-LS7.2-FD"
+(footprint "PANASONIC_EEHZA1E101XP:CAP-SMD_BD6.3-L6.6-W6.6-FD"
 	(version 20241229)
 	(generator "faebryk_convert")
 	(generator_version "v5")
 	(layer "F.Cu")
 	(tedit "5DC5F6A4")
-	(uuid "b6fd4933-936e-4a51-9661-c73dc281dd5a")
+	(uuid "facfc4be-0c03-43c6-b597-ff6133fc65a8")
 	(property "Reference" "REF**"
 		(at 0 -4)
 		(layer "F.SilkS")
-		(uuid "5cc5de88-9017-44dd-91f9-bc048bc47182")
+		(uuid "642ac131-4ca9-41f3-ac6d-02bfe5e972f2")
 		(effects
 			(font
 				(size 1 1)
@@ -16,10 +16,10 @@
 			)
 		)
 	)
-	(property "Value" "CAP-SMD_BD6.3-L6.6-W6.6-LS7.2-FD"
+	(property "Value" "CAP-SMD_BD6.3-L6.6-W6.6-FD"
 		(at 0 4)
 		(layer "F.Fab")
-		(uuid "8d1d0298-2fa0-40a7-b7ed-adf63c67b7d2")
+		(uuid "cb556b40-fba3-46ec-8c96-fe55c5ea4915")
 		(effects
 			(font
 				(size 1 1)
@@ -27,21 +27,21 @@
 			)
 		)
 	)
-	(attr through_hole)
+	(attr smd)
 	(fp_circle
-		(center -3.6 3.3)
-		(end -3.57 3.3)
+		(center -3.63 3.3)
+		(end -3.6 3.3)
 		(stroke
 			(width 0.06)
 			(type solid)
 		)
 		(layer "F.Fab")
 		(locked no)
-		(uuid "5298bc60-9ecb-4459-90cf-1a166ca8a2c2")
+		(uuid "5b314585-c55a-442a-9b7c-dc45f59dce5b")
 	)
 	(fp_line
 		(start 3.36 0.74)
-		(end 3.38 3.37)
+		(end 3.38 3.38)
 		(stroke
 			(width 0.15)
 			(type solid)
@@ -49,11 +49,11 @@
 		(layer "F.SilkS")
 		(layers "F.SilkS")
 		(locked no)
-		(uuid "594514d0-61f8-4666-be75-514c99787b2c")
+		(uuid "d5034bbe-c8c3-43e3-8fbe-b9563ef7e7e7")
 	)
 	(fp_line
-		(start 3.38 3.37)
-		(end -1.98 3.37)
+		(start 3.38 3.38)
+		(end -1.98 3.38)
 		(stroke
 			(width 0.15)
 			(type solid)
@@ -61,11 +61,11 @@
 		(layer "F.SilkS")
 		(layers "F.SilkS")
 		(locked no)
-		(uuid "7dd93b45-5cab-442b-b18d-1d9ed758279f")
+		(uuid "a4c7d400-acff-4884-95dd-d48d5deabbcb")
 	)
 	(fp_line
-		(start -1.98 3.37)
-		(end -3.37 1.98)
+		(start -1.98 3.38)
+		(end -3.38 1.98)
 		(stroke
 			(width 0.15)
 			(type solid)
@@ -73,11 +73,11 @@
 		(layer "F.SilkS")
 		(layers "F.SilkS")
 		(locked no)
-		(uuid "8cb18b59-d129-4b44-a52c-ec8934d058bf")
+		(uuid "cb96440d-2bb5-47e8-b522-2fb9d8559f6a")
 	)
 	(fp_line
-		(start -3.37 1.98)
-		(end -3.36 0.68)
+		(start -3.38 1.98)
+		(end -3.36 0.69)
 		(stroke
 			(width 0.15)
 			(type solid)
@@ -85,7 +85,7 @@
 		(layer "F.SilkS")
 		(layers "F.SilkS")
 		(locked no)
-		(uuid "0b2df3d8-d8e0-45ae-bb87-92b43e5f0426")
+		(uuid "d06283f9-97a5-4bc5-b191-f58813edbbf1")
 	)
 	(fp_line
 		(start 3.37 -0.71)
@@ -97,7 +97,7 @@
 		(layer "F.SilkS")
 		(layers "F.SilkS")
 		(locked no)
-		(uuid "520e845d-29ad-450d-91ad-8f47603c1f57")
+		(uuid "8eeeb4d4-2a75-4107-8c40-68c48b4ff099")
 	)
 	(fp_line
 		(start 3.38 -3.38)
@@ -109,7 +109,7 @@
 		(layer "F.SilkS")
 		(layers "F.SilkS")
 		(locked no)
-		(uuid "05806117-54f9-4367-bf0d-0c70fb81e7a7")
+		(uuid "a6cb9977-3dc5-4916-a2db-3224004635c2")
 	)
 	(fp_line
 		(start -1.98 -3.38)
@@ -121,7 +121,7 @@
 		(layer "F.SilkS")
 		(layers "F.SilkS")
 		(locked no)
-		(uuid "c844846d-7e1e-4c8e-91cd-443edff9ba25")
+		(uuid "addb9ac3-0435-4a4f-8f06-ef0b0e2d9fdf")
 	)
 	(fp_line
 		(start -3.38 -1.98)
@@ -133,23 +133,23 @@
 		(layer "F.SilkS")
 		(layers "F.SilkS")
 		(locked no)
-		(uuid "53738fd1-4e22-4ed0-86fb-86d88c904f00")
-	)
-	(pad "2" smd rect
-		(at 2.67 0 0)
-		(size 3.5 1.2)
-		(layers "F.Cu" "F.Paste" "F.Mask")
-		(uuid "ad7f8ac2-f983-4c52-a31b-4e7184919b7f")
+		(uuid "7683c0b0-94bd-4775-87b9-326bedf871f7")
 	)
 	(pad "1" smd rect
 		(at -2.67 0 0)
 		(size 3.5 1.2)
 		(layers "F.Cu" "F.Paste" "F.Mask")
-		(uuid "e906b6bc-1b88-4bab-9b08-4d735629c8bf")
+		(uuid "56c6ae49-b98f-492c-9971-a9d8261c004d")
 	)
-	(model "${KIPRJMOD}/../../parts/NCC_EMVE250ARA101MF80G/CAP-SMD_BD6.3-L6.6-W6.6-LS7.2-FD.step"
+	(pad "2" smd rect
+		(at 2.67 0 0)
+		(size 3.5 1.2)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "3c5b5e4e-1509-45ef-8749-4a908cf86bfe")
+	)
+	(model "${KIPRJMOD}/../../parts/PANASONIC_EEHZA1E101XP/CAP-SMD_BD6.3-L6.6-W6.6-FD.step"
 		(offset
-			(xyz 0 -0 0)
+			(xyz 0 0 -0)
 		)
 		(scale
 			(xyz 1 1 1)

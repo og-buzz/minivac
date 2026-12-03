@@ -1,0 +1,17 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Diodes_Incorporated_DFLS130L_7_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C110493", date="2026-12-03T17:56:14.629653+00:00", checksum="9fea6c97572eefbdbe00d4578ad605b30dc8f7d55513dfc56cc4b9a3463aa399">
+
+    trait is_atomic_part<manufacturer="Diodes Incorporated", partnumber="DFLS130L-7", footprint="POWERDI-123_L2.8-W1.8-LS3.7-RD.kicad_mod", symbol="DFLS130L-7.kicad_sym", model="POWERDI-123_L2.8-W1.8-H1.0-LS3.7.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C110493", manufacturer="Diodes Incorporated", partno="DFLS130L-7">
+    trait has_designator_prefix<prefix="D">
+
+    # pins
+    pin 2
+    pin 1

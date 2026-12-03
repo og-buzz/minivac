@@ -1,14 +1,14 @@
-(footprint "Texas_Instruments_TPS22917DBVR:SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR"
+(footprint "Texas_Instruments_TPS2553DBVR:SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR"
 	(version 20241229)
 	(generator "faebryk_convert")
 	(generator_version "v5")
 	(layer "F.Cu")
 	(tedit "5DC5F6A4")
-	(uuid "99ccd1a1-c383-4a8d-bdd9-2cf38ad2df92")
+	(uuid "eaa3b5a4-135a-4971-8a5c-cb16c0253548")
 	(property "Reference" "REF**"
 		(at 0 -4.95)
 		(layer "F.SilkS")
-		(uuid "312f1802-debb-478e-9df6-68e894aaa0cb")
+		(uuid "7d1b31b9-0798-4108-9213-bc5c6656bfe5")
 		(effects
 			(font
 				(size 1 1)
@@ -19,7 +19,7 @@
 	(property "Value" "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR"
 		(at 0 4.95)
 		(layer "F.Fab")
-		(uuid "7f84efc8-30ee-47b7-be7b-93ff3b1ef6ac")
+		(uuid "89f6485d-af7a-4d17-9026-24e6df115529")
 		(effects
 			(font
 				(size 1 1)
@@ -37,7 +37,7 @@
 		)
 		(layer "F.Fab")
 		(locked no)
-		(uuid "88c11b6c-08b4-43e3-a0d1-2b911ed2e037")
+		(uuid "1698bd92-ac3c-4c8c-9211-48cc85100dd4")
 	)
 	(fp_circle
 		(center 1.4 0.95)
@@ -48,7 +48,7 @@
 		)
 		(layer "Cmts.User")
 		(locked no)
-		(uuid "cb657a1b-6be7-4b10-8b30-597a646e8837")
+		(uuid "802e6dd9-d066-44b0-af52-dd758894d9eb")
 	)
 	(fp_circle
 		(center 1.4 1.65)
@@ -59,7 +59,7 @@
 		)
 		(layer "F.SilkS")
 		(locked no)
-		(uuid "d8f66c68-a004-4630-a049-0a72ff555242")
+		(uuid "9c5484bb-cbc0-413a-ad2a-72c1c042e19a")
 	)
 	(fp_line
 		(start -0.9 -1.55)
@@ -71,7 +71,7 @@
 		(layer "F.SilkS")
 		(layers "F.SilkS")
 		(locked no)
-		(uuid "b618ca42-8b65-44d5-b4b7-88f3c0fe199a")
+		(uuid "599918f7-4e12-4d87-9058-acdcfbe2c42c")
 	)
 	(fp_line
 		(start -0.9 1.55)
@@ -83,45 +83,45 @@
 		(layer "F.SilkS")
 		(layers "F.SilkS")
 		(locked no)
-		(uuid "86cc1d38-13bb-4e6d-842d-1907e85b93cc")
+		(uuid "f9035685-3985-4c8f-996b-67df50f16410")
 	)
 	(pad "3" smd rect
 		(at 1.35 -0.95 0)
 		(size 1.1 0.6)
 		(layers "F.Cu" "F.Paste" "F.Mask")
-		(uuid "40c15e28-4ceb-426c-8c33-b83055132833")
+		(uuid "7c93b4bf-76a8-47eb-873f-4e2006de6c0b")
 	)
 	(pad "2" smd rect
 		(at 1.35 0 0)
 		(size 1.1 0.6)
 		(layers "F.Cu" "F.Paste" "F.Mask")
-		(uuid "f6bfd595-77e8-473a-afa1-3be85d618a84")
+		(uuid "f95778d7-dce6-49e8-8295-5fb2ef0e13ad")
 	)
 	(pad "1" smd rect
 		(at 1.35 0.95 0)
 		(size 1.1 0.6)
 		(layers "F.Cu" "F.Paste" "F.Mask")
-		(uuid "ac80d0a1-f92e-49f7-ad1b-7fd09bce41e9")
+		(uuid "1914898e-c293-4b7f-b962-5d016455f65c")
 	)
 	(pad "6" smd rect
 		(at -1.35 0.95 0)
 		(size 1.1 0.6)
 		(layers "F.Cu" "F.Paste" "F.Mask")
-		(uuid "2d848753-ebfb-4e3e-807b-09555d2d33d4")
+		(uuid "ba37acf8-ccbe-41b3-86ab-df79aeff0d2a")
 	)
 	(pad "5" smd rect
 		(at -1.35 0 0)
 		(size 1.1 0.6)
 		(layers "F.Cu" "F.Paste" "F.Mask")
-		(uuid "141e665f-a3bc-4513-85fa-ff4be207d1ec")
+		(uuid "6a3ad469-0171-422f-a2f1-ef1cfb841912")
 	)
 	(pad "4" smd rect
 		(at -1.35 -0.95 0)
 		(size 1.1 0.6)
 		(layers "F.Cu" "F.Paste" "F.Mask")
-		(uuid "64811cb3-af74-4a04-b4a4-fec2202aaf96")
+		(uuid "3bfa2839-13ea-43f2-8a94-b4016d93650c")
 	)
-	(model "${KIPRJMOD}/../../parts/Texas_Instruments_TPS22917DBVR/SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95.step"
+	(model "${KIPRJMOD}/../../parts/Texas_Instruments_TPS2553DBVR/SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95.step"
 		(offset
 			(xyz 0 0 -0)
 		)

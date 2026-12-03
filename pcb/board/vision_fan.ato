@@ -59,6 +59,7 @@ from "parts/Littelfuse_0451005_MRL/Littelfuse_0451005_MRL.ato" import Littelfuse
 from "parts/JST_B2P_VH_LF__SN/JST_B2P_VH_LF__SN.ato" import JST_B2P_VH_LF__SN_package
 from "parts/JST_B3B_XH_A_LF__SN/JST_B3B_XH_A_LF__SN.ato" import JST_B3B_XH_A_LF__SN_package
 from "parts/JST_S2B_PH_K_S_LF__SN/JST_S2B_PH_K_S_LF__SN.ato" import JST_S2B_PH_K_S_LF__SN_package
+from "parts/Diodes_Incorporated_BAT54S_7_F/Diodes_Incorporated_BAT54S_7_F.ato" import Diodes_Incorporated_BAT54S_7_F_package
 from "parts/Texas_Instruments_ESD2CAN24DBZRQ1/Texas_Instruments_ESD2CAN24DBZRQ1.ato" import Texas_Instruments_ESD2CAN24DBZRQ1_package
 from "parts/Texas_Instruments_SN74LVC1G17DBVR/Texas_Instruments_SN74LVC1G17DBVR.ato" import Texas_Instruments_SN74LVC1G17DBVR_package
 from "parts/Samsung_Electro_Mechanics_CL31A226KAHNNNE/Samsung_Electro_Mechanics_CL31A226KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A226KAHNNNE_package
@@ -231,9 +232,8 @@ module VisionFan:
     power_sys.hv ~ f1.1
     f1.2 ~ vfan
     # Power connector J: JST B2P-VH(LF)(SN), 3.96 mm, 2 pins, same family as the pack connector J3: 10 A with AWG 16 on the standard header,
-    #   7 A with AWG 18 on the shrouded one, 250 V [RV 3.1, JST eVH]; 5 A is covered. Pin 1 = VFAN, pin 2 = GND. WARNING: it has the same
-    #   keying as J3 (pack power, PACK+ on pin 1): a pack plug fits here and vice versa; use different wire colours or a different housing
-    #   colour.
+    #   7 A with AWG 18 on the shrouded one, 250 V [RV 3.1, JST eVH]; 5 A is covered. Pin 1 = VFAN, pin 2 = GND. The pack connector J3 is now an
+    #   XT30 (AMASS XT30PW-M), so a pack plug cannot be put into this VH header; the old warning about equal keying no longer applies.
     j_fanpwr = new JST_B2P_VH_LF__SN_package
     j_fanpwr.1 ~ vfan
     j_fanpwr.2 ~ power_sys.lv
@@ -251,8 +251,10 @@ module VisionFan:
     j_fansig.1 ~ power_sys.lv
     j_fansig.2 ~ fan_thr_out
     j_fansig.3 ~ fan_tlm_in
-    # Throttle: FAN_THR -> 1 k -> connector. 1 k limits the current into the supervisor's pin if the lead meets 5 V or 12 V (the clamp part below holds
-    #   the connector node: (5 V - 3.6 V) / 1 k = 1.4 mA through the clamp). Pull-down 10 k from FAN_THR to ground: with the supervisor in
+    # Throttle: FAN_THR -> 1 k -> connector. 1 k limits the current into the clamp (BAT54S d_thr, below) if the lead meets 5 V or 12 V:
+    #   the STM32's FT pins have NO diode to VDD (DS13560 Table 22 note 3: positive injection not possible; VIN max VDD + 4.0 V, Table 21), and the
+    #   ESD2CAN24 D2 does not conduct below 24 V (SLVSFW5D VRWM 24 V), so neither holds 5 V or 12 V: the BAT54S pair on the supervisor side of the 1 k does
+    #   (to GND and to +3V3_AON). Injection into +3V3_AON at a 12.6 V fault: (12.6 - 3.3 - 0.4 V) / 1 k = 9 mA, 5 V fault: 1.4 mA. See the note at d_thr. Pull-down 10 k from FAN_THR to ground: with the supervisor in
     #   reset (pins high impedance) the line is held low: leakage of the controller's input times 11 k is below 0.1 V for up to 9 uA.
     #   With the supervisor high (3.3 V) the pull-down draws 0.33 mA. Pulse speed: 1 k * 50 pF cable = 50 ns, against a 1.67 us DShot600 bit
     #   (UNVERIFIED: the controller is not chosen).
@@ -265,8 +267,9 @@ module VisionFan:
     #   inputs accept 0..5.5 V ("Inputs accept voltages to 5.5V", Recommended Operating Conditions VI 0..5.5 V, absolute maximum 6.5 V; Ioff
     #   10 uA), input current +/-5 uA; thresholds at VCC 3.0 V: VT+ 1.48..1.92 V, VT- 0.89..1.2 V (Table 5-1), so a 3.3 V signal and a 5 V signal
     #   both switch it, and the 3.3 V push-pull output meets the supervisor's input. The 1 k limits the current into the input if the lead goes to
-    #   12 V (it does not: the clamp part holds the connector node) and filters. The protection part D2 clamps both connector signal lines to
-    #   ground (ESD2CAN24-Q1: bidirectional, VRWM 24 V, leakage 50 nA max at 24 V, 2.5..4.2 pF [ED]); 100 k from the buffer input to ground makes an
+    #   12 V and filters; the buffer, with Ioff and 6.5 V absolute maximum, is the sacrificial part of the telemetry line (REVIEW-control.md finding 5). The
+    #   protection part D2 is an ESD part only: ESD2CAN24-Q1 is bidirectional with VRWM 24 V, so it does NOT hold 5 V or 12 V (leakage 50 nA max at 24 V,
+    #   2.5..4.2 pF [ED]); 100 k from the buffer input to ground makes an
     #   unplugged lead read low (a low looks like a break to a UART: the firmware must treat it so).
     #   A clamp to +3V3_AON was rejected: a controller idling its telemetry at 5 V would inject current into the always-on rail continuously.
     #   Pin 1 (N.C.) of the buffer is left open [LV Pin Functions: "Not connected"].
@@ -283,6 +286,14 @@ module VisionFan:
     u_tlm.GND ~ power_3v3.lv
     u_tlm.N_C ~ fan_buf_nc
     power_3v3.hv ~ cbuf.1; cbuf.2 ~ power_3v3.lv
+    # d_thr: BAT54S dual Schottky (BAT54S, Diodes_Incorporated_BAT54S_7_F, C83574), pin 3 (common) = FAN_THR on the supervisor side of rthr, pin 1 = GND, pin 2 = +3V3_AON: clamps FAN_THR to
+    #   -0.3 V .. +3.3 V + Vf. Diodes DS11005 (BAT54 series, read): IO 200 mA, IFRM 300 mA, VF 0.4 V max at 10 mA, IR 2 uA max at 25 V, 30 V; a 12.6 V fault through 1 k gives 9 mA. Injection into
+    #   the always-on rail: only while a fault source is attached; the rail then sees 9 mA more than its load, which the rail's own load (supervisor, gyro,
+    #   monitor, pull-ups: more than 10 mA whenever the supervisor runs; it is the supervisor that drives the fan lead) absorbs. Leakage 2 uA max at 25 V: nothing.
+    d_thr = new Diodes_Incorporated_BAT54S_7_F_package
+    d_thr.3 ~ fan_thr
+    d_thr.1 ~ power_3v3.lv
+    d_thr.2 ~ power_3v3.hv
     # D2: TI ESD2CAN24DBZRQ1 (C5736151, SOT-23): IO1 on the throttle connector node, IO2 on the telemetry connector node, pin 3 ground
     d2 = new Texas_Instruments_ESD2CAN24DBZRQ1_package
     d2.IO1 ~ fan_thr_out

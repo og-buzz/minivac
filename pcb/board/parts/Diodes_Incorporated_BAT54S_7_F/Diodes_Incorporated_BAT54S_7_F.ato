@@ -1,0 +1,20 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Diodes_Incorporated_BAT54S_7_F_package:
+    """BAT54S-7-F"""
+
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C83574", date="2026-12-03T18:01:11.109437+00:00", checksum="84ed9dfe6595a44e54e31174aca4c7cc2cf25cc079ae469f879ee684b8d8d2d1">
+
+    trait is_atomic_part<manufacturer="Diodes Incorporated", partnumber="BAT54S-7-F", footprint="SOT-23_L2.9-W1.3-P1.90-LS2.4-BR.kicad_mod", symbol="BAT54S-7-F.kicad_sym", model="SOT-23-3P_L2.9-W1.3-H1.0-LS2.4-P0.95.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C83574", manufacturer="Diodes Incorporated", partno="BAT54S-7-F">
+    trait has_designator_prefix<prefix="D">
+
+    # pins
+    pin 1
+    pin 3
+    pin 2

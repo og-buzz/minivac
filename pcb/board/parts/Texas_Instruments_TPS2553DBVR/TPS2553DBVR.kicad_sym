@@ -1,7 +1,7 @@
 (kicad_symbol_lib
 	(version 20241229)
 	(generator "faebryk_convert")
-	(symbol "TPS22917DBVR"
+	(symbol "TPS2553DBVR"
 		(property "Reference" "U"
 			(id 0)
 			(at 0 7.62 0)
@@ -11,7 +11,7 @@
 				)
 			)
 		)
-		(property "Value" "TPS22917DBVR"
+		(property "Value" "TPS2553DBVR"
 			(id 1)
 			(at 0 -7.62 0)
 			(effects
@@ -20,7 +20,7 @@
 				)
 			)
 		)
-		(property "Footprint" "C2681320:SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR"
+		(property "Footprint" "C55266:SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR"
 			(id 2)
 			(at 0 -10.16 0)
 			(effects
@@ -29,9 +29,18 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C2681320"
-			(id 5)
+		(property "Datasheet" "https://lcsc.com/product-detail/PMIC-Power-Distribution-Switches_TI_TPS2553DBV_TPS2553DBV_C55266.html"
+			(id 3)
 			(at 0 -12.7 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC Part" "C55266"
+			(id 5)
+			(at 0 -15.24 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -40,19 +49,7 @@
 		)
 		(in_bom yes)
 		(on_board yes)
-		(symbol "TPS22917DBVR_0_1"
-			(circle
-				(center -6.35 3.81)
-				(end -5.97 3.81)
-				(stroke
-					(width 0)
-					(type default)
-					(color 0 0 0 0)
-				)
-				(fill
-					(type none)
-				)
-			)
+		(symbol "TPS2553DBVR_0_1"
 			(rectangle
 				(start -7.62 5.08)
 				(end 7.62 -5.08)
@@ -66,9 +63,9 @@
 				)
 			)
 			(pin unspecified line
-				(at -10.16 2.54 0)
-				(length 2.54)
-				(name "VIN"
+				(at -12.7 2.54 0)
+				(length 5.08)
+				(name "IN"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -84,8 +81,8 @@
 				)
 			)
 			(pin unspecified line
-				(at -10.16 -0 0)
-				(length 2.54)
+				(at -12.7 -0 0)
+				(length 5.08)
 				(name "GND"
 					(effects
 						(font
@@ -102,9 +99,9 @@
 				)
 			)
 			(pin unspecified line
-				(at -10.16 -2.54 0)
-				(length 2.54)
-				(name "ON"
+				(at -12.7 -2.54 0)
+				(length 5.08)
+				(name "EN"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -120,9 +117,9 @@
 				)
 			)
 			(pin unspecified line
-				(at 10.16 -2.54 180)
-				(length 2.54)
-				(name "CT"
+				(at 12.7 -2.54 180)
+				(length 5.08)
+				(name "/FAULT"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -138,9 +135,9 @@
 				)
 			)
 			(pin unspecified line
-				(at 10.16 -0 180)
-				(length 2.54)
-				(name "QOD"
+				(at 12.7 -0 180)
+				(length 5.08)
+				(name "ILIM"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -156,9 +153,9 @@
 				)
 			)
 			(pin unspecified line
-				(at 10.16 2.54 180)
-				(length 2.54)
-				(name "VOUT"
+				(at 12.7 2.54 180)
+				(length 5.08)
+				(name "OUT"
 					(effects
 						(font
 							(size 1.27 1.27)

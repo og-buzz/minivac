@@ -21,10 +21,11 @@ import I2C
 #   chg_ce      output; the net has its own 100 k pull-down (charger.ato): charging allowed when this pin floats
 #   chg_qon     the charger's QON line: read through D_QON, pulled low through Q_QON, never connected to a pin (see below)
 #   vis_en      output, push-pull when driven; the net has its own pull-down
-#   cc1_sns, cc2_sns   analogue inputs (100 k source from the charge input), 47 nF at the pin
+#   cc1_sns, cc2_sns   analogue inputs (47 k source from the charge input: R44/R45), 47 nF at the pin
 #   one Electrical per other net of SPEC.md "Nets of the control side" that belongs to the supervisor (names in the list below)
+#   vsys_sns    PA6, ADC_IN6: battery voltage, from the divider in main.ato (VSYS_SNS), 100 nF there
 #   nc_*        the 11 spare pins, each on a node of its own (name them from main.ato, nothing else is on them)
-# Internal nodes to name from outside: qon_rd, qon_pull, buzz_drv, led_a
+# Internal nodes to name from outside: qon_rd, qon_pull, buzz_pz, led_a
 #
 # ======================================================================================================================
 # WHY THIS PART (details in the report): G0B1RET6 is the lowest-current part of those compared that has the timers, the pins and the
@@ -69,11 +70,16 @@ import I2C
 #    (1N4148WS IR is a micro-ampere class figure at 75 V; UNVERIFIED at 3.8 V: check the Diodes Inc. data sheet value and bench-measure), no clamp is possible.
 #    PC13 is also WKUP2 (DS Table 12), so a button press wakes the part from Standby as well as Stop (EXTI13).
 #
-# SOUNDER: Jiangsu Huaneng MLT-8530, magnetic transducer, 8.5 x 8.5 x 3.3 mm, passive (externally driven), 2.7 kHz. UNVERIFIED: no manufacturer data sheet could be
-# fetched; the supplier's listing line (LCSC C94599) reads 2.5..4.5 V, 80 dB, 95 mA, 2.7 kHz, -20..70 C. Which two of its four pads are the coil is UNVERIFIED:
-# the supplier's symbol names pad 1 "+" and nothing else; pads 1 and 3 (diagonal) are used here. Driven by Q_BUZ (AO3400A, same as above) from BUZZ (TIM14_CH1, PC12) at
-# 2.7 kHz 50 %, with D_FLY 1N4148WS across the coil (flyback) and 10 uF at the coil. R_BUZ_G 100 k holds the gate low in reset.
-# Current: 95 mA listed (about the same at 3.3 V, UNVERIFIED), peak up to 3.3 V / coil resistance (not in hand). Sound level: 80 dB at 10 cm as listed (UNVERIFIED test voltage).
+# SOUNDER: piezo sounder, Murata PKLCS1212E4001-R1 (12 x 12 x 3.0 mm max, 2 terminals, no polarity stated), Murata specification JGB40-1584B (issued 2021-05-21,
+# document read in full): sound pressure 75 dB min at 10 cm for a +-1.5 Vo-p, 4 kHz square wave (section 5-1, 6-1; DigiKey lists 84 dB typ); maximum input +-12.5 Vo-p
+# (4-1); -20..+70 C (4-2); the document gives no capacitance and no resonant frequency beyond the 4 kHz test frequency (the part number's "4001" and the listings
+# say 4 kHz). Section 12-3: NEVER apply DC voltage; section 12-4: when driven from an IC, put 1 k to 2 k in series with the sounder (Fig. A) for stable sounding and to
+# protect the IC. Driven directly from BUZZ (TIM14_CH1, PC12, AF2) through R_BUZ 1 k, 3.3 V square wave 3.3 Vo-p (more than twice the test level, so louder than the
+# 75 dB minimum), 4 kHz, 50 %. No transistor, no flyback diode, no reservoir capacitor (the earlier MLT-8530 magnetic sounder, whose pinout could not be established,
+# and its Q_BUZ, D_FLY, 10 uF and gate resistor are gone). Average pin current: a capacitive load of C = 10..30 nF (UNVERIFIED, typical of 12 mm piezo elements)
+# charged through 1 k at 4 kHz: about 2 x C x 3.3 V x 4 kHz = 0.3..0.8 mA, peak 3.3 mA: no problem for the pin. BUZZ must go LOW (not high) when the sounder is silent
+# (section 12-3: no DC): the pin is high-impedance in reset, which leaves the element floating with no DC across it. A shock can make the element generate
+# a voltage (section 12-2): the 1 k and the pin's protection limit it.
 #
 # STATUS LIGHT: LED_STAT sinks: +3V3_AON - R_LED 1 k - red LED (Hubei KENTO KT-0603R, C2286: 1.8..2.4 V, 20 mA max, 615..630 nm per the part search line; its data
 # sheet could not be fetched: UNVERIFIED) - pin PB14. About (3.3 - 2.1 - 0.1) / 1 k = 1.1 mA. Lit when the pin is LOW; off in reset and when the bootloader
@@ -81,16 +87,24 @@ import I2C
 #
 # DEBUG: Tag-Connect TC2030-IDC-NL footprint (no part, no connector height, 6 pads). Pin order used (Tag-Connect's ARM SWD cable): 1 VTref = +3V3_AON, 2 SWDIO,
 # 3 NRST, 4 SWCLK, 5 GND, 6 SWO (not connected: the Cortex-M0+ has no SWO). UNVERIFIED: this pin order is from memory of Tag-Connect's documentation; compare with the
-# cable before first use. DBG_TX / DBG_RX are USART2 on two test pads, with one GND pad.
+# cable before first use. DBG_TX / DBG_RX are USART1 (PA9 / PA10, AF1) on two test pads, with one GND pad. These are the pins of the ROM bootloader's USART1
+# (AN2606 Rev 71 Table 112: PA10 RX and PA9 TX, alternate push-pull with pull-up, 8 bits, even parity, 1 stop bit), so the same pads reflash a blank part or a
+# part that jumped to the bootloader, without SWD. PA9 and PA10 are the "UCPD1_DBCC1 / DBCC2" dead-battery pins (DS Table 12, FT_fds): the datasheet's note 4 says
+# a pull-down may appear at reset on PA8 and PB15 (the UCPD CC pins) depending on the level on PA9 / PA10, and RM0444 7.3.16 says to strobe the SYSCFG strobe bits to
+# remove it. PA8 and PB15 are spare here (nothing connected), so that pull-down touches nothing; PA9 / PA10 themselves have no pull-down (they are inputs of
+# the dead-battery logic); the only cost is the higher leakage of FT_d pins (Table 55: 4.5 uA max against 70 nA on the other pins), irrelevant on a serial line.
+# Firmware: strobe UCPD1_STROBE (SYSCFG_CFGR1 bit 9) early, as RM0444 asks, so that PA8 / PB15 stay clean if they ever get a use. PD5 / PD6 (the old USART2 pins) are spare now.
+#
+# BATTERY VOLTAGE: PA6 (ADC_IN6, FT_ea, DS Table 12) reads VSYS through the divider in main.ato (1.0 M / 270 k, 100 nF at the pin): see there. In the ROM bootloader
+# PA6 is SPI1_MISO push-pull (AN2606 Table 112): 3.3 V into 270 k is 12 uA, harmless.
 
 from "parts/STMicroelectronics_STM32G0B1RET6/STMicroelectronics_STM32G0B1RET6.ato" import STMicroelectronics_STM32G0B1RET6_package
 from "parts/Alpha___Omega_Semicon_AO3400A/Alpha___Omega_Semicon_AO3400A.ato" import Alpha___Omega_Semicon_AO3400A_package
-from "parts/Jiangsu_Huaneng_Elec_MLT_8530/Jiangsu_Huaneng_Elec_MLT_8530.ato" import Jiangsu_Huaneng_Elec_MLT_8530_package
+from "parts/Murata_Electronics_PKLCS1212E4001_R1/Murata_Electronics_PKLCS1212E4001_R1.ato" import Murata_Electronics_PKLCS1212E4001_R1_package
 from "parts/Hubei_KENTO_Elec_KT_0603R/Hubei_KENTO_Elec_KT_0603R.ato" import Hubei_KENTO_Elec_KT_0603R_package
 from "parts/Diodes_Incorporated_1N4148WS_7_F/Diodes_Incorporated_1N4148WS_7_F.ato" import Diodes_Incorporated_1N4148WS_7_F_package
 from "parts/Samsung_Electro_Mechanics_CL05B104KB54PNC/Samsung_Electro_Mechanics_CL05B104KB54PNC.ato" import Samsung_Electro_Mechanics_CL05B104KB54PNC_package
 from "parts/Samsung_Electro_Mechanics_CL10A475KO8NNNC/Samsung_Electro_Mechanics_CL10A475KO8NNNC.ato" import Samsung_Electro_Mechanics_CL10A475KO8NNNC_package
-from "parts/Samsung_Electro_Mechanics_CL31A106KAHNNNE/Samsung_Electro_Mechanics_CL31A106KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
 from "parts/YAGEO_CC0402KRX7R9BB473/YAGEO_CC0402KRX7R9BB473.ato" import YAGEO_CC0402KRX7R9BB473_package
 from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
 from "parts/UNI_ROYAL_0603WAF4703T5E/UNI_ROYAL_0603WAF4703T5E.ato" import UNI_ROYAL_0603WAF4703T5E_package
@@ -158,7 +172,8 @@ module Supervisor:
     sns_en = new Electrical
     cam_led = new Electrical
     led_stat = new Electrical
-    buzz = new Electrical               # PC12 and the gate of Q_BUZ
+    buzz = new Electrical               # PC12, to the sounder through R_BUZ (nothing else on it)
+    vsys_sns = new Electrical           # PA6, ADC_IN6: divider from VSYS (main.ato)
     swdio = new Electrical
     swclk = new Electrical
     nrst = new Electrical
@@ -168,16 +183,15 @@ module Supervisor:
     # internal nodes (named from main.ato)
     qon_rd = new Electrical             # PC13, anode of D_QON, 470 k to +3V3_AON
     qon_pull = new Electrical           # PC5, gate of Q_QON
-    buzz_drv = new Electrical           # drain of Q_BUZ, coil minus, flyback diode anode
+    buzz_pz = new Electrical            # between R_BUZ and the piezo sounder
     led_a = new Electrical              # between R_LED and the LED anode
 
     # spare pins, each alone on a node (DS 5.3.14: floating inputs should be analog or driven; reset state is analog input, firmware keeps it)
     nc_pa2 = new Electrical
-    nc_pa6 = new Electrical
+    nc_pd5 = new Electrical
+    nc_pd6 = new Electrical
     nc_pc15 = new Electrical
     nc_pa8 = new Electrical
-    nc_pa9 = new Electrical
-    nc_pa10 = new Electrical
     nc_pb15 = new Electrical
     nc_pd0 = new Electrical
     nc_pd1 = new Electrical
@@ -254,7 +268,7 @@ module Supervisor:
     u1.PB11 ~ mot_b_isns            # pin 31, ADC_IN15, FT_fa
     u1.PA1 ~ cc1_sns                # pin 18, ADC_IN1, FT_ea (switchable diode to VDD, Table 56)
     u1.PB2 ~ cc2_sns                # pin 29, ADC_IN10, FT_ea
-    c_cc1 = new YAGEO_CC0402KRX7R9BB473_package         # 47 nF X7R 50 V +-10 %, 0402, C272875: CC1_SNS to GND (100 k source, DS Table 63 RAIN max 50 k: see report)
+    c_cc1 = new YAGEO_CC0402KRX7R9BB473_package         # 47 nF X7R 50 V +-10 %, 0402, C272875: CC1_SNS to GND (47 k source, DS Table 63 RAIN max 50 k: see report)
     c_cc2 = new YAGEO_CC0402KRX7R9BB473_package         # same, CC2_SNS
     cc1_sns ~ c_cc1.1; c_cc1.2 ~ gnd
     cc2_sns ~ c_cc2.1; c_cc2.2 ~ gnd
@@ -291,21 +305,22 @@ module Supervisor:
     # people
     u1.PB14 ~ led_stat              # pin 34, GPIO out (sink)
     u1.PC12 ~ buzz                  # pin 2, TIM14_CH1 AF2 (Table 17)
-    # debug serial: USART2
-    u1.PD5 ~ dbg_tx                 # pin 55, USART2_TX AF0 (Table 18)
-    u1.PD6 ~ dbg_rx                 # pin 56, USART2_RX AF0
+    # debug serial: USART1 (the ROM bootloader's USART1 pins, AN2606 Table 112), AF1 (Table 13 / 14)
+    u1.PA9 ~ dbg_tx                 # pin 37, USART1_TX AF1
+    u1.PA10 ~ dbg_rx                # pin 42, USART1_RX AF1
+    # battery voltage
+    u1.PA6 ~ vsys_sns               # pin 23, ADC_IN6, FT_ea
     # spare
     u1.PA2 ~ nc_pa2
-    u1.PA6 ~ nc_pa6
     u1.PC15_OSC32_OUT ~ nc_pc15
     u1.PA8 ~ nc_pa8
-    u1.PA9 ~ nc_pa9
-    u1.PA10 ~ nc_pa10
     u1.PB15 ~ nc_pb15
     u1.PD0 ~ nc_pd0
     u1.PD1 ~ nc_pd1
     u1.PD2 ~ nc_pd2
     u1.PD3 ~ nc_pd3
+    u1.PD5 ~ nc_pd5
+    u1.PD6 ~ nc_pd6
 
     # ---------------------------------------------------------------- CHG_QON circuit
     q_qon = new Alpha___Omega_Semicon_AO3400A_package   # AO3400A, C20917, SOT-23 (stock KiCad footprint), 30 V, IDSS 1 uA max at 30 V, VGS(th) 0.65..1.45 V
@@ -321,20 +336,12 @@ module Supervisor:
     vdd ~ r_qon_pu.1; r_qon_pu.2 ~ qon_rd
 
     # ---------------------------------------------------------------- sounder
-    q_buz = new Alpha___Omega_Semicon_AO3400A_package   # AO3400A, C20917
-    r_buz_g = new UNI_ROYAL_0603WAF1003T5E_package      # 100 kohm 1 %, 0603, C25803
-    d_fly = new Diodes_Incorporated_1N4148WS_7_F_package    # 1N4148WS-7-F, C60580: flyback, cathode +3V3_AON, anode drain
-    bz1 = new Jiangsu_Huaneng_Elec_MLT_8530_package     # MLT-8530, C94599, 8.5 x 8.5 mm, pads 1 (+) and 3 (UNVERIFIED which pads are the coil)
-    c_buz = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package   # 10 uF +-10 % 25 V, 1206, C9807: +3V3_AON to GND at the coil
-    buzz ~ q_buz.G
-    buzz ~ r_buz_g.1; r_buz_g.2 ~ gnd
-    gnd ~ q_buz.S
-    buzz_drv ~ q_buz.D
-    vdd ~ bz1.pos
-    bz1.neg ~ buzz_drv
-    vdd ~ d_fly.C
-    d_fly.A ~ buzz_drv
-    vdd ~ c_buz.1; c_buz.2 ~ gnd
+    # Piezo sounder BZ1 (Murata PKLCS1212E4001-R1, LCSC C113159) driven from BUZZ through R_BUZ 1 kohm (Murata spec 12-4: 1 k to 2 k in series).
+    r_buz = new UNI_ROYAL_0603WAF1001T5E_package        # 1 kohm 1 %, 0603, C21190
+    bz1 = new Murata_Electronics_PKLCS1212E4001_R1_package    # footprint pads 1 / 2 at +-5.5 mm, 1.5 x 4.5 mm (Murata land pattern: 12.4 mm over, 10.0 mm between: compare before ordering)
+    buzz ~ r_buz.1; r_buz.2 ~ buzz_pz
+    buzz_pz ~ bz1.pos
+    bz1.neg ~ gnd
 
     # ---------------------------------------------------------------- status light
     r_led = new UNI_ROYAL_0603WAF1001T5E_package        # 1 kohm 1 %, 0603, C21190

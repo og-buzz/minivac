@@ -87,3 +87,12 @@ Stock KiCad footprints now include the ones above; the footprints that are still
 
 `XIAO-ESP32-S3-Sense-SMD.kicad_mod` is written by `../gen_xiao_fp.py` from the maker's own footprint (Seeed Studio, `XIAO-ESP32-S3-SMD` in New_XIAO_Series_Footprints.zip: pad geometry), with courtyard, silk, fab outline and the antenna-end drawing added.
 The maker's schematic states the licence of that footprint as CC BY-SA 4.0 (as reported by the vision author). Treat the file, and the generated footprint derived from it, as CC BY-SA 4.0 (attribution: Seeed Studio, share-alike) until the licence is confirmed with the maker.
+
+## Folders added and removed by the control-side review fixes (2026-12-03)
+
+Added (all `ato create part` output, EasyEDA footprints and models, licence unclear as above): `PANASONIC_EEHZA1E101XP/` (hybrid-polymer bulk capacitor, C264047, replaces the three NCC electrolytics),
+`Texas_Instruments_TPS2553DBVR/` (current-limited switch, C55266: sensor rail and two encoder supplies), `Diodes_Incorporated_DFLS130L_7/` (30 V Schottky, C110493, blocks 12.6 V at the encoder supply pins; pad 1 = cathode),
+`Diodes_Incorporated_BAT54S_7_F/` (dual Schottky clamps, C83574; pins `1`, `2`, `3`), `Murata_Electronics_PKLCS1212E4001_R1/` (piezo sounder, C113159; pins `pos`, `neg`, no polarity in the Murata specification),
+`UNI_ROYAL_0603WAF1502T5E/` (15 k, C22809, motor reference divider), `UNI_ROYAL_0603WAF2703T5E/` (270 k, battery divider), `UNI_ROYAL_0603WAF4700T5E/` (47 ohm, C23179, sensor-rail discharge), `UNI_ROYAL_0603WAF5902T5E/` (59 k, C23085, current-limit resistor).
+Removed (no longer used): `NCC_EMVE250ARA101MF80G/`, `Jiangsu_Huaneng_Elec_MLT_8530/`, `Texas_Instruments_TPS22917DBVR/`. The 1 M part `UNI_ROYAL_0603WAF1004T5E/` already existed.
+

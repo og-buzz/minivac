@@ -85,9 +85,9 @@ module Regulator5VSwitched:
     # Cross-check with DS Eq. 16 for 3 A, K = 0.4, VIN 14 V: L >= (14-5)/(500k*0.4*3) * 5/14 = 5.4 uH, so 6.8 uH is right.
     # Ripple at 0.4 A load, VIN 14 V: dI = 5 V * (1 - 5/14) / (6.8 uH * 500 kHz) = 0.95 A peak to peak.
     # l1: COILANK APS0650M6R8A, C47327218, 7.7 x 6.6 mm, 6.8 uH +/-20 %. The supplier line reads
-    #     "41 mohm 5.5 A 6.8 uH 7.07 A": read as DCR 41 mohm, Isat 5.5 A, Irms 7.07 A (same family as the 4.7 uH part, whose sheet
-    #     gives Isat at -40 % L). UNVERIFIED: Isat 5.5 A is 0.3 A under the 5.8 A maximum high-side current limit that DS 10.2.2.7
-    #     asks the inductor to exceed; at 0.4 A load the peak is 0.9 A and the limit is only reached in a fault.
+    #     "41 mohm 5.5 A 6.8 uH 7.07 A": DCR 41 mohm max, Irms 5.5 A, Isat 7.07 A (typ, at 40 % L drop; Coilank APS table, checked in REVIEW-control.md
+    #     section 3.1). Isat 7.07 A is above the 5.8 A maximum high-side current limit that DS 10.2.2.7 asks the inductor to exceed
+    #     (another Coilank copy gives DCR 54.5 mohm); at 0.4 A load the peak is 0.9 A and the limit is only reached in a fault.
     l1 = new COILANK_INTERNATIONAL_APS0650M6R8A_package
     sw ~ l1.1; l1.2 ~ power_out.hv
 

@@ -1,27 +1,18 @@
 (kicad_symbol_lib
 	(version 20241229)
 	(generator "faebryk_convert")
-	(symbol "EMVE250ARA101MF80G"
-		(property "Reference" "C"
+	(symbol "BAT54S-7-F"
+		(property "Reference" "D"
 			(id 0)
-			(at 0 5.08 0)
+			(at 0 7.62 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "EMVE250ARA101MF80G"
+		(property "Value" "BAT54S-7-F"
 			(id 1)
-			(at 0 -5.08 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "C3008501:CAP-SMD_BD6.3-L6.6-W6.6-LS7.2-FD"
-			(id 2)
 			(at 0 -7.62 0)
 			(effects
 				(font
@@ -29,9 +20,27 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C3008501"
-			(id 5)
+		(property "Footprint" "C83574:SOT-23_L2.9-W1.3-P1.90-LS2.4-BR"
+			(id 2)
 			(at 0 -10.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://lcsc.com/product-detail/Schottky-Barrier-Diodes-SBD_DIODES_BAT54S-7-F_BAT54S-7-F_C83574.html"
+			(id 3)
+			(at 0 -12.7 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC Part" "C83574"
+			(id 5)
+			(at 0 -15.24 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -40,7 +49,7 @@
 		)
 		(in_bom yes)
 		(on_board yes)
-		(symbol "EMVE250ARA101MF80G_0_1"
+		(symbol "BAT54S-7-F_0_1"
 			(polyline
 				(stroke
 					(width 0)
@@ -48,10 +57,10 @@
 					(color 0 0 0 0)
 				)
 				(fill
-					(type none)
+					(type background)
 				)
 				(pts
-					(xy -0.51 1.78) (xy -0.51 -1.78)
+					(xy 0 -1.02) (xy -2.54 -2.54) (xy 0 -4.32) (xy 0 -1.02)
 				)
 			)
 			(polyline
@@ -61,23 +70,10 @@
 					(color 0 0 0 0)
 				)
 				(fill
-					(type none)
+					(type background)
 				)
 				(pts
-					(xy -2.54 -0) (xy -0.51 -0)
-				)
-			)
-			(polyline
-				(stroke
-					(width 0)
-					(type default)
-					(color 0 0 0 0)
-				)
-				(fill
-					(type none)
-				)
-				(pts
-					(xy 0.51 -0) (xy 2.54 -0)
+					(xy -2.54 1.02) (xy 0 2.54) (xy -2.54 4.32) (xy -2.54 1.02)
 				)
 			)
 			(polyline
@@ -90,7 +86,7 @@
 					(type none)
 				)
 				(pts
-					(xy -2.29 1.27) (xy -1.27 1.27)
+					(xy -3.3 -1.02) (xy -3.3 -0.76) (xy -2.79 -0.76) (xy -2.79 -4.57) (xy -2.29 -4.57) (xy -2.29 -4.32)
 				)
 			)
 			(polyline
@@ -103,13 +99,10 @@
 					(type none)
 				)
 				(pts
-					(xy -1.78 1.78) (xy -1.78 0.76)
+					(xy 0.76 1.02) (xy 0.76 0.76) (xy 0.25 0.76) (xy 0.25 4.57) (xy -0.25 4.57) (xy -0.25 4.32)
 				)
 			)
-			(arc
-				(start 1.13 -1.75)
-				(mid 5.47 -0.41)
-				(end 1.15 1.79)
+			(polyline
 				(stroke
 					(width 0)
 					(type default)
@@ -118,10 +111,13 @@
 				(fill
 					(type none)
 				)
+				(pts
+					(xy 0 2.54) (xy 2.54 2.54) (xy 2.54 -2.54) (xy 0 -2.54)
+				)
 			)
-			(pin input line
-				(at -5.08 -0 0)
-				(length 2.54)
+			(pin unspecified line
+				(at -6.35 2.54 0)
+				(length 3.81)
 				(name "1"
 					(effects
 						(font
@@ -137,9 +133,27 @@
 					)
 				)
 			)
-			(pin input line
-				(at 5.08 -0 180)
-				(length 2.54)
+			(pin unspecified line
+				(at 6.35 -0 180)
+				(length 3.81)
+				(name "3"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "3"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin unspecified line
+				(at -6.35 -2.54 0)
+				(length 3.81)
 				(name "2"
 					(effects
 						(font
