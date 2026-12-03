@@ -11,3 +11,7 @@ Licence of the KiCad files: CC-BY-SA 4.0 with the KiCad exception that designs u
 
 2. Written by atopile from the part search (`<Manufacturer>_<PartNumber>/`: .ato, footprint, symbol, 3D model), downloaded from the supplier's EasyEDA library.
 Their licence is not known. The 3D models (.step) are git-ignored. Every `ato build` rewrites these files (new date and checksum, new footprint UUIDs): expect noise.
+
+3. Added 2026-12-03 with the fuse holders: `Keystone_3549_2/` (the pack fuse holder, EasyEDA C3206081). Written by `ato create part`, then hand-edited: footprint redrawn from Keystone's mounting detail
+(Keystone catalog M65 page 42), 3D model dropped, the two clips tied as signals `clip_a` / `clip_b`, designator prefix `XF`; the part file no longer carries `is_auto_generated`. The supplier's symbol is kept.
+`Littelfuse_0451015_MRL/` (the soldered 15 A NANO2 fuse) was removed.

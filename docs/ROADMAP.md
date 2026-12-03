@@ -99,6 +99,25 @@ They are the work list for the next mechanical revision, which will get its own 
 | Thermistor on the middle cell, on a 2-wire lead to the main board | nothing | a route for the lead |
 | A button on the shell, in parallel with the board's | nothing | a button and its lead |
 
+## Serviceability as it stands
+
+Looked at on 2026-12-03, from the design, not from a built robot. It has not had a review
+of its own.
+
+| Job | How you get there | State |
+|---|---|---|
+| Empty the dust cup, clean the filter | the cup pulls down off two magnets; the filter frame comes out with it | no tools |
+| Fill or remove the tank | two magnets and two dowels | no tools; no fill cap yet |
+| Clear hair from the brush roll | four screws underneath, then the roll tilts out | needs a screwdriver for the most frequent job; a tool-free latch is wanted |
+| Change the roll's motor | after the guard, it unsnaps from its pocket | fine |
+| Change a wheel or tyre | pull it off its shaft | fine |
+| Change a drive motor | lid (8 screws), top (4), motor cap (2) | 14 screws deep, with the cells, fan and board on the parts lifted off |
+| Change the bumper | only with the top off (12 screws) | deep |
+| Reach the cells or the boards | lid (8 screws); every lead is on a connector, the pack on a plug | the lid carries the fan motor: whether its wires can be unplugged is not settled |
+| Replace a fuse | under the lid. The three 5 A fuses on the main board are small surface-mount fuses pushed into holders (tweezers); the pack fuse is a 15 A mini automotive blade fuse | no soldering; the pack fuse is one any car parts shop sells |
+| Update the supervisor | needs an access hole over the programming pads | not in the body yet |
+| Seals | foam strips on surfaces that part whenever the top or lid comes off | life over repeated openings not assessed |
+
 ## Home test kit
 
 Kitchen scale reading 0.01 g; play sand; a medium-pile carpet tile; ground coffee; a board

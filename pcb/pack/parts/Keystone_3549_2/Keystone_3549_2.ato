@@ -1,0 +1,27 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+
+component Keystone_3549_2_package:
+    """
+    Keystone Electronics 3549-2 (LCSC C3206081): through-hole holder for ONE mini automotive blade fuse (Littelfuse MINI 297 / 997, Bussmann ATM),
+    HORIZONTAL fuse entry (the fuse lies flat, parallel to the board), UL current rating 20 A at 500 V AC, body 17.8 x 10.0 mm, 5.8 mm high
+    (Keystone catalog M65, page 42, "Mini automotive fuse clips and holders", Cat. No. 3549-2; the same page is the LCSC datasheet).
+    Made with `ato create part -s C3206081 -a`, then HAND-EDITED: the supplier's footprint had its pads 90 degrees away from its own body
+    outline and model (legs 10.3 mm apart across a 10 mm wide outline), so the footprint was redrawn from the maker's drawing: four holes,
+    clips 7.5 mm apart across the body (x), the two legs of each clip 10.2 mm apart along the fuse (y), holes 1.93 mm (wide leg, pads 1 and 2) and 1.17 mm (narrow leg,
+    pads 3 and 4). The supplier's 3D model (orientation unchecked) was dropped; the supplier's symbol is kept.
+    The two blades of the fuse go into the two clips: clip A = pins 1 and 4 (x = -3.75 mm), clip B = pins 2 and 3 (x = +3.75 mm). Each clip is one stamping
+    with two legs (UNVERIFIED: no continuity check; the drawing shows one clip per blade). Polarity irrelevant.
+    The FUSE is NOT part of this component (a standard mini blade fuse, bought separately and pushed in by hand).
+    """
+
+    trait is_atomic_part<manufacturer="Keystone", partnumber="3549-2", footprint="Keystone_3549-2_Mini_Blade_Horizontal_THM.kicad_mod", symbol="3549-2.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C3206081", manufacturer="Keystone", partno="3549-2">
+    trait has_designator_prefix<prefix="XF">
+
+    # pins: the two clips (each clip's two legs are tied together)
+    signal clip_a ~ pin 1
+    clip_a ~ pin 4
+    signal clip_b ~ pin 2
+    clip_b ~ pin 3

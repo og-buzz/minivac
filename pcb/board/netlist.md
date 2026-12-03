@@ -1130,39 +1130,6 @@
 | 2 | +3V3_AON |
 | 3 | FAN_THR |
 
-### F1
-
-- atopile address: `chg_in.f1`
-- part: Littelfuse 0451005.MRL
-- footprint library / name: `Littelfuse_0451005_MRL` / `FUSE-SMD_L6.1-W2.6`
-
-| pad | net |
-|---|---|
-| 1 | VBUS_RAW |
-| 2 | VBUS |
-
-### F2
-
-- atopile address: `mot.f1`
-- part: Littelfuse 0451005.MRL
-- footprint library / name: `Littelfuse_0451005_MRL` / `FUSE-SMD_L6.1-W2.6`
-
-| pad | net |
-|---|---|
-| 1 | VSYS |
-| 2 | VMOT |
-
-### F3
-
-- atopile address: `vf.f1`
-- part: Littelfuse 0451005.MRL
-- footprint library / name: `Littelfuse_0451005_MRL` / `FUSE-SMD_L6.1-W2.6`
-
-| pad | net |
-|---|---|
-| 1 | VSYS |
-| 2 | VFAN |
-
 ### H1
 
 - atopile address: `h1`
@@ -3273,6 +3240,39 @@
 | 5 | SNS_ILIM |
 | 6 | +3V3_SNS |
 
+### XF1
+
+- atopile address: `chg_in.f1`
+- part: Littelfuse 01550900M
+- footprint library / name: `Littelfuse_01550900M` / `Fuseholder_Littelfuse_Nano2_154x`
+
+| pad | net |
+|---|---|
+| 1 | VBUS_RAW |
+| 2 | VBUS |
+
+### XF2
+
+- atopile address: `mot.f1`
+- part: Littelfuse 01550900M
+- footprint library / name: `Littelfuse_01550900M` / `Fuseholder_Littelfuse_Nano2_154x`
+
+| pad | net |
+|---|---|
+| 1 | VSYS |
+| 2 | VMOT |
+
+### XF3
+
+- atopile address: `vf.f1`
+- part: Littelfuse 01550900M
+- footprint library / name: `Littelfuse_01550900M` / `Fuseholder_Littelfuse_Nano2_154x`
+
+| pad | net |
+|---|---|
+| 1 | VSYS |
+| 2 | VFAN |
+
 ## Nets
 
 ### 6
@@ -3933,15 +3933,15 @@
 
 ### VBUS
 
-13 pads: C25.1 C26.1 C27.1 D1.4 D1.5 D1.6 F1.2 R13.1 TP13.1 U2.2 U2.3 U2.8 U2.9
+13 pads: C25.1 C26.1 C27.1 D1.4 D1.5 D1.6 R13.1 TP13.1 U2.2 U2.3 U2.8 U2.9 XF1.2
 
 ### VBUS_RAW
 
-5 pads: F1.1 J1.A4 J1.A9 J1.B4 J1.B9
+5 pads: J1.A4 J1.A9 J1.B4 J1.B9 XF1.1
 
 ### VFAN
 
-3 pads: C79.1 F3.2 J18.1
+3 pads: C79.1 J18.1 XF3.2
 
 ### VIS_EN
 
@@ -3969,11 +3969,11 @@
 
 ### VMOT
 
-13 pads: C41.1 C42.1 C44.1 C46.1 C47.1 C49.1 C51.1 C52.1 C67.1 F2.2 U5.5 U6.5 U7.5
+13 pads: C41.1 C42.1 C44.1 C46.1 C47.1 C49.1 C51.1 C52.1 C67.1 U5.5 U6.5 U7.5 XF2.2
 
 ### VSYS
 
-19 pads: C2.1 C3.1 C4.1 C19.1 C20.1 C21.1 C22.1 C23.1 C24.1 C81.1 C82.1 C83.1 F2.1 F3.1 R115.1 TP14.1 U1.3 U2.25 U15.3
+19 pads: C2.1 C3.1 C4.1 C19.1 C20.1 C21.1 C22.1 C23.1 C24.1 C81.1 C82.1 C83.1 R115.1 TP14.1 U1.3 U2.25 U15.3 XF2.1 XF3.1
 
 ### VSYS_SNS
 
