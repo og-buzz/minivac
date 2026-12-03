@@ -1,4 +1,4 @@
-# Main board: build spec for the power side
+# Main board: build spec
 
 This is what each block of the power side has to do and how the blocks join. The
 architecture and the reasons behind the part choices are in `docs/ELECTRONICS.md`. How
@@ -159,6 +159,135 @@ Pack monitor (INA228, address 0x40):
 
 Regulators: the vision rail is off until `VIS_EN` is driven high; drive it push-pull to
 3.3 V.
+
+## The control side
+
+The power side above is designed and reviewed. This section is the rest of the board: the
+supervisor, the motor drivers, the sensors and the vision processor. The reasons for the
+sensor choices are in `docs/research-sensing-robots.md` and `docs/research-sensing-parts.md`.
+
+### What it has to do
+
+- **Supervisor**: one microcontroller on `+3V3_AON`, on whenever the robot is on. It owns
+  the motors, the fan's throttle, every sensor, the battery signals and the power switches.
+  Independent hardware watchdog, brown-out reset. With the supervisor in reset or
+  unprogrammed, every motor is off, the fan's throttle line is low, and the vision and
+  sensor rails are off: each of those must be true by resistors, not by firmware.
+- **Motors**: two drive motors and the brush roll, N20 gearmotors with 12 V windings
+  (stall about 0.75 A each), one TI DRV8231A H-bridge each, with the current limited in
+  hardware to about 1 A and a current reading to the supervisor. The drive motors carry
+  two-channel magnetic encoders.
+- **Fan**: an external hobby brushless speed controller, on a connector: battery power
+  through its own fuse, a throttle signal out and a telemetry or speed signal in. The
+  controller itself is not on this board (which one is still an open decision).
+- **Sensors**, all read by the supervisor only:
+
+| Job | Part | Where it sits | Link |
+|---|---|---|---|
+| Obstacles ahead | ST VL53L8CX, 8 × 8 zones, on a carrier board | upright behind the front wall | connector: I2C, interrupt, low-power pin |
+| Drop edges, three | ST VL53L4CD on carrier boards | over the three floor windows at the nose | one connector each: I2C |
+| Distance really travelled | PixArt PAA5100JE optical-flow sensor on a carrier board | looking at the floor through a window in the base | connector: SPI, chip select, motion interrupt |
+| Heading | ST LSM6DSV gyro and accelerometer | on this board | SPI |
+| Suction | two barometric pressure sensors of one type: one on this board (bay pressure), one on a lead in the duct before the fan | board and connector | I2C |
+| Bumper, left and right | TI DRV5032 hall switches on leads, magnets on the bumper | by the bumper band, lower level | one 3-pin connector each |
+| Wheel turns | the motors' encoders | in the motors | in the motor connectors |
+
+- **Sensor supply**: the off-board sensors and the barometers run from `+3V3_SNS`, a rail
+  the supervisor switches (so a hung sensor can be power-cycled and nothing draws when the
+  robot is idle). It is off when its enable floats.
+- **Sensor buses**: the four time-of-flight sensors all have the same fixed I2C address, and
+  so do the two barometers. They sit behind an I2C switch (multiplexer) powered from
+  `+3V3_AON`, one channel each, each channel pulled up to `+3V3_SNS`. No sensor is ever
+  re-addressed, so a sensor that resets by itself cannot collide with another. The
+  charger (0x6B) and pack monitor (0x40) stay on the main bus.
+- **Vision processor**: a Seeed XIAO ESP32S3 Sense soldered flat on the board (castellated
+  edge pads), supplied from `+3V3_VIS`, its camera on a ribbon to the front window. Two
+  serial lines to the supervisor. Because the supervisor is powered when the vision
+  processor is not, every line between them has a series resistor that limits the current
+  into the unpowered part, and the supervisor's side defaults to high impedance.
+- **People**: the existing button on `CHG_QON` is also the supervisor's button (read it
+  without ever loading the line: see the firmware notes); a connector for a second button
+  on the shell in parallel with it; one status light; one sounder.
+- **Camera light**: a connector for a white LED beside the camera, switched by the
+  supervisor.
+- **Debug**: a programming connector (SWD and reset) and a serial port on pads.
+
+### Nets of the control side
+
+| Net | What |
+|---|---|
+| `+3V3_SNS` | switched sensor rail |
+| `SNS_EN` | its enable; off when floating |
+| `VMOT` | `VSYS` after the motor fuse, with the bulk capacitance |
+| `VFAN` | `VSYS` after the fan fuse, at the fan connector |
+| `MOT_L_IN1`, `MOT_L_IN2`, `MOT_R_IN1`, `MOT_R_IN2`, `MOT_B_IN1`, `MOT_B_IN2` | H-bridge inputs for the left wheel, right wheel and brush roll; each pulled down |
+| `MOT_L_ISNS`, `MOT_R_ISNS`, `MOT_B_ISNS` | motor current readings, analogue |
+| `MOT_L_A`, `MOT_L_B`, `MOT_R_A`, `MOT_R_B`, `MOT_B_A`, `MOT_B_B` | H-bridge outputs at the motor connectors |
+| `ENC_L_A`, `ENC_L_B`, `ENC_R_A`, `ENC_R_B` | encoder channels |
+| `FAN_THR`, `FAN_TLM` | fan throttle out (pulled down) and telemetry in |
+| `SDA`, `SCL` | main I2C bus (exists) |
+| `MUX_RST` | reset of the I2C switch |
+| `TOF_SDA`, `TOF_SCL`, `TOF_INT`, `TOF_LPN` | forward sensor's channel and its two extra pins |
+| `DROP_L_SDA`, `DROP_L_SCL`, `DROP_C_SDA`, `DROP_C_SCL`, `DROP_R_SDA`, `DROP_R_SCL` | drop sensors' channels |
+| `BARO_B_SDA`, `BARO_B_SCL`, `BARO_D_SDA`, `BARO_D_SCL` | barometers' channels: on the board, and in the duct |
+| `SPI_SCK`, `SPI_MOSI`, `SPI_MISO`, `IMU_CS`, `IMU_INT`, `FLOW_CS`, `FLOW_INT` | SPI bus shared by the gyro and the flow sensor |
+| `BUMP_L`, `BUMP_R` | bumper switches, active low |
+| `VIS_TX`, `VIS_RX` | serial to and from the vision processor, named from the supervisor's side |
+| `CAM_LED` | camera light, on when high, off when floating |
+| `LED_STAT`, `BUZZ` | status light and sounder |
+| `SWDIO`, `SWCLK`, `NRST`, `DBG_TX`, `DBG_RX` | debug |
+
+Already there from the power side and to be wired to the supervisor: `VIS_EN`, `CHG_INT`,
+`CHG_STAT`, `CHG_CE`, `CHG_QON`, `MON_ALERT`, `CC1_SNS`, `CC2_SNS`.
+
+### Blocks of the control side
+
+| Block | File, module | Holds |
+|---|---|---|
+| Motor drive | `motor_drive.ato`, `MotorDrive` | motor fuse, bulk capacitance on `VMOT`, three DRV8231A with their current-limit and sense parts, the two 6-pin drive-motor connectors (motor, encoder supply from `+3V3_SNS`, two encoder channels) and the 2-pin brush-motor connector |
+| Sensing | `sensing.ato`, `Sensing` | the `+3V3_SNS` switch, the I2C switch with its channel pull-ups, the gyro, the on-board barometer, and the connectors for the forward sensor, three drop sensors, the duct barometer, the flow sensor and the two bumper switches |
+| Vision and fan | `vision_fan.ato`, `VisionFan` | the XIAO's pads with its supply decoupling and series resistors, the camera-light switch and connector, the fan fuse and the fan connector(s), the second-button connector |
+| Supervisor | `supervisor.ato`, `Supervisor` | the microcontroller with its decoupling, reset and boot parts, the debug connector, the status light and the sounder, and every signal net above |
+
+### What each control block must settle from its datasheets
+
+Motor drive: how the DRV8231A is put to sleep and what its inputs need so that both
+outputs are off with the supervisor in reset; the current-limit arithmetic for about 1 A
+(reference voltage, sense resistor, the scaling of the current reading into a 3.3 V
+analogue input, with a filter); decoupling; whether its current regulation suits a motor
+that stalls at 0.75 A at 12 V (and what happens at 12.6 V with a cold winding); the fuse;
+how much bulk capacitance, of what type, given that the pack protector trips on a charge
+current of 4 to 6 A for 10 ms (a motor braking into the rail) and on 30 A for 1 ms
+(inrush into the capacitors when the protector switches on); connector parts rated for
+the stall current; protection of the encoder inputs.
+
+Sensing: the load switch (rise time and inrush into the sensors' capacitors, off-state
+leakage, what its enable needs to be off by default); the I2C switch (address, reset pin,
+channel pull-up values for the bus speed and the lead lengths, behaviour when the sensor
+rail is off while the main bus is on); the gyro's supply, decoupling and SPI mode pins;
+the barometer part (choose one with a datasheet you have read; state its address and
+accuracy over the 0 to 3 kPa of suction we need to resolve); each connector's pinout
+matched to the carrier boards named (find each carrier's pin order from its maker's page
+and say so); what each sensor draws.
+
+Vision and fan: the XIAO's pad pattern and which pads carry supply, ground, the serial
+port and boot/enable (from Seeed's documentation); whether it may be supplied at its
+3.3 V pad with nothing on its 5 V pad; its peak current against the `+3V3_VIS` regulator
+and the decoupling it needs; series resistor values and the arithmetic for current into
+an unpowered part; the camera-light switch (LED current, default off); the fan fuse and
+connector for 3 A continuous and 5 A for a second; what a typical hobby speed controller
+expects on its signal and telemetry lines (voltage levels), stated as an assumption to
+check against the controller finally chosen.
+
+Supervisor: the exact microcontroller (it must be one the part service has), with its
+supply and decoupling scheme, reset circuit, boot-pin handling, and a pin table that
+gives every net above a pin whose functions fit: hardware quadrature decoding for both
+encoders, six PWM outputs for the motors at 20 kHz or more, a timer output for the fan
+throttle that can produce both servo-style pulses and a digital throttle protocol, an
+input capture or serial input for fan telemetry, five analogue inputs, two serial ports,
+SPI, I2C, and interrupts. Check each assignment against the datasheet's alternate-function
+table, and say what each pin does during reset. `CHG_QON` needs a pin that neither
+clamps nor loads the line when the supervisor is unpowered.
 
 ## Rules for every module
 
