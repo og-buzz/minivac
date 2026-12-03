@@ -120,13 +120,6 @@
 		(descr "atopile: part lib: Korean_Hroparts_Elec_TYPE_C_31_M_12")
 	)
 	(lib
-		(name "Littelfuse_0451005_MRL")
-		(type "KiCad")
-		(uri "${KIPRJMOD}/../../parts/Littelfuse_0451005_MRL")
-		(options "")
-		(descr "atopile: part lib: Littelfuse_0451005_MRL")
-	)
-	(lib
 		(name "Littelfuse_SMBJ20A")
 		(type "KiCad")
 		(uri "${KIPRJMOD}/../../parts/Littelfuse_SMBJ20A")
@@ -538,5 +531,12 @@
 		(uri "${KIPRJMOD}/../../parts/JST_BM05B_SRSS_TB_LF__SN")
 		(options "")
 		(descr "atopile: part lib: JST_BM05B_SRSS_TB_LF__SN")
+	)
+	(lib
+		(name "Littelfuse_01550900M")
+		(type "KiCad")
+		(uri "${KIPRJMOD}/../../parts/Littelfuse_01550900M")
+		(options "")
+		(descr "atopile: part lib: Littelfuse_01550900M")
 	)
 )

@@ -1,8 +1,8 @@
 (kicad_symbol_lib
 	(version 20241229)
 	(generator "faebryk_convert")
-	(symbol "0451015.MRL"
-		(property "Reference" "F"
+	(symbol "01550900M"
+		(property "Reference" "FH"
 			(id 0)
 			(at 0 5.08 0)
 			(effects
@@ -11,7 +11,7 @@
 				)
 			)
 		)
-		(property "Value" "0451015.MRL"
+		(property "Value" "01550900M"
 			(id 1)
 			(at 0 -5.08 0)
 			(effects
@@ -20,7 +20,7 @@
 				)
 			)
 		)
-		(property "Footprint" "C44480:FUSE-SMD_L6.1-W2.6"
+		(property "Footprint" "C108518:FUSE-SMD_L9.8-W5.0_01550900M"
 			(id 2)
 			(at 0 -7.62 0)
 			(effects
@@ -29,7 +29,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://lcsc.com/product-detail/Surface-Mount-Fuses_Littelfuse_0451015-MRL_15A-65V_C44480.html"
+		(property "Datasheet" "https://lcsc.com/product-detail/Others_Littelfuse_01550900M_Littelfuse-01550900M_C108518.html"
 			(id 3)
 			(at 0 -10.16 0)
 			(effects
@@ -38,7 +38,7 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C44480"
+		(property "LCSC Part" "C108518"
 			(id 5)
 			(at 0 -12.7 0)
 			(effects
@@ -49,7 +49,7 @@
 		)
 		(in_bom yes)
 		(on_board yes)
-		(symbol "0451015.MRL_0_1"
+		(symbol "01550900M_0_1"
 			(polyline
 				(stroke
 					(width 0)
@@ -60,12 +60,12 @@
 					(type none)
 				)
 				(pts
-					(xy -5.08 -0) (xy 5.08 -0)
+					(xy -2.54 -0) (xy 2.54 -0)
 				)
 			)
 			(rectangle
-				(start -3.81 1.27)
-				(end 3.81 -1.27)
+				(start -2.54 1.02)
+				(end 2.54 -1.02)
 				(stroke
 					(width 0)
 					(type default)
@@ -76,26 +76,8 @@
 				)
 			)
 			(pin unspecified line
-				(at -10.16 -0 0)
-				(length 5.08)
-				(name "1"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "1"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin unspecified line
-				(at 10.16 -0 180)
-				(length 5.08)
+				(at 5.08 -0 180)
+				(length 2.54)
 				(name "2"
 					(effects
 						(font
@@ -104,6 +86,24 @@
 					)
 				)
 				(number "2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin unspecified line
+				(at -5.08 -0 0)
+				(length 2.54)
+				(name "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
 					(effects
 						(font
 							(size 1.27 1.27)

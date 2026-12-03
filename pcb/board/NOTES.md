@@ -389,3 +389,17 @@ Changes are listed in `REVIEW-control.md`, last section. Notes on the toolchain:
 - TPD4E001 with its VCC pin on no rail (a 100 nF only): allowed by its data sheet (7.2.2 item 5b), built fine. atopile names that node from `main.ato` (`VIS_ESD_VCC`), like every other lone node.
 - Outline with inner holes: `GetBoardPolygonOutlines` returns the outline with the two circles as holes; `kicad-cli pcb drc` takes it (no `invalid_outline`). `place_new.py` takes the Edge.Cuts circles as obstacles besides the polygon.
   The placement search is slower on the bigger board (minutes, not seconds).
+
+## Fuse holders (2026-12-03): what was learnt
+
+The three soldered 5 A fuses (Littelfuse 0451005.MRL: charge input `chg_in.f1`, motor `mot.f1`, fan `vf.f1`) became bare holders, so a blown fuse is changed by hand. Nets are unchanged; the atopile addresses stayed `f1`; the designators are now `XF1` (chg_in), `XF2` (mot), `XF3` (vf).
+
+- Holder: Littelfuse 01550900M (OMNI-BLOK 155900, LCSC C108518), 125 V, 10 A, 9.73 x 5.03 mm, 3.81 mm high. Source: Littelfuse datasheet "154/154T/154L/154TL Series OMNI-BLOK Fuse and Holder Assembly", revised 09/16/20
+  (page 1: the holder is sold alone as 01550900M, "155900 ... is rated 125V, 10A", "For 453 Series fuse replacement, either 451, 453 or 448 Series may be used"; page 2: dimensions and "Recommended Pad Layout": two pads 4.24 x 3.81 mm, gap 2.13 mm, 10.62 mm overall).
+  The datasheet states no contact resistance. The datasheet was found as a copy on a Chinese distributor's file server (littelfuse.com refused the download here, as before). The 157 series (fuse and clip assembly, pads 2.4 x 3 mm, 7.26 mm overall) is smaller but is sold only with its fuse fitted and Littelfuse states no rating for the clip alone,
+  so it was not used.
+- The part: `ato create part -s C108518 -a` (found at the first try). Its footprint (pads 3.8 x 3 mm at +/-3.4 mm) does NOT match the datasheet's land pattern, so the stock KiCad footprint `Fuse:Fuseholder_Littelfuse_Nano2_154x` (pads 4.24 x 3.81 mm at +/-3.185 mm: it does match, checked pad by pad) was copied into `parts/Littelfuse_01550900M/` and the part file hand-edited (prefix `XF`, no `is_auto_generated`).
+- The fuse (0451005.MRL, C48467) is not in the design any more: it is a part to buy and push in by hand, listed in `../BOM.md`. Its folder `parts/Littelfuse_0451005_MRL` and its `fp-lib-table` block were removed.
+- Changing the part at an existing address stopped nothing this time because the three footprints were removed with pcbnew first (`RemoveNative`, selected by the `atopile_address` field), as described in the section on replacing parts, then `ato build --no-keep-net-names`, a plain `ato build`, `../outline.py`, `place_new.py --repark` (4.7 minutes), `readback.py`.
+  Offline build (closed proxy) succeeded; DRC: silk items, 499 unconnected, and the two known `lib_footprint_mismatch` warnings.
+- Area: courtyard sum 4530 mm2 = 94.9 % of the 4773 mm2 board area (was 4456 mm2 = 93.4 %): the three holders (courtyard 11.1 x 5.5 mm each) cost 74 mm2 net of the removed fuses. 78 footprints inside the outline, 194 in the holding area.

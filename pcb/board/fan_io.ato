@@ -38,7 +38,7 @@ import Electrical
 
 from "parts/JST_BM05B_SRSS_TB_LF__SN/JST_BM05B_SRSS_TB_LF__SN.ato" import JST_BM05B_SRSS_TB_LF__SN_package
 from "parts/Texas_Instruments_TPD4E001DBVR/Texas_Instruments_TPD4E001DBVR.ato" import Texas_Instruments_TPD4E001DBVR_package
-from "parts/Littelfuse_0451005_MRL/Littelfuse_0451005_MRL.ato" import Littelfuse_0451005_MRL_package
+from "parts/Littelfuse_01550900M/Littelfuse_01550900M.ato" import Littelfuse_01550900M_package
 from "parts/JST_B2P_VH_LF__SN/JST_B2P_VH_LF__SN.ato" import JST_B2P_VH_LF__SN_package
 from "parts/JST_B3B_XH_A_LF__SN/JST_B3B_XH_A_LF__SN.ato" import JST_B3B_XH_A_LF__SN_package
 from "parts/JST_S2B_PH_K_S_LF__SN/JST_S2B_PH_K_S_LF__SN.ato" import JST_S2B_PH_K_S_LF__SN_package
@@ -143,7 +143,7 @@ module FanIo:
     # ===================================================================================================
     # 2. The fan: fuse, power connector, signal connector
     # ===================================================================================================
-    # Fuse F1: Littelfuse 0451005.MRL, C48467, 2410, 5 A, 125 V, very fast acting NANO2 [LF]. Why 5 A: [LF] derate 25 % for continuous operation
+    # Fuse (in holder XF1): Littelfuse 0451005.MRL, C48467, 2410, 5 A, 125 V, very fast acting NANO2 [LF]. Why 5 A: [LF] derate 25 % for continuous operation
     #   (3 A / 5 A = 60 %, under 75 %; further temperature re-rating not checked: UNVERIFIED); 100 % of rating carries "4 hours minimum" so the
     #   5 A for 1 s start surge does not open it; 200 % (10 A) opens within 5 s maximum; cold resistance 12.5 mohm (0.11 W at 3 A);
     #   nominal melting I2t 5.566 A2s; interrupting 300 A at 32 VDC. Against the rest of the chain: the charger's power path is rated 6 A,
@@ -151,7 +151,17 @@ module FanIo:
     #   opens this fuse (sustained) before the protector; above that the protector acts first on the short (SCD 24..36 A, 0.96 ms) and
     #   the fuse is the second line. A time-lag part (Littelfuse 0452005) would tolerate a fan with a large start pulse better: choose when the
     #   controller is known (UNVERIFIED: the controller's inrush is not known).
-    f1 = new Littelfuse_0451005_MRL_package
+    #   (The fuse itself is not soldered since 2026-12-03: it sits in the holder XF1 below, and the figures above are those of the fuse.)
+    # Added 2026-12-03: the fuse is no longer soldered. XF1 is the bare holder Littelfuse 01550900M (OMNI-BLOK 155900, LCSC C108518, 125 V, 10 A,
+    #   9.73 x 5.03 mm, 3.81 mm high with the fuse fitted; Littelfuse datasheet "154/154T/154L/154TL Series OMNI-BLOK Fuse and Holder Assembly",
+    #   rev. 09/16/20, p.1 note ** (holder rated 125 V, 10 A), p.2 Dimensions and Recommended Pad Layout). Footprint: stock KiCad
+    #   Fuse:Fuseholder_Littelfuse_Nano2_154x (pads 4.24 x 3.81 mm at +/-3.185 mm), which equals that drawing (the supplier's own footprint,
+    #   3.8 x 3 mm pads at +/-3.4 mm, did not). Pins 1 and 2 are the two contacts, polarity irrelevant. The FUSE is a separate part to buy and push in by
+    #   hand, NOT soldered: Littelfuse 0451005.MRL (5 A, LCSC C48467), or 0453005.MRL (same ratings, silver caps): the datasheet (p.1 note) says
+    #   a 451, 453 or 448 series fuse may be fitted. It is the same fuse as before, so the reasoning below stands; the holder adds a contact
+    #   resistance that the datasheet does not state (UNVERIFIED; the drop and heat of the holder's two contacts at 5 A are not known), and the holder's 10 A is
+    #   twice the fuse's 5 A, so the holder is never the weak link.
+    f1 = new Littelfuse_01550900M_package
     power_sys.hv ~ f1.1
     f1.2 ~ vfan
     # Power connector J: JST B2P-VH(LF)(SN), 3.96 mm, 2 pins, same family as the pack connector J3: 10 A with AWG 16 on the standard header,

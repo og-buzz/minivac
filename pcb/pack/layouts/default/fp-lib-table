@@ -141,13 +141,6 @@
 		(descr "atopile: part lib: Littelfuse_0451005_MRL")
 	)
 	(lib
-		(name "Littelfuse_0451015_MRL")
-		(type "KiCad")
-		(uri "${KIPRJMOD}/../../parts/Littelfuse_0451015_MRL")
-		(options "")
-		(descr "atopile: part lib: Littelfuse_0451015_MRL")
-	)
-	(lib
 		(name "MDD_SS14")
 		(type "KiCad")
 		(uri "${KIPRJMOD}/../../parts/MDD_SS14")
@@ -580,5 +573,12 @@
 		(uri "${KIPRJMOD}/../../parts")
 		(options "")
 		(descr "atopile: part lib: parts")
+	)
+	(lib
+		(name "Keystone_3549_2")
+		(type "KiCad")
+		(uri "${KIPRJMOD}/../../parts/Keystone_3549_2")
+		(options "")
+		(descr "atopile: part lib: Keystone_3549_2")
 	)
 )

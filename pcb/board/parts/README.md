@@ -17,6 +17,7 @@ Part definitions, footprints, symbols and 3D models used by the atopile board. T
 | `SOT-23.kicad_mod` (inside `Alpha___Omega_Semicon_AO3400A/`) | stock KiCad `Package_TO_SOT_SMD.pretty/SOT-23` | the AO3400A folder (supervisor's edit; the supplier's footprint and model are gone) |
 | `LQFP-64_10x10mm_P0.5mm.kicad_mod` (inside `STMicroelectronics_STM32G0B1RET6/`) | stock KiCad `Package_QFP.pretty/` | the supervisor MCU (U12) |
 | `TSSOP-24_4.4x7.8mm_P0.65mm.kicad_mod` (inside `Texas_Instruments_TCA9548APWR/`), `JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical.kicad_mod` (inside `JST_BM04B_SRSS_TB_LF__SN/`), `JST_SH_BM05B-SRSS-TB_1x05-1MP_P1.00mm_Vertical.kicad_mod` (inside `JST_BM05B_SRSS_TB_LF__SN/`) | stock KiCad libraries | the I2C switch, the 4-pin sensor connectors, the 5-pin camera-lead connector |
+| `Fuseholder_Littelfuse_Nano2_154x.kicad_mod` (inside `Littelfuse_01550900M/`) | stock KiCad `Fuse.pretty/Fuseholder_Littelfuse_Nano2_154x` (unchanged except the 3D model path, which points to the supplier's STEP file kept in the same folder); equal to the pad layout of Littelfuse's datasheet "154/154T/154L/154TL Series OMNI-BLOK Fuse and Holder Assembly" rev. 09/16/20 (pads 4.24 x 3.81 mm, 2.13 mm gap, 10.62 mm overall), unlike the supplier's own footprint (3.8 x 3 mm at +/-3.4 mm) | the three fuse holders (charge input, motor, fan) |
 | `R.kicad_sym`                     | `Device:R` of the KiCad 9.0.8 symbol library, extracted to its own file | stand-in symbol of `MountHoleM3` (the hole has no pads; the symbol is never drawn) |
 
 Licence: the KiCad libraries are CC-BY-SA 4.0 with an exception. The wording from the Debian packages
@@ -51,6 +52,9 @@ manufacturers' datasheets.
 Several folders are used by more than one position (same LCSC part).
 Every part of `regulator_3v3.ato` comes from one of these folders (ten of them; `UNI_ROYAL_0603WAF1003T5E`, 100 kohm, is the pull-down of the switched rail and was added with `ato create part -s C25803 -a`).
 The module imports them directly, so a build needs no network (NOTES.md, "Ready-made components").
+
+Added 2026-12-03 with the fuse holders: `Littelfuse_01550900M/` (bare NANO2 fuse holder, EasyEDA C108518; hand-edited part file without `is_auto_generated`, designator prefix `XF`, stock footprint above, supplier symbol).
+`Littelfuse_0451005_MRL/` (the three soldered 5 A fuses) was removed: the fuse is now bought separately and pushed into the holder (see `../../BOM.md`); `ato create part -s C48467 -a` makes the folder again.
 
 ## 3. Written by atopile on every build
 

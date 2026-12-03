@@ -1,0 +1,183 @@
+(footprint "Keystone_3549_2:Keystone_3549-2_Mini_Blade_Horizontal_THM"
+	(version 20241229)
+	(generator "faebryk_convert")
+	(generator_version "v5")
+	(layer "F.Cu")
+	(descr "Keystone 3549-2 horizontal-entry holder for one mini (ATM/297) blade fuse, through hole. Drawn from Keystone catalog M65 page 42 (mounting detail: clips 7.5 mm apart across, legs 10.2 mm apart along the fuse, holes 1.93 and 1.17 mm). Body 17.8 x 10.0 x 5.8 mm.")
+	(property "Reference" "REF**"
+		(at 0 -10.5 0)
+		(layer "F.SilkS")
+		(uuid "fcb0915b-9956-4ea2-aba6-61c2e234251c")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "Keystone_3549-2"
+		(at 0 10.5 0)
+		(layer "F.Fab")
+		(uuid "02da2a2d-81e5-43fc-8452-1dbf73f84a85")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(fp_line
+		(start -5.0 -8.9)
+		(end 5.0 -8.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "58203e06-c134-46db-8ae5-21b72f5c3775")
+	)
+	(fp_line
+		(start 5.0 -8.9)
+		(end 5.0 8.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "5ea389e8-3c90-4bb3-9af1-e1636ed8999f")
+	)
+	(fp_line
+		(start 5.0 8.9)
+		(end -5.0 8.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "ba8b0172-6d3e-4d75-940d-32d9c215ee60")
+	)
+	(fp_line
+		(start -5.0 8.9)
+		(end -5.0 -8.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "2c256dc2-74e2-4ebc-89b3-1435a6f9128c")
+	)
+	(fp_line
+		(start -5.0 -8.9)
+		(end 5.0 -8.9)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "63ea583c-c7d0-4658-9598-6ce185a1b45f")
+	)
+	(fp_line
+		(start 5.0 -8.9)
+		(end 5.0 8.9)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "07230ea7-94a2-48dc-8de4-fad4119d2812")
+	)
+	(fp_line
+		(start 5.0 8.9)
+		(end -5.0 8.9)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "d60fd658-bfc3-43b4-adf2-7f266db2add3")
+	)
+	(fp_line
+		(start -5.0 8.9)
+		(end -5.0 -8.9)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "b0865fa1-6206-4f59-ab03-1929f77cd0af")
+	)
+	(fp_line
+		(start -5.25 -9.15)
+		(end 5.25 -9.15)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "440b50ee-a6aa-4e45-a367-57e30669f8eb")
+	)
+	(fp_line
+		(start 5.25 -9.15)
+		(end 5.25 9.15)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "32b9af77-6772-4343-ac48-d3ab7a23931c")
+	)
+	(fp_line
+		(start 5.25 9.15)
+		(end -5.25 9.15)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "217c3c41-1df5-419c-a98e-202f0565428d")
+	)
+	(fp_line
+		(start -5.25 9.15)
+		(end -5.25 -9.15)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "f82c336c-3dde-4c41-a1bd-9d15fc060672")
+	)
+	(pad "1" thru_hole circle
+		(at -3.75 5.1 0)
+		(size 2.7 2.7)
+		(drill 1.93)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "a720d965-f2ec-4bf5-8b6a-560a196b14c6")
+	)
+	(pad "2" thru_hole circle
+		(at 3.75 5.1 0)
+		(size 2.7 2.7)
+		(drill 1.93)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "961fa5c8-ff55-42ca-8eb4-32ceb0c6b088")
+	)
+	(pad "3" thru_hole circle
+		(at 3.75 -5.1 0)
+		(size 2.0 2.0)
+		(drill 1.17)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "ee350c9e-e0b0-4938-934a-0bd21b84367f")
+	)
+	(pad "4" thru_hole circle
+		(at -3.75 -5.1 0)
+		(size 2.0 2.0)
+		(drill 1.17)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "4a963cba-9f54-482c-b8fa-99c3c2582d41")
+	)
+	(embedded_fonts no)
+)
