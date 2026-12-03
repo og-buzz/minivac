@@ -1,0 +1,138 @@
+(footprint "Diodes_Incorporated_DFLS130L_7:POWERDI-123_L2.8-W1.8-LS3.7-RD"
+	(version 20241229)
+	(generator "faebryk_convert")
+	(generator_version "v5")
+	(layer "F.Cu")
+	(tedit "5DC5F6A4")
+	(uuid "856f9cac-c432-4c91-b135-7e09cdbd8b94")
+	(property "Reference" "REF**"
+		(at 0 -4)
+		(layer "F.SilkS")
+		(uuid "a500705b-c38a-4373-be6d-c54c10b38146")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "POWERDI-123_L2.8-W1.8-LS3.7-RD"
+		(at 0 4)
+		(layer "F.Fab")
+		(uuid "997c02f5-9a4d-4b69-9e43-e7196ed0b694")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_circle
+		(center -2.2 -0.9)
+		(end -2.17 -0.9)
+		(stroke
+			(width 0.06)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(locked no)
+		(uuid "2f0dfd4b-ff13-416a-bf10-1ceb9ecca5b4")
+	)
+	(fp_line
+		(start 1.19 -1)
+		(end -2.01 -1)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "81caad7e-393e-446e-be8c-1d292fdbdca7")
+	)
+	(fp_line
+		(start -2 1)
+		(end 1.2 1)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "0b95b784-3c0e-4418-b8dd-a3a11db5568d")
+	)
+	(fp_line
+		(start -2 -1)
+		(end -2 -0.91)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "5e50c5e0-1017-43ac-bff4-a30f274e90b4")
+	)
+	(fp_line
+		(start -2 0.91)
+		(end -2 1)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "aed3cb1b-c83a-4ad1-a50b-b3248435d94c")
+	)
+	(fp_line
+		(start 1.2 -1)
+		(end 1.2 -0.91)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "732a252f-0a97-453a-bb74-d6cf159cd9f9")
+	)
+	(fp_line
+		(start 1.2 0.91)
+		(end 1.2 1)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "81cd35e3-ed8e-4d13-a52b-9825026ee84e")
+	)
+	(pad "1" smd rect
+		(at -1.19 0 180)
+		(size 2.4 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "95cc2abe-d6d3-49ce-ab2f-f2f4309ada0b")
+	)
+	(pad "2" smd rect
+		(at 1.19 0 180)
+		(size 1.05 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "8d519c4c-6b61-4451-908d-22dcc29fcd3b")
+	)
+	(model "${KIPRJMOD}/../../parts/Diodes_Incorporated_DFLS130L_7/POWERDI-123_L2.8-W1.8-H1.0-LS3.7.step"
+		(offset
+			(xyz 0 0 -0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+	(embedded_fonts no)
+)

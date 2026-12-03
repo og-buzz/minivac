@@ -7,7 +7,7 @@ from "parts/Korean_Hroparts_Elec_TYPE_C_31_M_12/Korean_Hroparts_Elec_TYPE_C_31_M
 from "parts/Littelfuse_0451005_MRL/Littelfuse_0451005_MRL.ato" import Littelfuse_0451005_MRL_package
 from "parts/Texas_Instruments_TVS2200DRVR/Texas_Instruments_TVS2200DRVR.ato" import Texas_Instruments_TVS2200DRVR_package
 from "parts/Texas_Instruments_ESD2CAN24DBZRQ1/Texas_Instruments_ESD2CAN24DBZRQ1.ato" import Texas_Instruments_ESD2CAN24DBZRQ1_package
-from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
+from "parts/UNI_ROYAL_0603WAF4702T5E/UNI_ROYAL_0603WAF4702T5E.ato" import UNI_ROYAL_0603WAF4702T5E_package
 from "parts/UNI_ROYAL_0603WAF5101T5E/UNI_ROYAL_0603WAF5101T5E.ato" import UNI_ROYAL_0603WAF5101T5E_package
 
 # Charge input: USB Type-C receptacle used for power only -> fuse -> surge clamp -> VBUS (charger).
@@ -34,7 +34,7 @@ from "parts/UNI_ROYAL_0603WAF5101T5E/UNI_ROYAL_0603WAF5101T5E.ato" import UNI_RO
 #   power_out  hv = VBUS after protection, lv = GND
 #   cc1, cc2   the receptacle's CC lines at the connector (each with its own 5.1 k pull-down and an
 #              ESD diode channel that stands off 24 V); they are NOT for the supervisor
-#   cc1_sns, cc2_sns   the same lines after 100 k in series: the pins for the supervisor's ADC/comparator
+#   cc1_sns, cc2_sns   the same lines after 47 k in series: the pins for the supervisor's ADC/comparator
 #              (REVIEW-power.md finding 10)
 # D+, D-, SBU: NOT routed (left open on the receptacle), see report.
 # Internal net for naming from outside: vbus_raw (receptacle VBUS before the fuse).
@@ -46,7 +46,7 @@ module ChargeInput:
     power_out = new ElectricPower
     cc1 = new Electrical
     cc2 = new Electrical
-    cc1_sns = new Electrical    # CC1 through 100 k, for the supervisor
+    cc1_sns = new Electrical    # CC1 through 47 k, for the supervisor
     cc2_sns = new Electrical
     vbus_raw = new Electrical
 
@@ -98,8 +98,18 @@ module ChargeInput:
     #   The part file was edited by hand: the generated file tied pins 1 and 2 into one signal.
     desd = new Texas_Instruments_ESD2CAN24DBZRQ1_package
     cc1 ~ desd.IO1; cc2 ~ desd.IO2; desd.GND ~ power_out.lv
-    # rsns1, rsns2: UNI-ROYAL 0603WAF1003T5E, C25803, 0603, 100 kohm +/-1 %: CC line -> supervisor net
-    rsns1 = new UNI_ROYAL_0603WAF1003T5E_package
-    rsns2 = new UNI_ROYAL_0603WAF1003T5E_package
+    # rsns1, rsns2: UNI-ROYAL 0603WAF4702T5E, C25819, 0603, 47 kohm +/-1 %, 100 mW, 75 V: CC line -> supervisor net.
+    #   Was 100 k. The supervisor's analogue inputs allow at most 50 kohm of source resistance (STM32G0B1 data sheet DS13560, ADC
+    #   characteristics, RAIN max 50 k), and the 47 nF it fits at each pin stays.
+    #   Effect on the 5.1 k: the pin is an analogue input drawing leakage only (up to about 0.07 uA, DS13560 Table 55), so the 47 k carries
+    #   no load current in normal use. The source's Rp pushes 80 uA / 180 uA / 330 uA into the 5.1 k (0.41 V / 0.92 V / 1.68 V at the
+    #   CC pin); 0.07 uA through 47 k is 3.3 mV, under 1 % of the lowest level, and the 5.1 k is not changed by the divider branch
+    #   (its 47 k branch to a high-impedance pin is not a divider). Settling: 47 k x 47 nF = 2.2 ms (was 4.7 ms with 100 k).
+    #   If CC is shorted to 20 V (a faulty source), the ESD diode at CC stands off 24 V, the 5.1 k takes (20 V / 5.1 k) = 3.9 mA (20 mW),
+    #   and the current into the supervisor's pin, with its switchable protection diode to VDD enabled (SPEC.md: firmware enables it),
+    #   is about (20 V - 3.3 V - 0.6 V) / 47 k = 0.34 mA (was 0.16 mA with 100 k). UNVERIFIED: that 0.34 mA is below the data sheet's
+    #   injection limit for that pin (check DS13560 Table 22, Table 56); with the diode off the pin would be driven far above VDD.
+    rsns1 = new UNI_ROYAL_0603WAF4702T5E_package
+    rsns2 = new UNI_ROYAL_0603WAF4702T5E_package
     cc1 ~ rsns1.1; rsns1.2 ~ cc1_sns
     cc2 ~ rsns2.1; rsns2.2 ~ cc2_sns

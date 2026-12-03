@@ -1,0 +1,18 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component JST_B3B_XH_A_LF__SN_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C144394", date="2026-12-03T16:30:12.296340+00:00", checksum="b769f3922121e9798e7717e38d3e1d8e5c04503e0d10f0a23802499dd6bfdf46">
+
+    trait is_atomic_part<manufacturer="JST", partnumber="B3B-XH-A(LF)(SN)", footprint="CONN-TH_3P-P2.50_A2501WV2-3P.kicad_mod", symbol="B3B-XH-A(LF)(SN).kicad_sym", model="CONN-TH_3P-P2.50_A2501WV2-3P.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C144394", manufacturer="JST", partno="B3B-XH-A(LF)(SN)">
+    trait has_designator_prefix<prefix="J">
+
+    # pins
+    pin 1
+    pin 2
+    pin 3

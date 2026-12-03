@@ -1,0 +1,20 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+
+# Made with `ato create part -s C160391 -a` (EasyEDA footprint and model), then edited by hand like the BM04B: the footprint is the
+# STOCK KiCad 9 file Connector_JST:JST_SH_BM05B-SRSS-TB_1x05-1MP_P1.00mm_Vertical (pads 1..5 and two mounting pads called MP), no 3D model,
+# designator prefix J, the generated-file trait removed so that nobody overwrites the edit by mistake.
+# JST BM05B-SRSS-TB(LF)(SN), 5 circuits, 1.00 mm, vertical (top entry), 1 A per contact, LCSC C160391.
+component JST_BM05B_SRSS_TB_LF__SN_package:
+    trait is_atomic_part<manufacturer="JST", partnumber="BM05B-SRSS-TB(LF)(SN)", footprint="JST_SH_BM05B-SRSS-TB_1x05-1MP_P1.00mm_Vertical.kicad_mod", symbol="BM05B-SRSS-TB(LF)(SN).kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C160391", manufacturer="JST", partno="BM05B-SRSS-TB(LF)(SN)">
+    trait has_designator_prefix<prefix="J">
+
+    # pins
+    pin 1
+    pin 2
+    pin 3
+    pin 4
+    pin 5
+    pin MP

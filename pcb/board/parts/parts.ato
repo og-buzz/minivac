@@ -25,3 +25,18 @@ component TestPointPad:
     trait has_designator_prefix<prefix="TP">
     trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="TestPoint_Pad_1.5x1.5mm", manufacturer="generic", partno="TestPoint_Pad_1.5x1.5mm">
     signal P ~ pin 1
+
+
+component Xt30PwM:
+    """
+    AMASS XT30PW-M, 2-pin right-angle male board connector for the battery pack (15 A, 2 contacts). Stock KiCad footprint
+    Connector_AMASS:AMASS_XT30PW-M_1x02_P2.50mm_Horizontal (two power pads and two unnamed mounting pegs). The pack's lead carries the mating XT30 female half.
+    Polarity: the footprint's silkscreen marks "+" beside pad 2 and "-" beside pad 1, and one library entry for the XT30PW-M30.G.Y
+    lists pin 2 as "+". UNVERIFIED against AMASS's own drawing (could not be read here): check the contact marking of the real part and
+    the pack plug with a meter before first use. If the marking is the other way round, swap `pos` and `neg` below.
+    """
+    trait is_atomic_part<manufacturer="AMASS", partnumber="XT30PW-M", footprint="AMASS_XT30PW-M_1x02_P2.50mm_Horizontal.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="J">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C431092", manufacturer="AMASS", partno="XT30PW-M">
+    signal neg ~ pin 1
+    signal pos ~ pin 2

@@ -6,7 +6,9 @@ since been designed in `pcb/board/` and checked against the parts' datasheets
 the current word. The changes so far: the protector sits on the main board, not on a board
 at the pack; the only charge input is USB-C (in a vehicle, through a 12 V USB-C adapter);
 the hardware limits the input current to about 0.35 A until the firmware raises it; and
-"off" uses one extra MOSFET at the charger. Part figures come
+"off" uses one extra MOSFET at the charger. On 2026-12-03 the design was split into three
+boards: the main board, a pack board at the cells with the protector and the pack fuse,
+and a camera board at the front window. Part figures come
 from datasheets and product pages collected in `research-power.md` and
 `research-controller.md` unless a line says otherwise. Lines marked *estimate* are worked
 from those figures; lines marked *not verified* are from general knowledge and still need
@@ -135,21 +137,40 @@ full duty on this pack, where a speed controller is most efficient (*estimate*).
 
 ## Controller and sensors
 
+Revised 2026-12-03 after looking at what current robot vacuums use
+(`research-sensing-robots.md`) and which parts suit a robot this small
+(`research-sensing-parts.md`). The short version of that research: the robots that avoid
+obstacles best pair a camera with an active depth sensor and a light, and a camera alone
+does worst; the low ones have dropped the laser turret, which would not fit here anyway
+(the smallest scanner modules are 33 mm tall and the upper level is about 20 mm inside).
+So depth comes first here and the camera is a helper.
+
 | Function | Part | Why | Current |
 |---|---|---|---|
-| Supervisor | a 64-pin STM32G0-class microcontroller | Independent hardware watchdog, timers that count the two encoders in hardware, enough pins. Exact part *not verified* | a few mA running (*not verified*) |
-| Vision and wifi | Seeed XIAO ESP32S3 Sense (ESP32-S3, 8 MB PSRAM, OV2640 camera) | Small, has the camera connector and an external antenna | 110 mA with wifi, about 155 mA average streaming, 366 mA peak. Its deep sleep is 3 mA, which is why its supply is switched off, not slept |
-| Drop sensors, 3 | ST VL6180X time-of-flight | The only candidate with published figures for dark floors and strong light. Plain infrared reflective sensors read black carpet as a drop | 1.7 mA each while ranging |
-| Forward distance | ST VL53L7CX, 8 × 8 zones over 60° × 60° | A single narrow beam at the nose covers only a few centimetres of the body's width at close range; this one sees the whole width and gives a rough shape | about 95 mA while ranging |
+| Supervisor | a 64-pin microcontroller, chosen in `pcb/board/` | Independent hardware watchdog, timers that count the two encoders in hardware, enough pins | a few mA running |
+| Obstacles ahead | ST VL53L8CX, 8 × 8 zones over 45° × 45°, on a carrier board behind the front wall, tilted down a little | No moving parts; ST's better part in sunlight, which matters in a vehicle. Tilted down it should also see the floor ending ahead; that use is untested | about 100 mA while ranging (carrier figure) |
+| Drop edges, 3 | ST VL53L4CD time-of-flight | Plain infrared reflective sensors read dark carpet as a drop. Replaces the VL6180X, whose carrier board is being discontinued. Untested on black carpet | 22 mA each while ranging, so they are read in turn |
+| Distance really travelled | PixArt PAA5100JE optical-flow sensor looking at the floor, with the wheel encoders | Catches wheel slip on rugs. Straight lanes are what make one charge enough for the floor | 6 mA |
 | Heading | ST LSM6DSV gyro and accelerometer | Lowest gyro noise of those compared | 0.65 mA |
-| Wheel position | magnetic encoders on the N20 motors | 7 pulses per channel per motor turn, or 12 counts with the Pololu board; at about 150:1 that is thousands of counts per wheel turn | supply current not published |
+| Wheel position | magnetic encoders on the N20 motors | thousands of counts per wheel turn at about 150:1 | supply current not published |
 | Bumper, left and right | TI DRV5032 hall switch, magnet on the bumper band | No contacts to fill with dust | about 1…5 µA |
-| Suction | two barometric pressure sensors, one in the duct before the fan and one in the bay | Gives the suction for closed-loop fan control and shows a full cup or blocked filter. Part *not verified* | under 1 mA (*not verified*) |
-| Fan speed | from the fan driver | Stall and blockage detection | none |
+| Suction | two barometric pressure sensors, one in the duct before the fan and one in the bay | Gives the suction for closed-loop fan control and shows a full cup or blocked filter | under 1 mA |
+| Wifi, remote view, later recognition | Seeed XIAO ESP32S3 Sense (ESP32-S3, OV2640 camera) with a small light | Streaming and a small classifier. Espressif's figures: about 8 frames a second with its small purpose-built detector, seconds per frame with a standard one. Never used for safety or position | about 155 mA average streaming, 366 mA peak; its supply is switched off when not needed |
+| Fan speed | from the fan's speed controller | Stall and blockage detection | none |
 | People | one button, one status light, one sounder | Start, stop, fault codes | negligible |
 
-Each time-of-flight sensor needs its own shutdown line so the supervisor can give them
-different I2C addresses at start-up.
+What this set does not give: a real map (the robot drives lanes by dead reckoning and
+re-aligns on walls, which suits 10 to 15 m² and would not suit a house); recognition of
+cables or pet waste (later, through the camera, perhaps on a stronger processor); and
+cover for the front corners at close range (one 45° sensor at the nose does not span the
+robot's width until about 21 cm ahead; the bumper covers the gap).
+
+One to watch: ST's VL53L9CX (54 × 42 zones) is the kind of depth sensor the best robots'
+systems resemble. On 2026-12-03 it was sold only as evaluation boards.
+
+The four time-of-flight sensors share one I2C address, and so do the two barometers. They
+sit behind an I2C switch, one channel each, on a sensor supply rail the supervisor can
+switch off. No sensor is ever re-addressed.
 
 ## Reliability measures
 
@@ -174,13 +195,14 @@ different I2C addresses at start-up.
 | 2 encoders, two channels each | 4 |
 | Fan: throttle out, speed in | 2 |
 | I2C bus | 2 |
-| Shutdown lines for 4 time-of-flight sensors | 4 |
+| I2C switch reset, forward sensor interrupt and low-power pin, sensor rail enable | 4 |
+| SPI for the gyro and the flow sensor, two chip selects, two interrupts | 7 |
 | Bumper, left and right | 2 |
 | UART to the vision processor, plus its supply enable | 3 |
 | Button, status light (3), sounder | 5 |
 | Pack thermistor, charger interrupt, monitor alert | 3 |
 | Debug: SWD and a UART | 4 |
-| **Total** | **44** |
+| **Total** | **51** |
 
 ## How to get there
 

@@ -86,8 +86,9 @@ test before committing; the diameter is one number, `INSERT_D`, in `cad/layout.p
 | Fan drive | drone speed controller, 20 A or more (or TI MCF8316A if the fan runs slow enough) | 1 | not checked |
 | Supervisor | STM32G0-class microcontroller, 64 pins | 1 | not checked |
 | Vision and wifi | Seeed XIAO ESP32S3 Sense | 1 | $18.90 |
-| Drop sensors | ST VL6180X | 3 | not checked |
-| Forward distance sensor | ST VL53L7CX | 1 | not checked |
+| Drop sensors | ST VL53L4CD on carrier boards | 3 | not checked |
+| Forward distance sensor | ST VL53L8CX on a carrier board | 1 | US$24.95 (Pololu, 2026-12-03) |
+| Floor optical-flow sensor | PixArt PAA5100JE on a carrier board | 1 | not found |
 | Gyro and accelerometer | ST LSM6DSV | 1 | not checked |
 | Bumper sensors | TI DRV5032 hall switch, each with a small magnet on the bumper | 2 | not checked |
 | Suction sensors | barometric pressure sensor | 2 | not chosen |

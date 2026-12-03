@@ -1,0 +1,13 @@
+# pcb/pack/parts
+
+Components of the pack board.
+
+1. Copied unchanged from the stock KiCad 9 libraries (hand-made components in `parts.ato`): `MountingHole_3.2mm_M3.kicad_mod` (MountHoleM3),
+`TestPoint_Pad_1.5x1.5mm.kicad_mod` (TestPointPad), `SolderWire-1sqmm_1x01_D1.4mm_OD2.7mm.kicad_mod` (WirePad18AWG),
+`SolderWire-0.15sqmm_1x01_D0.5mm_OD1.5mm.kicad_mod` (WirePadSense), `TSSOP-24_4.4x7.8mm_P0.65mm.kicad_mod` (inside the BQ7791501 folder),
+`VSONP-8-1EP_5x6_P1.27mm.kicad_mod` (inside the CSD17581Q5A folder), `R.kicad_sym` (stand-in symbol of the hand-made parts).
+Licence of the KiCad files: CC-BY-SA 4.0 with the KiCad exception that designs using them are not forced onto that licence (attribution: KiCad Community, https://kicad.github.io/).
+`parts.ato` is this project's own.
+
+2. Written by atopile from the part search (`<Manufacturer>_<PartNumber>/`: .ato, footprint, symbol, 3D model), downloaded from the supplier's EasyEDA library.
+Their licence is not known. The 3D models (.step) are git-ignored. Every `ato build` rewrites these files (new date and checksum, new footprint UUIDs): expect noise.

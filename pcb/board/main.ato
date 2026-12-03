@@ -3,43 +3,47 @@
 import Electrical
 
 from "regulator_3v3.ato" import Regulator3V3
-from "regulator_3v3.ato" import Regulator3V3Switched
+from "regulator_5v.ato" import Regulator5VSwitched
 from "parts/parts.ato" import MountHoleM3
 from "parts/parts.ato" import TestPointPad
-from "protector.ato" import Protector
+from "pack_input.ato" import PackInput
 from "monitor.ato" import PackMonitor
 from "charge_input.ato" import ChargeInput
 from "charger.ato" import Charger
-from "parts/UNI_ROYAL_0603WAF1002T5E/UNI_ROYAL_0603WAF1002T5E.ato" import UNI_ROYAL_0603WAF1002T5E_package
+from "parts/UNI_ROYAL_0603WAF3301T5E/UNI_ROYAL_0603WAF3301T5E.ato" import UNI_ROYAL_0603WAF3301T5E_package
+from "parts/UNI_ROYAL_0603WAF1004T5E/UNI_ROYAL_0603WAF1004T5E.ato" import UNI_ROYAL_0603WAF1004T5E_package
+from "parts/UNI_ROYAL_0603WAF2703T5E/UNI_ROYAL_0603WAF2703T5E.ato" import UNI_ROYAL_0603WAF2703T5E_package
+from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
+from "motor_drive.ato" import MotorDrive
+from "sensing.ato" import Sensing
+from "fan_io.ato" import FanIo
+from "supervisor.ato" import Supervisor
 
 module App:
     """
-    Top level of the main board: pack protector (prot), pack monitor (mon), charger and
-    power path (chg), USB-C charge input (chg_in), the two 3.3 V regulators (aon, vis)
-    and the four mounting holes. Every net of SPEC.md's net table is defined once here.
+    Top level of the main board: pack input (pk), pack monitor (mon), charger and
+    power path (chg), USB-C charge input (chg_in), the always-on 3.3 V regulator (aon), the switched
+    5 V regulator for the vision processor (vis5), the motor drive (mot), the sensing block (sns),
+    fan and camera-lead connections (vf), the supervisor (sup) and the four mounting holes.
+    Every net of SPEC.md's two net tables is defined once here, under its SPEC.md name.
     """
     aon = new Regulator3V3            # always-on rail, EN left to the internal pull-up
-    vis = new Regulator3V3Switched    # switched rail, EN pulled down
+    # The vision processor cannot be fed at 3.3 V (its maker forbids the 3V3 pad as an input), so the
+    # one switched vision regulator is the 5 V one, vis5 (below). The 3.3 V switched instance and +3V3_VIS are gone.
 
     # Nets of the spec's net table (override_net_name on a fresh Electrical)
     vsys = new Electrical
     gnd = new Electrical
     v3v3_aon = new Electrical
-    v3v3_vis = new Electrical
     vis_en = new Electrical
     vsys.override_net_name = "VSYS"
     gnd.override_net_name = "GND"
     v3v3_aon.override_net_name = "+3V3_AON"
-    v3v3_vis.override_net_name = "+3V3_VIS"
     vis_en.override_net_name = "VIS_EN"
 
     vsys ~ aon.power_in.hv
-    vsys ~ vis.power_in.hv
     gnd ~ aon.power_in.lv
-    gnd ~ vis.power_in.lv
     v3v3_aon ~ aon.power_out.hv
-    v3v3_vis ~ vis.power_out.hv
-    vis_en ~ vis.enable.line
 
     # Internal nets of each instance, named apart (the same name would join them)
     aon.sw.override_net_name = "AON_SW"
@@ -49,53 +53,14 @@ module App:
     aon.ss.override_net_name = "AON_SS"
     aon.rt.override_net_name = "AON_RT"
     aon.enable.line.override_net_name = "AON_EN"
-    vis.sw.override_net_name = "VIS_SW"
-    vis.bst.override_net_name = "VIS_BST"
-    vis.bst_cap_node.override_net_name = "VIS_BST_CAP"
-    vis.fb.override_net_name = "VIS_FB"
-    vis.ss.override_net_name = "VIS_SS"
-    vis.rt.override_net_name = "VIS_RT"
 
-    # Pack side and protector (protector.ato). Its system side is PACK+ / GND.
-    prot = new Protector
+    # Pack input (pack_input.ato): the XT30 that takes the lead from the pack board. PACK+ is the fused, protected positive; the pack board's switched
+    # negative output is this board's GND. PACK-, CELL1, CELL2, PACK+_SNS, PACK-_SNS and all PROT_ nets exist only on the pack board.
+    pk = new PackInput
     pack_pos = new Electrical
-    pack_neg = new Electrical
-    cell1 = new Electrical
-    cell2 = new Electrical
     pack_pos.override_net_name = "PACK+"
-    pack_neg.override_net_name = "PACK-"
-    cell1.override_net_name = "CELL1"
-    cell2.override_net_name = "CELL2"
-    pack_pos ~ prot.pack_pos
-    prot.pack_sns_pos.override_net_name = "PACK+_SNS"    # Kelvin sense leads (REVIEW-power.md finding 1)
-    prot.pack_sns_neg.override_net_name = "PACK-_SNS"
-    pack_neg ~ prot.pack_neg
-    cell1 ~ prot.cell1
-    cell2 ~ prot.cell2
-    gnd ~ prot.power_out.lv
-    # prot.power_out.hv is PACK+ inside the module
-
-    prot.vdd.override_net_name = "PROT_VDD"
-    prot.avdd.override_net_name = "PROT_AVDD"
-    prot.n3.override_net_name = "PROT_VC3"
-    prot.n2.override_net_name = "PROT_VC2"
-    prot.n1.override_net_name = "PROT_VC1"
-    prot.n0.override_net_name = "PROT_VC0"
-    prot.srp.override_net_name = "PROT_SRP"
-    prot.srn.override_net_name = "PROT_SRN"
-    prot.shunt_out.override_net_name = "PROT_SNS_OUT"
-    prot.dsg_g.override_net_name = "PROT_DSG_G"
-    prot.chg_pin.override_net_name = "PROT_CHG"
-    prot.chg_g.override_net_name = "PROT_CHG_G"
-    prot.fet_mid.override_net_name = "PROT_FET_MID"
-    prot.ts.override_net_name = "PROT_TS"
-    prot.vtb.override_net_name = "PROT_VTB"
-    prot.prs.override_net_name = "PROT_PRES"
-    prot.ocdp.override_net_name = "PROT_OCDP"
-    prot.ld_pin.override_net_name = "PROT_LD"
-    prot.dsg_pin.override_net_name = "PROT_DSG"
-    prot.lpwr_nc.override_net_name = "PROT_LPWR_NC"
-    prot.cbo_nc.override_net_name = "PROT_CBO_NC"
+    pack_pos ~ pk.power.hv
+    gnd ~ pk.power.lv
 
     # Pack monitor (monitor.ato): PACK+ in, BAT out, I2C, alert
     mon = new PackMonitor
@@ -119,7 +84,7 @@ module App:
     mon.sense_p.override_net_name = "SENSE_P"
     mon.sense_n.override_net_name = "SENSE_N"
 
-    # Charge input (charge_input.ato): VBUS out; CC1_SNS, CC2_SNS (100 k from CC1, CC2) for the supervisor
+    # Charge input (charge_input.ato): VBUS out; CC1_SNS, CC2_SNS (47 k from CC1, CC2) for the supervisor
     chg_in = new ChargeInput
     vbus = new Electrical
     cc1 = new Electrical
@@ -131,7 +96,7 @@ module App:
     gnd ~ chg_in.power_out.lv
     cc1 ~ chg_in.cc1
     cc2 ~ chg_in.cc2
-    cc1_sns = new Electrical      # CC lines after 100 k: the supervisor's pins
+    cc1_sns = new Electrical      # CC lines after 47 k: the supervisor's pins
     cc2_sns = new Electrical
     cc1_sns.override_net_name = "CC1_SNS"
     cc2_sns.override_net_name = "CC2_SNS"
@@ -185,12 +150,236 @@ module App:
     chg.vbus_snub.override_net_name = "CHG_VBUS_SNUB"
     chg.led_a.override_net_name = "CHG_LED_A"
 
-    # I2C pull-ups: ONE pair for the whole board, 10 k to +3V3_AON
-    # UNI-ROYAL 0603WAF1002T5E, C25804, 0603, 10 kohm +/-1 %
-    r_sda_pu = new UNI_ROYAL_0603WAF1002T5E_package
-    r_scl_pu = new UNI_ROYAL_0603WAF1002T5E_package
+    # I2C pull-ups: ONE pair for the whole board, 3.3 k to +3V3_AON
+    # UNI-ROYAL 0603WAF3301T5E, C22978, 0603, 3.3 kohm +/-1 %
+    # The main bus now carries four devices: the charger (BQ25798), the pack monitor (INA228), the I2C switch (TCA9548A) and the supervisor (STM32G0B1).
+    # Rise time (I2C-bus specification UM10204, Table 10, fast mode 400 kHz: tr max 300 ns, from 30 % to 70 % of VDD):
+    #   tr = 0.8473 x Rp x Cb
+    # Bus capacitance Cb, estimated (the BQ25798 and INA228 pin capacitances are not specified in their data sheets: UNVERIFIED, so a margin is kept):
+    #   BQ25798 SDA/SCL pin           about 10 pF (UNVERIFIED, not specified)
+    #   INA228 SDA/SCL pin            about 4 pF  (UNVERIFIED)
+    #   TCA9548A upstream SDA / SCL   20 pF typ, 28 pF max on each line (SCPS207H 5.5, Cio; the earlier 10 pF / 7 pF here were wrong)
+    #   STM32G0B1 pin (PB6, PB7)      5 pF (DS13560 CIO, I/O pin capacitance)
+    #   test pad                      1 pF
+    #   trace, 10 cm at 2 pF/cm       20 pF
+    #   sum, worst of SDA and SCL     10 + 4 + 28 + 5 + 1 + 20 = about 68 pF
+    # With 3.3 k: tr = 0.8473 x 3300 x 68 pF = 190 ns, under 300 ns, and it would hold up to Cb = 300 ns / (0.8473 x 3.3 k) = 107 pF.
+    # With the old 10 k: tr = 0.8473 x 10 k x 50 pF = 424 ns, over the limit. Low-level current at VOL 0.4 V: (3.3 - 0.4) / 3.3 k = 0.88 mA, under the 3 mA of the standard.
+    # The bus idles high, so the pull-ups draw nothing between transactions.
+    r_sda_pu = new UNI_ROYAL_0603WAF3301T5E_package
+    r_scl_pu = new UNI_ROYAL_0603WAF3301T5E_package
     v3v3_aon ~ r_sda_pu.1; r_sda_pu.2 ~ sda
     v3v3_aon ~ r_scl_pu.1; r_scl_pu.2 ~ scl
+
+
+    # ======================================================================================================
+    # Control side. Each net below is defined ONCE (a fresh Electrical with the SPEC.md name) and joined to every
+    # block pin that carries it; the blocks set no system net names themselves.
+    # ======================================================================================================
+
+    # ---- switched 5 V for the vision processor (regulator_5v.ato), enabled by VIS_EN ----
+    # vis_en (above) is joined to the regulator's enable and to the supervisor. Its only pull-down is the 100 k inside Regulator5VSwitched (rpd).
+    vis5 = new Regulator5VSwitched
+    v5_vis = new Electrical
+    v5_vis.override_net_name = "+5V_VIS"
+    vsys ~ vis5.power_in.hv
+    gnd ~ vis5.power_in.lv
+    v5_vis ~ vis5.power_out.hv
+    vis_en ~ vis5.enable
+    vis5.sw.override_net_name = "V5_SW"
+    vis5.bst.override_net_name = "V5_BST"
+    vis5.bst_cap_node.override_net_name = "V5_BST_CAP"
+    vis5.fb.override_net_name = "V5_FB"
+    vis5.ss.override_net_name = "V5_SS"
+    vis5.rt.override_net_name = "V5_RT"
+
+    # ---- sensing (sensing.ato): +3V3_SNS switch, I2C switch, gyro, barometer, sensor connectors ----
+    sns = new Sensing
+    v3v3_sns = new Electrical
+    v3v3_sns.override_net_name = "+3V3_SNS"
+    gnd ~ sns.power_3v3.lv
+    v3v3_aon ~ sns.power_3v3.hv
+    v3v3_sns ~ sns.power_sns.hv
+    sda ~ sns.i2c.sda.line
+    scl ~ sns.i2c.scl.line
+
+    # ---- motor drive (motor_drive.ato) ----
+    mot = new MotorDrive
+    vmot = new Electrical
+    vmot.override_net_name = "VMOT"
+    vsys ~ mot.power_sys.hv
+    gnd ~ mot.power_sys.lv
+    v3v3_sns ~ mot.power_sns.hv       # only the enable of the two encoder-supply switches (they are fed from +3V3_AON: off with the sensor rail)
+    v3v3_aon ~ mot.power_3v3.hv
+    vmot ~ mot.vmot
+    mot.vref.override_net_name = "MOT_VREF"
+    mot.mot_l_a.override_net_name = "MOT_L_A"
+    mot.mot_l_b.override_net_name = "MOT_L_B"
+    mot.mot_r_a.override_net_name = "MOT_R_A"
+    mot.mot_r_b.override_net_name = "MOT_R_B"
+    mot.mot_b_a.override_net_name = "MOT_B_A"
+    mot.mot_b_b.override_net_name = "MOT_B_B"
+    mot.ch_l.ipropi.override_net_name = "MOT_L_IPROPI"
+    mot.ch_r.ipropi.override_net_name = "MOT_R_IPROPI"
+    mot.ch_b.ipropi.override_net_name = "MOT_B_IPROPI"
+    mot.port_l.enc_pwr.override_net_name = "+3V3_ENC_L"       # encoder supplies: own nets, current-limited and diode-blocked (motor_drive.ato)
+    mot.port_r.enc_pwr.override_net_name = "+3V3_ENC_R"
+    mot.port_l.enc_sw.override_net_name = "ENC_L_SW"
+    mot.port_r.enc_sw.override_net_name = "ENC_R_SW"
+    mot.port_l.fault_nc.override_net_name = "ENC_L_FAULT_NC"
+    mot.port_r.fault_nc.override_net_name = "ENC_R_FAULT_NC"
+    mot.port_l.enc_a_cn.override_net_name = "ENC_L_A_CN"
+    mot.port_l.enc_b_cn.override_net_name = "ENC_L_B_CN"
+    mot.port_r.enc_a_cn.override_net_name = "ENC_R_A_CN"
+    mot.port_r.enc_b_cn.override_net_name = "ENC_R_B_CN"
+
+    # ---- fan, second button and the 5-wire lead to the camera board (fan_io.ato), the lead fed from +5V_VIS ----
+    # (instance name vf kept from the old VisionFan block, so the atopile addresses of the fan parts did not change)
+    vf = new FanIo
+    vfan = new Electrical
+    vfan.override_net_name = "VFAN"
+    v5_vis ~ vf.power_5v.hv
+    vsys ~ vf.power_sys.hv
+    v3v3_aon ~ vf.power_3v3.hv
+    gnd ~ vf.power_sys.lv
+    chg_qon ~ vf.chg_qon
+    vfan ~ vf.vfan
+    vf.vis_mod_tx.override_net_name = "VIS_MOD_TX"        # lead pin 4, at the camera connector (before the 4.7 k to VIS_RX)
+    vf.vis_mod_rx.override_net_name = "VIS_MOD_RX"        # lead pin 3, at the camera connector (after the 4.7 k from VIS_TX)
+    vf.cam_led_out.override_net_name = "CAM_LED_OUT"      # lead pin 5, after the 1 k from CAM_LED
+    vf.esd_vcc.override_net_name = "VIS_ESD_VCC"          # VCC of the lead's ESD array: a 100 nF only (fan_io.ato)
+    vf.fan_thr_out.override_net_name = "FAN_THR_OUT"      # at the fan connector, after the 1 k series resistor (FAN_THR is before it)
+    vf.fan_tlm_in.override_net_name = "FAN_TLM_IN"        # at the fan connector, before the 1 k series resistor
+    vf.fan_tlm_buf.override_net_name = "FAN_TLM_BUF"      # buffer input, after that resistor (FAN_TLM is the buffer's output)
+    vf.fan_buf_nc.override_net_name = "FAN_BUF_NC"
+    vf.btn_lead.override_net_name = "QON_LEAD"
+    vf.btn_nc.override_net_name = "QON_ESD_NC"
+
+    # ---- supervisor (supervisor.ato): STM32G0B1RET6 ----
+    sup = new Supervisor
+    v3v3_aon ~ sup.power_3v3.hv
+    gnd ~ sup.power_3v3.lv
+    sda ~ sup.i2c.sda.line
+    scl ~ sup.i2c.scl.line
+    vis_en ~ sup.vis_en.line
+    chg_int ~ sup.chg_int_n.line
+    chg_stat ~ sup.chg_stat.line
+    chg_ce ~ sup.chg_ce.line
+    chg_qon ~ sup.chg_qon.line
+    mon_alert ~ sup.mon_alert.line
+    cc1_sns ~ sup.cc1_sns
+    cc2_sns ~ sup.cc2_sns
+
+    # Nets shared between the supervisor and another block: one Electrical each, joined to both ends.
+
+    n_mot_l_in1 = new Electrical; n_mot_l_in1.override_net_name = "MOT_L_IN1"; n_mot_l_in1 ~ sup.mot_l_in1; n_mot_l_in1 ~ mot.mot_l_in1
+    n_mot_l_in2 = new Electrical; n_mot_l_in2.override_net_name = "MOT_L_IN2"; n_mot_l_in2 ~ sup.mot_l_in2; n_mot_l_in2 ~ mot.mot_l_in2
+    n_mot_r_in1 = new Electrical; n_mot_r_in1.override_net_name = "MOT_R_IN1"; n_mot_r_in1 ~ sup.mot_r_in1; n_mot_r_in1 ~ mot.mot_r_in1
+    n_mot_r_in2 = new Electrical; n_mot_r_in2.override_net_name = "MOT_R_IN2"; n_mot_r_in2 ~ sup.mot_r_in2; n_mot_r_in2 ~ mot.mot_r_in2
+    n_mot_b_in1 = new Electrical; n_mot_b_in1.override_net_name = "MOT_B_IN1"; n_mot_b_in1 ~ sup.mot_b_in1; n_mot_b_in1 ~ mot.mot_b_in1
+    n_mot_b_in2 = new Electrical; n_mot_b_in2.override_net_name = "MOT_B_IN2"; n_mot_b_in2 ~ sup.mot_b_in2; n_mot_b_in2 ~ mot.mot_b_in2
+    n_mot_l_isns = new Electrical; n_mot_l_isns.override_net_name = "MOT_L_ISNS"; n_mot_l_isns ~ sup.mot_l_isns; n_mot_l_isns ~ mot.mot_l_isns
+    n_mot_r_isns = new Electrical; n_mot_r_isns.override_net_name = "MOT_R_ISNS"; n_mot_r_isns ~ sup.mot_r_isns; n_mot_r_isns ~ mot.mot_r_isns
+    n_mot_b_isns = new Electrical; n_mot_b_isns.override_net_name = "MOT_B_ISNS"; n_mot_b_isns ~ sup.mot_b_isns; n_mot_b_isns ~ mot.mot_b_isns
+    n_enc_l_a = new Electrical; n_enc_l_a.override_net_name = "ENC_L_A"; n_enc_l_a ~ sup.enc_l_a; n_enc_l_a ~ mot.enc_l_a
+    n_enc_l_b = new Electrical; n_enc_l_b.override_net_name = "ENC_L_B"; n_enc_l_b ~ sup.enc_l_b; n_enc_l_b ~ mot.enc_l_b
+    n_enc_r_a = new Electrical; n_enc_r_a.override_net_name = "ENC_R_A"; n_enc_r_a ~ sup.enc_r_a; n_enc_r_a ~ mot.enc_r_a
+    n_enc_r_b = new Electrical; n_enc_r_b.override_net_name = "ENC_R_B"; n_enc_r_b ~ sup.enc_r_b; n_enc_r_b ~ mot.enc_r_b
+    n_fan_thr = new Electrical; n_fan_thr.override_net_name = "FAN_THR"; n_fan_thr ~ sup.fan_thr; n_fan_thr ~ vf.fan_thr
+    n_fan_tlm = new Electrical; n_fan_tlm.override_net_name = "FAN_TLM"; n_fan_tlm ~ sup.fan_tlm; n_fan_tlm ~ vf.fan_tlm
+    n_mux_rst = new Electrical; n_mux_rst.override_net_name = "MUX_RST"; n_mux_rst ~ sup.mux_rst; n_mux_rst ~ sns.mux_rst.line
+    n_tof_int = new Electrical; n_tof_int.override_net_name = "TOF_INT"; n_tof_int ~ sup.tof_int; n_tof_int ~ sns.tof_int.line
+    n_tof_lpn = new Electrical; n_tof_lpn.override_net_name = "TOF_LPN"; n_tof_lpn ~ sup.tof_lpn; n_tof_lpn ~ sns.tof_lpn.line
+    n_spi_sck = new Electrical; n_spi_sck.override_net_name = "SPI_SCK"; n_spi_sck ~ sup.spi_sck; n_spi_sck ~ sns.spi.sclk.line
+    n_spi_mosi = new Electrical; n_spi_mosi.override_net_name = "SPI_MOSI"; n_spi_mosi ~ sup.spi_mosi; n_spi_mosi ~ sns.spi.mosi.line
+    n_spi_miso = new Electrical; n_spi_miso.override_net_name = "SPI_MISO"; n_spi_miso ~ sup.spi_miso; n_spi_miso ~ sns.spi.miso.line
+    n_imu_cs = new Electrical; n_imu_cs.override_net_name = "IMU_CS"; n_imu_cs ~ sup.imu_cs; n_imu_cs ~ sns.imu_cs.line
+    n_imu_int = new Electrical; n_imu_int.override_net_name = "IMU_INT"; n_imu_int ~ sup.imu_int; n_imu_int ~ sns.imu_int.line
+    n_flow_cs = new Electrical; n_flow_cs.override_net_name = "FLOW_CS"; n_flow_cs ~ sup.flow_cs; n_flow_cs ~ sns.flow_cs.line
+    n_flow_int = new Electrical; n_flow_int.override_net_name = "FLOW_INT"; n_flow_int ~ sup.flow_int; n_flow_int ~ sns.flow_int.line
+    n_bump_l = new Electrical; n_bump_l.override_net_name = "BUMP_L"; n_bump_l ~ sup.bump_l; n_bump_l ~ sns.bump_l.line
+    n_bump_r = new Electrical; n_bump_r.override_net_name = "BUMP_R"; n_bump_r ~ sup.bump_r; n_bump_r ~ sns.bump_r.line
+    n_vis_tx = new Electrical; n_vis_tx.override_net_name = "VIS_TX"; n_vis_tx ~ sup.vis_tx; n_vis_tx ~ vf.vis_tx
+    n_vis_rx = new Electrical; n_vis_rx.override_net_name = "VIS_RX"; n_vis_rx ~ sup.vis_rx; n_vis_rx ~ vf.vis_rx
+    n_sns_en = new Electrical; n_sns_en.override_net_name = "SNS_EN"; n_sns_en ~ sup.sns_en; n_sns_en ~ sns.sns_en.line
+    n_cam_led = new Electrical; n_cam_led.override_net_name = "CAM_LED"; n_cam_led ~ sup.cam_led; n_cam_led ~ vf.cam_led
+
+    # Supervisor-only nets: names its author gave
+
+    n_led_stat = new Electrical; n_led_stat.override_net_name = "LED_STAT"; n_led_stat ~ sup.led_stat
+    n_buzz = new Electrical; n_buzz.override_net_name = "BUZZ"; n_buzz ~ sup.buzz
+    n_swdio = new Electrical; n_swdio.override_net_name = "SWDIO"; n_swdio ~ sup.swdio
+    n_swclk = new Electrical; n_swclk.override_net_name = "SWCLK"; n_swclk ~ sup.swclk
+    n_nrst = new Electrical; n_nrst.override_net_name = "NRST"; n_nrst ~ sup.nrst
+    n_dbg_tx = new Electrical; n_dbg_tx.override_net_name = "DBG_TX"; n_dbg_tx ~ sup.dbg_tx
+    n_dbg_rx = new Electrical; n_dbg_rx.override_net_name = "DBG_RX"; n_dbg_rx ~ sup.dbg_rx
+
+    # Battery voltage for the supervisor's own ADC, independent of the I2C monitor (REVIEW-control.md finding 9): VSYS -> 1.0 M -> VSYS_SNS (PA6, ADC_IN6) -> 270 k -> GND,
+    # 100 nF at the pin.
+    #   Ratio 270 k / 1270 k = 0.2126: 12.6 V -> 2.68 V, 14 V -> 2.98 V (1 % resistors: at most 3.02 V), full scale 3.3 V = 15.5 V (3.6 V pin limit: 16.9 V). Standing current
+    #   12.6 V / 1.27 M = 9.9 uA from VSYS (14 V: 11 uA), against the 1.3 mA drain of the sleeping robot (0.8 %); the divider is on VSYS, which is off in ship mode.
+    #   ADC source resistance: 1 M || 270 k = 213 k, above the 50 kohm RAIN of DS13560 Table 63 (Table 64: 33 kohm at 79.5 cycles), so the reading relies on the 100 nF at the
+    #   pin: it is 20 000 times the 5 pF sample capacitor (Table 63 CADC), so one conversion moves the pin by 5 pF x 2.7 V / 100 nF = 0.14 mV (0.2 LSB); the divider refills
+    #   the capacitor with time constant 213 k x 100 nF = 21 ms, so sample at 100 Hz or slower (a conversion every 10 ms leaves 0.3 mV, 0.4 LSB) or average. The pin leakage
+    #   (Table 55, FT_ea: +-70 nA) x 213 k = up to 15 mV (0.5 %): calibrate against the INA228 reading. Pin limit: FT_a pins used by the ADC stay below 4 V (Table 21 note 3):
+    #   2.98 V at 14 V is inside it.
+    #   UNI-ROYAL 0603WAF1004T5E (1.0 M, 1 %), 0603WAF2703T5E (270 k, 1 %), YAGEO CC0603KRX7R9BB104 (100 nF, 50 V, X7R).
+    n_vsys_sns = new Electrical; n_vsys_sns.override_net_name = "VSYS_SNS"; n_vsys_sns ~ sup.vsys_sns
+    r_vs_t = new UNI_ROYAL_0603WAF1004T5E_package
+    r_vs_b = new UNI_ROYAL_0603WAF2703T5E_package
+    c_vs = new YAGEO_CC0603KRX7R9BB104_package
+    vsys ~ r_vs_t.1; r_vs_t.2 ~ n_vsys_sns
+    n_vsys_sns ~ r_vs_b.1; r_vs_b.2 ~ gnd
+    n_vsys_sns ~ c_vs.1; c_vs.2 ~ gnd
+    sup.qon_rd.override_net_name = "SUP_QON_RD"
+    sup.qon_pull.override_net_name = "SUP_QON_PULL"
+    sup.buzz_pz.override_net_name = "SUP_BUZZ_PZ"
+    sup.led_a.override_net_name = "SUP_LED_A"
+    sup.nc_pa2.override_net_name = "SUP_NC_PA2"
+    sup.nc_pc15.override_net_name = "SUP_NC_PC15"
+    sup.nc_pa8.override_net_name = "SUP_NC_PA8"
+    sup.nc_pb15.override_net_name = "SUP_NC_PB15"
+    sup.nc_pd0.override_net_name = "SUP_NC_PD0"
+    sup.nc_pd1.override_net_name = "SUP_NC_PD1"
+    sup.nc_pd2.override_net_name = "SUP_NC_PD2"
+    sup.nc_pd3.override_net_name = "SUP_NC_PD3"
+    sup.nc_pd5.override_net_name = "SUP_NC_PD5"
+    sup.nc_pd6.override_net_name = "SUP_NC_PD6"
+
+    # Sensing block: I2C switch channel nets (each pulled up to +3V3_SNS inside the block), names as in SPEC.md's table
+
+    sns.tof_sda.override_net_name = "TOF_SDA"
+    sns.tof_scl.override_net_name = "TOF_SCL"
+    sns.drop_l_sda.override_net_name = "DROP_L_SDA"
+    sns.drop_l_scl.override_net_name = "DROP_L_SCL"
+    sns.drop_c_sda.override_net_name = "DROP_C_SDA"
+    sns.drop_c_scl.override_net_name = "DROP_C_SCL"
+    sns.drop_r_sda.override_net_name = "DROP_R_SDA"
+    sns.drop_r_scl.override_net_name = "DROP_R_SCL"
+    sns.baro_b_sda.override_net_name = "BARO_B_SDA"
+    sns.baro_b_scl.override_net_name = "BARO_B_SCL"
+    sns.baro_d_sda.override_net_name = "BARO_D_SDA"
+    sns.baro_d_scl.override_net_name = "BARO_D_SCL"
+    sns.spare6_sda.override_net_name = "MUX6_SDA"
+    sns.spare6_scl.override_net_name = "MUX6_SCL"
+    sns.spare7_sda.override_net_name = "MUX7_SDA"
+    sns.spare7_scl.override_net_name = "MUX7_SCL"
+    sns.tof_int_l.override_net_name = "TOF_INT_L"
+    sns.tof_lpn_l.override_net_name = "TOF_LPN_L"
+    sns.flow_sck_l.override_net_name = "FLOW_SCK_L"
+    sns.flow_mosi_l.override_net_name = "FLOW_MOSI_L"
+    sns.flow_miso_l.override_net_name = "FLOW_MISO_L"
+    sns.flow_cs_l.override_net_name = "FLOW_CS_L"
+    sns.flow_int_l.override_net_name = "FLOW_INT_L"
+    sns.bump_l_lead.override_net_name = "BUMP_L_LEAD"
+    sns.bump_r_lead.override_net_name = "BUMP_R_LEAD"
+    sns.imu_int2_nc.override_net_name = "IMU_INT2_NC"
+    sns.baro_int_nc.override_net_name = "BARO_INT_NC"
+    sns.esd9_nc.override_net_name = "ESD9_NC"
+    sns.ilim.override_net_name = "SNS_ILIM"
+    sns.sw_fault_nc.override_net_name = "SNS_FAULT_NC"
+    sns.dis_g.override_net_name = "SNS_DIS_G"
+    sns.dis_d.override_net_name = "SNS_DIS_D"
 
     # M3 mounting holes. Their places come from cad/layout.py (PCB_BOSS): `pcb/outline.py`
     # moves these four footprints there after each `ato build`.
@@ -199,31 +388,29 @@ module App:
     h3 = new MountHoleM3
     h4 = new MountHoleM3
 
-    # Test pads (REVIEW-power.md finding 12): one 1.5 x 1.5 mm pad on each net below, two on GND.
+    # Test pads (REVIEW-power.md finding 12): one 1.5 x 1.5 mm pad on each net below, two on GND (the pads on PACK- and the cell taps went with the protector).
     # Stock footprint TestPoint:TestPoint_Pad_1.5x1.5mm (the round D1.5mm one crashes atopile 0.15.9, see NOTES.md), designators TP1...
     tp_pack_pos = new TestPointPad
-    tp_pack_neg = new TestPointPad
     tp_gnd1 = new TestPointPad
     tp_gnd2 = new TestPointPad
     tp_bat = new TestPointPad
     tp_vsys = new TestPointPad
     tp_vbus = new TestPointPad
     tp_3v3_aon = new TestPointPad
-    tp_3v3_vis = new TestPointPad
+    tp_5v_vis = new TestPointPad
     tp_sda = new TestPointPad
     tp_scl = new TestPointPad
     tp_ntc = new TestPointPad
     tp_chg_int = new TestPointPad
     tp_mon_alert = new TestPointPad
     pack_pos ~ tp_pack_pos.P
-    pack_neg ~ tp_pack_neg.P
     gnd ~ tp_gnd1.P
     gnd ~ tp_gnd2.P
     bat ~ tp_bat.P
     vsys ~ tp_vsys.P
     vbus ~ tp_vbus.P
     v3v3_aon ~ tp_3v3_aon.P
-    v3v3_vis ~ tp_3v3_vis.P
+    v5_vis ~ tp_5v_vis.P
     sda ~ tp_sda.P
     scl ~ tp_scl.P
     ntc ~ tp_ntc.P

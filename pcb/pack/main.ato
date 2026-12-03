@@ -1,0 +1,111 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import Electrical
+
+from "parts/parts.ato" import MountHoleM3, TestPointPad, WirePad18AWG, WirePadSense
+from "parts/Littelfuse_0451015_MRL/Littelfuse_0451015_MRL.ato" import Littelfuse_0451015_MRL_package
+from "protector.ato" import Protector
+
+module App:
+    """
+    Pack board: the battery protector (prot, protector.ato), solder pads for the cell wires and for the
+    lead to the main board, the pack fuse and test pads. Nets are named as in ../board/SPEC.md plus OUT+ and OUT-.
+
+    Wire pads (silkscreen labels are set by outline_rect.py):
+      B+  PACK+       stack top, power wire          S+  PACK+_SNS   sense wire from the top cell's + tab
+      B-  PACK-       stack bottom, power wire       C2  CELL2       sense wire from the 2nd/3rd cell junction
+      OUT+            after the fuse, to the lead    C1  CELL1       sense wire from the 1st/2nd cell junction
+      OUT-            protector's switched negative  S-  PACK-_SNS   sense wire from the bottom cell's - tab
+    Current path: B+ -> PACK+ -> fuse F1 -> OUT+ (positive line: fuse only);
+                  OUT- -> Q(CHG) -> Q(DSG) -> 4 mohm sense resistor -> PACK- -> B- (negative line: protector).
+    """
+    prot = new Protector
+
+    pack_pos = new Electrical      # before the fuse
+    pack_neg = new Electrical
+    out_pos = new Electrical       # after the fuse
+    out_neg = new Electrical       # = prot.power_out.lv
+    cell1 = new Electrical
+    cell2 = new Electrical
+    pack_pos.override_net_name = "PACK+"
+    pack_neg.override_net_name = "PACK-"
+    out_pos.override_net_name = "OUT+"
+    out_neg.override_net_name = "OUT-"
+    cell1.override_net_name = "CELL1"
+    cell2.override_net_name = "CELL2"
+
+    pack_pos ~ prot.pack_pos
+    pack_neg ~ prot.pack_neg
+    cell1 ~ prot.cell1
+    cell2 ~ prot.cell2
+    out_neg ~ prot.power_out.lv
+    prot.pack_sns_pos.override_net_name = "PACK+_SNS"
+    prot.pack_sns_neg.override_net_name = "PACK-_SNS"
+
+    # internal nets of the protector, named as the main board named them
+    prot.vdd.override_net_name = "PROT_VDD"
+    prot.avdd.override_net_name = "PROT_AVDD"
+    prot.n3.override_net_name = "PROT_VC3"
+    prot.n2.override_net_name = "PROT_VC2"
+    prot.n1.override_net_name = "PROT_VC1"
+    prot.n0.override_net_name = "PROT_VC0"
+    prot.srp.override_net_name = "PROT_SRP"
+    prot.srn.override_net_name = "PROT_SRN"
+    prot.shunt_out.override_net_name = "PROT_SNS_OUT"
+    prot.dsg_g.override_net_name = "PROT_DSG_G"
+    prot.chg_pin.override_net_name = "PROT_CHG"
+    prot.chg_g.override_net_name = "PROT_CHG_G"
+    prot.fet_mid.override_net_name = "PROT_FET_MID"
+    prot.ts.override_net_name = "PROT_TS"
+    prot.vtb.override_net_name = "PROT_VTB"
+    prot.prs.override_net_name = "PROT_PRES"
+    prot.ocdp.override_net_name = "PROT_OCDP"
+    prot.ld_pin.override_net_name = "PROT_LD"
+    prot.dsg_pin.override_net_name = "PROT_DSG"
+    prot.lpwr_nc.override_net_name = "PROT_LPWR_NC"
+    prot.cbo_nc.override_net_name = "PROT_CBO_NC"
+
+    # --- pack fuse in the positive line (see README.md for the choice and the figures)
+    # f1: Littelfuse 0451015.MRL (NANO2 451 series), C44480, 2410 (6.1 x 2.69 mm), 15 A, 65 V, 0.0037 ohm cold, I2t 97.82 A2s at 8 ms
+    f1 = new Littelfuse_0451015_MRL_package
+    pack_pos ~ f1.1
+    f1.2 ~ out_pos
+
+    # --- wire pads
+    # w_bpos, w_bneg: power wires from the stack, 18 AWG, 5 A
+    w_bpos = new WirePad18AWG
+    w_bneg = new WirePad18AWG
+    pack_pos ~ w_bpos.P
+    pack_neg ~ w_bneg.P
+    # w_outpos, w_outneg: the lead to the main board (ends in an XT30 on the lead), 18 AWG
+    w_outpos = new WirePad18AWG
+    w_outneg = new WirePad18AWG
+    out_pos ~ w_outpos.P
+    out_neg ~ w_outneg.P
+    # sense wires, each to its own cell tab
+    w_spos = new WirePadSense
+    w_c2 = new WirePadSense
+    w_c1 = new WirePadSense
+    w_sneg = new WirePadSense
+    prot.pack_sns_pos ~ w_spos.P
+    cell2 ~ w_c2.P
+    cell1 ~ w_c1.P
+    prot.pack_sns_neg ~ w_sneg.P
+
+    # --- test pads: PACK+, PACK-, OUT+, OUT-, the two gates
+    tp_pack_pos = new TestPointPad
+    tp_pack_neg = new TestPointPad
+    tp_out_pos = new TestPointPad
+    tp_out_neg = new TestPointPad
+    tp_dsg_g = new TestPointPad
+    tp_chg_g = new TestPointPad
+    pack_pos ~ tp_pack_pos.P
+    pack_neg ~ tp_pack_neg.P
+    out_pos ~ tp_out_pos.P
+    out_neg ~ tp_out_neg.P
+    prot.dsg_g ~ tp_dsg_g.P
+    prot.chg_g ~ tp_chg_g.P
+
+    # --- mounting holes (placed and locked by outline_rect.py)
+    h1 = new MountHoleM3
+    h2 = new MountHoleM3

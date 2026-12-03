@@ -77,6 +77,28 @@ fan bench is the first thing to build.
 | 10 | Mop: drip valve or wick, pad mount, fill cap | 13 | tank shell only |
 | 11 | A bigger or better-shielded bin, if the trials show 84 ml is too small | 14 | a baffle disc is in 0.1; untested |
 
+## What the electronics need from the body
+
+The main board's design (`pcb/board/SPEC.md`) has run ahead of the body in these places.
+They are the work list for the next mechanical revision, which will get its own review.
+
+| Need | Today | To do |
+|---|---|---|
+| Forward distance sensor: a carrier board upright behind the front wall, on the centre line, tilted down a little | a 10 × 6 mm window 20 mm right of centre, no mount | move and size the window for a 45° field tilted down; a mount for the carrier; keep the camera beside it |
+| Floor optical-flow sensor: 15…35 mm above the floor, looking straight down, away from the brush's debris | nothing | a window in the base and a mount; find a place that stays clean |
+| Three drop sensors on carrier boards | three 5 mm windows in the raised nose floor, inside the debris mouth, no mounts | mounts; decide whether the windows can stay where dust is thrown, or move |
+| Bumper hall switches and magnets, and springs to return the bumper | nothing | pockets for two switches by the band, two magnets on the band, return springs |
+| Camera board: its own small board at the front window, about 30 × 26 mm and 15 mm tall with the camera fitted, on a 5-wire lead; its USB socket should stay reachable for programming | a 9 mm window, no mount | a place and mount for it behind the window, and a place for the light |
+| Pack board: its own small board at the cells, about 46 × 24 mm, with the pack fuse; wires from each cell tab to it, and an XT30 lead to the main board | cell trays with wire notches | a place and mount for it, routes for the tab wires and the lead |
+| Main board widened past the two lid bosses to the shell (about 49 cm²) | four bosses under the centre section | check nothing on the deck stands in the wings; add a boss under each wing; the board has holes round the two lid bosses |
+| USB-C receptacle on the board's edge | the charge-jack hole is at 35° right of straight ahead | with the wider board its curved edge now meets the wall there; fix the receptacle's place and size the hole to it |
+| Supervisor programming once the board is in the robot | nothing | an access hole over the debug pads, or reach to the two serial pads |
+| Forward sensor's lead under 8 cm (its carrier maker's limit) | not considered | keep the main board's connector close to it |
+| Duct barometer on a lead | nothing | a port into the duct before the fan and a mount |
+| Fan speed controller, off the main board | nothing | a place for it near the fan, with its lead to the board |
+| Thermistor on the middle cell, on a 2-wire lead to the main board | nothing | a route for the lead |
+| A button on the shell, in parallel with the board's | nothing | a button and its lead |
+
 ## Home test kit
 
 Kitchen scale reading 0.01 g; play sand; a medium-pile carpet tile; ground coffee; a board
