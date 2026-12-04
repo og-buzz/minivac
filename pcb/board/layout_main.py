@@ -1544,7 +1544,8 @@ def finish():
 
 
 def fab():
-    """Manufacturing files into fab/ (layout_fab.py)."""
+    """Manufacturing files into fab/ (layout_fab.py); refused, with nothing written, while KiCad's DRC shows any unconnected item
+    or any error."""
     import layout_fab
     layout_fab.main(BOARD_FILE)
 

@@ -590,7 +590,7 @@ the routing needed it, drew all copper by script and wrote the files for JLCPCB.
     python3 layout_main.py route             # all copper: tables, stored routes, ground stitching, fill (about a minute)
     python3 layout_main.py check             # placement and copper checks, kicad-cli DRC
     python3 layout_main.py pictures          # layout_*.png, copper_*.png, render_*.png
-    python3 layout_main.py fab               # fab/
+    python3 layout_main.py fab               # fab/; refused (nothing written) while the DRC shows an unconnected item or an error
     python3 readback.py                      # netlist.md
 
 A plain rebuild (`ato build`, `outline.py`, `place`, `route`) needs no autorouter: `route` draws the stored routes again.

@@ -8,6 +8,11 @@ and `REVIEW-control.md`; `netlist.md` lists every part, pad and net.
 
 ## The board as laid out
 
+**Not ready to order.** The layout is unfinished (open connections and rule errors, see below), so there are no manufacturing files: the
+folder `fab/` was taken out of the repository because the files in it came from a board with open connections. `layout_main.py fab`
+refuses to write anything while KiCad's design-rule check shows any unconnected item or any error. The board is not ready to order until
+`fab/` exists again.
+
 **What is uncertain.** This is a first prototype spin, and several things in it are judgement or estimate, not
 checked against hardware. The charger's power stage follows TI's Figure 8-21 in its order, but the first 10 uF on SYS and PMID sit about
 3.2 mm from their pins and the switch nodes run 10 to 15 mm on the inner layer In2 (0.5 oz copper, 2 mm wide) to the inductor, about twice
@@ -56,7 +61,7 @@ From `pcb/board`, with atopile on the path (`export PATH="$HOME/.local/bin:$PATH
     python3 layout_main.py route          # all copper from the tables and the stored routes, then the fills
     python3 layout_main.py check          # placement and copper checks and KiCad's DRC
     python3 layout_main.py pictures       # the pictures above
-    python3 layout_main.py fab            # fab/
+    python3 layout_main.py fab            # fab/ (refused while the DRC shows an unconnected item or an error)
 
 The routes are stored (`layout_preroute.json`: motor outputs; `layout_routed.json`: everything the autorouter and the finishing router
 drew), so a rebuild needs no autorouter. After a change of placement or of the drawn copper: `preroute`, `route`, `autoroute <scratch dir>`
@@ -64,6 +69,9 @@ drew), so a rebuild needs no autorouter. After a change of placement or of the d
 "Layout, stage 2").
 
 ### How to order (JLCPCB)
+
+Only once `fab/` exists (it is written by `layout_main.py fab`, which refuses while the DRC shows an unconnected item or an error); until
+then the board must not be ordered. The steps below describe the files that `fab` writes.
 
 1. PCB: upload `fab/main-gerber.zip`. 4 layers, 1.6 mm, FR-4, ENIG, impedance/stack "JLC04161H-7628" (their default), layer order from the
    file names: F_Cu (1), In1_Cu (2, ground), In2_Cu (3), B_Cu (4). The drill files and the coordinates use the robot's origin (X = 0, Y = 0),

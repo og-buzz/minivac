@@ -11,6 +11,9 @@ Writes
                            written as 0..360 with no correction: check every part of ROTATION_CHECK in JLCPCB's preview)
   fab/hand-fitted.csv      the parts JLCPCB will not place (no LCSC number, through hole, or flagged in ../BOM.md), with the reason
 The parts of the last file are left out of the BOM and the placement file.
+
+Nothing is written while KiCad's design-rule check of the board shows an unconnected item or an error of any kind (`drc_gate`):
+a board with open connections or rule errors must not reach an order. Warnings (silkscreen, library mismatch) do not stop it.
 """
 import csv
 import os
@@ -86,7 +89,33 @@ def classify(board):
     return asm, hand
 
 
+def drc_gate(board_file):
+    """KiCad's DRC of the board as it is saved (all severities, the project's rules unchanged): returns (unconnected items,
+    {error type: count}). The report goes to build/, never to fab/."""
+    import json
+    out = os.path.join(HERE, "build", "fab_gate_drc.json")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    if os.path.exists(out):
+        os.remove(out)
+    subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--severity-all", "--units", "mm", "-o", out, board_file],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if not os.path.exists(out):
+        sys.exit("fab: refused, kicad-cli pcb drc wrote no report (nothing written)")
+    d = json.load(open(out))
+    errors = {}
+    for v in d.get("violations", []):
+        if v.get("severity") == "error":
+            errors[v["type"]] = errors.get(v["type"], 0) + 1
+    return len(d.get("unconnected_items", [])), errors
+
+
 def main(board_file):
+    unconnected, errors = drc_gate(board_file)
+    if unconnected or errors:
+        sys.exit("fab: refused, the board is not finished: KiCad's DRC shows "
+                 f"{unconnected} unconnected items and {sum(errors.values())} errors"
+                 + (" (" + ", ".join(f"{k} {n}" for k, n in sorted(errors.items())) + ")" if errors else "")
+                 + ". Nothing was written; fab/ is left as it is.")
     board = pcbnew.LoadBoard(board_file)
     if os.path.isdir(GERBER_DIR):
         shutil.rmtree(GERBER_DIR)
@@ -150,3 +179,7 @@ def main(board_file):
           f"{len(asm)} parts: {sum(1 for fp in asm if not fp.IsFlipped())} top, {sum(1 for fp in asm if fp.IsFlipped())} bottom); "
           f"main-cpl.csv ({len(rows)}); hand-fitted.csv ({len(hand)}); rotation-check.txt ({len(rot)})")
     return asm, hand, rot
+
+
+if __name__ == "__main__":
+    main(os.environ.get("LAYOUT_BOARD", os.path.join(HERE, "layouts", "default", "default.kicad_pcb")))
