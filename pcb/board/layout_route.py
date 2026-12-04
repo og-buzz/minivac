@@ -466,8 +466,22 @@ track("AON_SS", "F", 0.2, (147.6, 83.3), (146.74, 83.3))
 via("AON_FB", (141.55, 79.2), 0.45, 0.2)
 track("AON_FB", "B", 0.2, (141.55, 79.2), P("aon.rfbt", 2))
 track("AON_FB", "In2", 0.15, (141.55, 79.2), (142.25, 79.9), (145.95, 79.9), (146.34, 79.51), (146.34, 78.75))
-# U15 V5_BST: still open. A via under U15's body (between its pin rows) closes it but takes VIS_EN's only way out; tried and not
-# kept (NOTES.md, stage 5).
+# (stage 6) U15 V5_BST: pin 6 leaves by its inner end, runs under U15's body between the pin rows (0.10 mm for 1.7 mm from the pin;
+# 0.175 mm to the SS and FB pins) and comes out below the body to a 0.45/0.2 via IN pad 1 of the bootstrap resistor R109, which
+# sits underneath there now (layout_main.py: R109 and C80 changed places). The via is clear of other nets' copper on all six layers
+# (In3: 0.22 mm to CC2_SNS); the board is ordered with filled and capped vias (README.md).
+# VIS_EN (pin 2) shares the gap between the pin rows: it goes up and out above the body, as its routed track did, drawn here 0.2 mm
+# further right (0.205 mm to the VIN pin) so that both fit, to its via north of U15.
+track("V5_BST", "F", 0.1, P("vis5.u1", 6), (168.2, 84.05), (168.42, 84.27), (168.42, 85.35))
+track("V5_BST", "F", 0.2, (168.42, 85.35), (168.4, 85.9))
+via("V5_BST", (168.4, 85.9), 0.45, 0.2)       # via in pad: R109 pad 1 (bottom side)
+track("VIS_EN", "F", 0.1, P("vis5.u1", 2), (168.9, 84.55), (168.75, 84.4), (168.75, 82.75), (168.1612, 82.1505))
+via("VIS_EN", (168.1612, 82.1505), 0.6, 0.3)  # (the via its routed copper had there; the In2 track to it is routed)
+# the bootstrap capacitor C80 (now where R109 was): its V5_SW pad to the switch node's via beside it, at the class width (the
+# pre-route's 0.8 mm track down to C80's old place is taken out of layout_preroute.json; the via and its top stub stay; the track
+# starts inside the via's pad, 0.15 mm from its centre, to keep 0.28 mm from ENC_R_A's via above it), and C80 to R109 underneath
+track("V5_SW", "B", 0.8, (167.2, 83.65), P("vis5.cbst", 2))
+track("V5_BST_CAP", "B", 0.2, P("vis5.cbst", 1), (169.6, 85.0), (169.8, 85.2), P("vis5.rbst", 2))
 # (stage 5) the charger's top pin row: pins 17 (ILIM) and 19 (BTST2) stood between the escape vias of 16 (NTC), 18 (BATP) and 20
 # (PROG), 0.35 mm apart, with no way out. NTC's and PROG's escapes are redrawn here (ESCAPE_REDRAWN: their stored escapes are not
 # drawn): NTC's via 0.15 mm left and 0.1 mm up, PROG's 0.1 mm right and 0.4 mm up (its stub clear of pin 21). ILIM then goes straight
@@ -1459,6 +1473,28 @@ def check_copper(board, classes):
     print(f"   In4 strips under the supervisor, the charger's power stage or the regulators (courtyards): {len(bad4)}" +
           "".join("\n     " + t for t in bad4))
     res["in4_under"] = bad4
+    # (stage 6) vias on SMD pads (via in pad): the count, and the list in build/vias_on_pads.txt (README.md: the board is ordered
+    # with filled and capped vias). One on a pad of another net would be a short; KiCad's DRC reports that as well.
+    vip = vias_on_pads(board)
+    vset = {(r[3], r[4], r[5], r[6], r[7]) for r in vip}
+    inside = {(r[3], r[4], r[5], r[6], r[7]) for r in vip if r[9]}
+    foreign = [r for r in vip if r[2] != r[3]]
+    by_size = {}
+    for k in vset:
+        by_size[(k[3], k[4])] = by_size.get((k[3], k[4]), 0) + 1
+    out = os.path.join(HERE, "build", "vias_on_pads.txt")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w") as f:
+        for r in vip:
+            f.write(f"{r[0] + '.' + r[1]:10s} {r[3]:14s} {r[4]:8.3f} {r[5]:8.3f}  {r[6]:.2f}/{r[7]:.2f}  "
+                    f"{'centre in the pad' if r[9] else 'on the edge of the pad'}  {'drawn by the script (locked)' if r[8] else 'routed'}\n")
+    print(f"   vias on SMD pads: {len(vset)} vias touch {len(vip)} pads, all of their own net: {len(foreign) == 0}; {len(inside)} have their centre "
+          f"in the pad; by size " + ", ".join(f"{a_}/{b_}: {n}" for (a_, b_), n in sorted(by_size.items())) +
+          f"; {sum(1 for k in vset if any(r[8] for r in vip if (r[3], r[4], r[5], r[6], r[7]) == k))} drawn by the script and locked "
+          "(tables, escapes, pre-routes, ground ties: the drivers' thermal vias among them), the rest routed; list in build/vias_on_pads.txt")
+    for r in foreign:
+        print(f"     VIA ON A PAD OF ANOTHER NET: {r[3]} at {r[4]:.3f},{r[5]:.3f} on {r[0]}.{r[1]} ({r[2]})")
+    res["vias_on_pads"] = len(vset)
     # Kelvin pair: the BAT and PACK+ tracks from the shunt's pads to the filter resistors
     fps = {fp.GetFieldByName("atopile_address").GetText(): fp for fp in board.GetFootprints() if fp.HasFieldByName("atopile_address")}
     rs = fps.get("mon.rs")
@@ -1502,6 +1538,27 @@ def check_copper(board, classes):
         area += sum(mm(t.GetLength()) * mm(t.GetWidth()) for t in tracks if t.GetNetname() == net)
         print(f"   switch node {net}: about {area:.0f} mm2 of copper (pours and tracks, pads not counted)")
     return res
+
+
+def vias_on_pads(board):
+    """(stage 6) Vias whose copper touches an SMD pad: [(reference, pad, pad net, via net, x, y, diameter, drill, locked, centre in the
+    pad)], one entry per via and pad, sorted. Pads are taken by their bounding boxes."""
+    pads = []
+    for fp in board.GetFootprints():
+        for p in fp.Pads():
+            if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD:
+                bb = p.GetBoundingBox()
+                pads.append((fp.GetReference(), p.GetNumber(), p.GetNetname(), mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom())))
+    out = []
+    for t in board.GetTracks():
+        if t.GetClass() != "PCB_VIA":
+            continue
+        x, y, r = mm(t.GetPosition().x), mm(t.GetPosition().y), mm(t.GetWidth(pcbnew.F_Cu)) / 2
+        for ref, num, net, x0, y0, x1, y1 in pads:
+            if math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)) < r - 1e-6:
+                out.append((ref, num, net, t.GetNetname(), round(x, 3), round(y, 3), round(2 * r, 2), round(mm(t.GetDrillValue()), 2), t.IsLocked(),
+                            x0 <= x <= x1 and y0 <= y <= y1))
+    return sorted(out, key=lambda r_: ([int(s_) if s_.isdigit() else s_ for s_ in re.split(r"(\d+)", r_[0])], r_[1], r_[4], r_[5]))
 
 
 # ---------------------------------------------------------------------------------------------- ground stitching

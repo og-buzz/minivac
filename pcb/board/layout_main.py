@@ -27,6 +27,8 @@ How placement works
      A spot is free when the part's box clears every placed box on that side by GAP, stays EDGE_MARGIN inside
      the outline and clears the keep-outs (mounting bosses, the wire slots, the plug zones of the connectors) and the
      fan-out bands round the fine-pitch ICs (ESCAPE; only their decoupling may go there).
+  3. HOLD (stage 6): a part of AUTO, or of neither table, named there takes the place given, at its own turn in that order
+     (not first, as a FIXED part does), so that the parts placed after it see the same board as before.
 Boxes: the courtyard where the footprint has one, else the footprint's own box (pads and drawings, no text)
 grown by NO_COURTYARD_GROW. Through-hole pads block the other side as well.
 """
@@ -102,7 +104,11 @@ RESERVED = {
           (146.0, 104.4, 148.8, 107.6),     # VFAN via and stub to its 10 uF
           (116.9, 103.3, 125.9, 104.2),     # corridor of the brush motor's output MOT_B_A under the driver's pins to J5
           (106.8, 104.1, 110.4, 109.6)],    # corridor of the left drive motor's outputs from U6's pins toward J6
-    "F": [(159.2, 113.7, 188.5, 116.6)],    # the VBUS strip along the rear edge on top (behind H2, under the XT30's plug)
+    "F": [(159.2, 113.7, 188.5, 116.6),     # the VBUS strip along the rear edge on top (behind H2, under the XT30's plug)
+          # (stage 6) where the two test pads of spare channel 7 stood (TP16 at 117.863, 77.475 and TP17 at 117.863, 80.575, taken out
+          # because MUX7_SCL could not be routed): their boxes with the gap, kept empty so that every part placed after them finds the
+          # board as before and stays under its routed copper
+          (116.268, 75.88, 119.458, 82.17)],
 }
 
 # Height when mated (connectors) or of the body, where the 3D model is missing or a mated plug adds height (mm).
@@ -186,9 +192,11 @@ FIXED = [
     ("vis5.u1", "F", 168.6, 84.3, 180),
     ("vis5.cin_hf", "F", 171.25, 83.8, 90),         # 0.1 uF right at VIN/GND
     ("vis5.cin1", "F", 173.85, 84.75, 90),          # 10 uF beside it
-    # (stage 4) the bootstrap resistor underneath, beside (not under) pin 6: the placer had put its pad 1 exactly below the pin, a top
-    # and a bottom pad of one net stacked with no room for the via between them
-    ("vis5.rbst", "B", 168.9, 83.6, 0),
+    # (stage 6) the bootstrap pair underneath changes places: the resistor R109 goes below U15's lower end, its pad 1 under the
+    # spot where a via of V5_BST is clear on all layers (the via is in that pad: layout_route.py), and the capacitor C80 goes where the
+    # resistor was, its V5_SW pad (2) beside the switch node's via (C80's place is in HOLD below). Stage 4 had the resistor at
+    # (168.9, 83.6), beside pin 6, and the greedy search had put the capacitor at (168.755, 85.825).
+    ("vis5.rbst", "B", 169.05, 85.9, 0),
     ("vis5.cout1", "F", 156.8, 85.75, 90),          # 22 uF at the inductor's output end
     # --- underneath
     # charger power stage (BQ25798 8.4.1 and Figure 8-21): IC, inductor and every capacitor on one side; SW1/SW2 reach the inductor
@@ -237,6 +245,32 @@ FIXED = [
     # bay barometer on top at the left end of the left slot, far from the charger, regulators and drivers
     ("sns.u4", "F", 108.5, 91.5, 0),
 ]
+
+# (stage 6) HOLD: parts of AUTO, or of neither table, that take the place given here instead of the place the greedy search would
+# choose. Each is put down at its own turn in the order (a FIXED part is put down first, which changes what every later part sees),
+# so the parts placed after it find the board as it was. Used to move one small part and to keep the others, whose copper is routed,
+# exactly where they were. (address: side, kicad x, kicad y, rotation)
+HOLD = {
+    "vis5.cbst": ("B", 168.9, 83.75, 180),          # C80, moved in stage 6 (see vis5.rbst in FIXED)
+    # MUX_RST went from pin 33 to pin 55 of the supervisor: without this line its pull-down R86 moves 0.04 mm
+    "sns.r_rst_pd": ("F", 134.656, 72.513, 90),
+    # the exchange of R109 and C80 at U15 would move these twelve, placed after them, by 0.003 to 0.5 mm (R90 and R95 to the other side)
+    "vis5.cin2": ("B", 173.59, 84.3, 0),            # C82
+    "vis5.rfbt": ("B", 165.033, 84.952, 0),         # R111
+    "sns.r_dr_scl": ("B", 162.207, 83.091, 270),    # R76
+    "sns.r_dr_sda": ("F", 159.323, 70.405, 0),      # R77
+    "sns.r_fl_cs": ("B", 172.438, 86.958, 0),       # R80
+    "sns.r_fl_cs_pu": ("B", 177.721, 81.846, 180),  # R79
+    "sns.r_fl_int": ("B", 175.95, 86.845, 180),     # R81
+    "sns.r_fl_mosi": ("B", 178.65, 86.402, 90),     # R83
+    "sns.r_tof_scl": ("B", 114.433, 78.751, 0),     # R89
+    "sns.r_tof_sda": ("B", 109.819, 86.465, 0),     # R90
+    "sup.r_swclk": ("F", 113.375, 80.505, 270),     # R95
+    "tp_5v_vis": ("F", 161.505, 72.975, 0),         # TP24
+    # beside the place of the removed test pad TP17 (RESERVED): the reserved rectangle is not cell for cell the pad's box, and
+    # without this line R116 moves 0.25 mm (and six parts placed after it by 0.001 to 0.003 mm)
+    "sns.r_dis_pu": ("F", 115.429, 80.4, 270),      # R116
+}
 
 # ESCAPE: bands kept free round the pins of the fine-pitch ICs for their fan-out (address, side, grow, inner shrink or None,
 # allowed: True = parts whose rule names the IC may sit in the band, or the list of the only parts that may).
@@ -371,7 +405,7 @@ AUTO = (
         "sup.tp_dbg_tx", "sup.tp_dbg_rx", "sup.tp_dbg_gnd", "sup.tp_nrst", "sup.tp_nrst_gnd",
         "tp_3v3_aon", "tp_5v_vis", "tp_gnd1", "tp_gnd2",
         "tp_sda", "tp_scl", "tp_ntc", "tp_chg_int", "tp_mon_alert", "sns.tp_sns",
-        "sns.tp_s6_sda", "sns.tp_s6_scl", "sns.tp_s7_sda", "sns.tp_s7_scl",
+        "sns.tp_s6_sda", "sns.tp_s6_scl",       # (the two pads of spare channel 7 were taken out in stage 6: RESERVED keeps their places empty)
         "sup.led1", "chg.led1", "chg.s_qon")]
 )
 
@@ -1325,15 +1359,24 @@ def place():
     for a, side, grow, inner, allowed in ESCAPE:
         pl.escape_ring(a, side, grow, inner, allowed)
     listed = {a for a, *_ in FIXED}
+    unknown = [a for a in HOLD if a not in pl.fps or a in listed]
+    if unknown:
+        raise SystemExit("HOLD: not in the board, or also in FIXED: " + ", ".join(unknown))
     for a, sides, rule, *rest in AUTO:
         if a in listed:
             continue          # (stage 4) a part given a FIXED place keeps it (vis5.rbst)
-        pl.auto(a, sides, rule, *rest)
+        if a in HOLD:
+            pl.put(a, *HOLD[a])                # (stage 6) at its turn, at the place given
+        else:
+            pl.auto(a, sides, rule, *rest)
         listed.add(a)
     # every footprint not in the two tables (small passives): by connections, bottom first, in a fixed order (block, then address)
     rest = sorted(a for a in pl.fps if a not in listed and a not in ("h1", "h2", "h3", "h4"))
     for a in rest:
-        pl.auto(a, ["B", "F"], ("net",))
+        if a in HOLD:
+            pl.put(a, *HOLD[a])
+        else:
+            pl.auto(a, ["B", "F"], ("net",))
     for fp in board.GetFootprints():
         if addr(fp) not in ("h1", "h2", "h3", "h4"):
             tidy_reference(fp)
@@ -1346,7 +1389,8 @@ def place():
     board.Save(BOARD_FILE)
     patch_stackup_text()
     write_project_rules(ics)
-    print(f"placed {len(pl.done)} footprints ({len(FIXED)} from FIXED, {len(AUTO)} from AUTO, {len(rest)} by connections); holes h1..h4 left to outline.py")
+    print(f"placed {len(pl.done)} footprints ({len(FIXED)} from FIXED, {len(AUTO)} from AUTO, {len(rest)} by connections; {len(HOLD)} of the last two "
+          f"groups at a place held in HOLD); holes h1..h4 left to outline.py")
 
 
 def route():

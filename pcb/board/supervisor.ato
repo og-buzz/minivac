@@ -24,7 +24,7 @@ import I2C
 #   cc1_sns, cc2_sns   analogue inputs (47 k source from the charge input: R44/R45), 47 nF at the pin
 #   one Electrical per other net of SPEC.md "Nets of the control side" that belongs to the supervisor (names in the list below)
 #   vsys_sns    PA6, ADC_IN6: battery voltage, from the divider in main.ato (VSYS_SNS), 100 nF there
-#   nc_*        the 11 spare pins, each on a node of its own (name them from main.ato, nothing else is on them)
+#   nc_*        the 10 spare pins, each on a node of its own (name them from main.ato, nothing else is on them)
 # Internal nodes to name from outside: qon_rd, qon_pull, buzz_pz, led_a
 #
 # ======================================================================================================================
@@ -93,7 +93,7 @@ import I2C
 # a pull-down may appear at reset on PA8 and PB15 (the UCPD CC pins) depending on the level on PA9 / PA10, and RM0444 7.3.16 says to strobe the SYSCFG strobe bits to
 # remove it. PA8 and PB15 are spare here (nothing connected), so that pull-down touches nothing; PA9 / PA10 themselves have no pull-down (they are inputs of
 # the dead-battery logic); the only cost is the higher leakage of FT_d pins (Table 55: 4.5 uA max against 70 nA on the other pins), irrelevant on a serial line.
-# Firmware: strobe UCPD1_STROBE (SYSCFG_CFGR1 bit 9) early, as RM0444 asks, so that PA8 / PB15 stay clean if they ever get a use. PD5 / PD6 (the old USART2 pins) are spare now.
+# Firmware: strobe UCPD1_STROBE (SYSCFG_CFGR1 bit 9) early, as RM0444 asks, so that PA8 / PB15 stay clean if they ever get a use. PD6 (an old USART2 pin) is spare; PD5 (the other) carries MUX_RST since layout stage 6.
 #
 # BATTERY VOLTAGE: PA6 (ADC_IN6, FT_ea, DS Table 12) reads VSYS through the divider in main.ato (1.0 M / 270 k, 100 nF at the pin): see there. In the ROM bootloader
 # PA6 is SPI1_MISO push-pull (AN2606 Table 112): 3.3 V into 270 k is 12 uA, harmless.
@@ -188,7 +188,7 @@ module Supervisor:
 
     # spare pins, each alone on a node (DS 5.3.14: floating inputs should be analog or driven; reset state is analog input, firmware keeps it)
     nc_pa2 = new Electrical
-    nc_pd5 = new Electrical
+    nc_pb13 = new Electrical
     nc_pd6 = new Electrical
     nc_pc15 = new Electrical
     nc_pa8 = new Electrical
@@ -275,7 +275,8 @@ module Supervisor:
     # I2C1 (RM: I2C1 wakes from Stop on address match, DS Table 8)
     u1.PB6 ~ i2c.scl.line           # pin 60, I2C1_SCL AF6 (Table 15), FT_fa
     u1.PB7 ~ i2c.sda.line           # pin 61, I2C1_SDA AF6
-    u1.PB13 ~ mux_rst               # pin 33, GPIO out
+    u1.PD5 ~ mux_rst                # pin 55, GPIO out (on pin 33, PB13, until layout stage 6; the ROM bootloader does not use PD5,
+                                    # AN Table 112 as listed above, so in reset and in the bootloader the 470 k pull-down alone holds MUX_RST low)
     u1.PA3 ~ tof_int                # pin 20, GPIO in, EXTI3
     u1.PA11PA9 ~ tof_lpn            # pin 43 (PA11), GPIO out
     # SPI1
@@ -319,7 +320,7 @@ module Supervisor:
     u1.PD1 ~ nc_pd1
     u1.PD2 ~ nc_pd2
     u1.PD3 ~ nc_pd3
-    u1.PD5 ~ nc_pd5
+    u1.PB13 ~ nc_pb13
     u1.PD6 ~ nc_pd6
 
     # ---------------------------------------------------------------- CHG_QON circuit

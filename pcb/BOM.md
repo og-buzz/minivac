@@ -6,7 +6,7 @@ The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netli
 
 ## How to read the tables
 
-- Quantity is the number of components of that part on one board. The counts add up: main board 244 LCSC parts + 28 hand-made items = 272 components, pack board 32 + 16 = 48, camera board 12 + 7 = 19, each equal to the component count in its `netlist.md`. Since 2026-12-03 the fuses sit in holders: the holders are counted here as soldered parts, and the fuses pushed into them are listed and priced but are not components of a board.
+- Quantity is the number of components of that part on one board. The counts add up: main board 244 LCSC parts + 26 hand-made items = 270 components (272 until the two test pads of the spare I2C channel 7 were taken out, 2026-12-04), pack board 32 + 16 = 48, camera board 12 + 7 = 19, each equal to the component count in its `netlist.md`. Since 2026-12-03 the fuses sit in holders: the holders are counted here as soldered parts, and the fuses pushed into them are listed and priced but are not components of a board.
 - Price at 1 is the unit price at quantity 1, or at the lowest break LCSC offers when that break is above 1 (shown as "from N"). Price at 10 boards is the unit price at the highest break not above 10 times the quantity per board; the break is shown in brackets.
 - Flag `OUT`: stock is 0. `LOW`: stock under 20 times the quantity for one robot. `?`: the lookup found nothing, or the part did not match exactly. No part was flagged `LOW`.
 - Stock 0 and "not found" both come from the lookup server's database; "not found in database" is the server's own answer for those numbers (retried once after 10 s with the same answer). It does not prove the part cannot be bought.
@@ -135,7 +135,7 @@ These have a footprint in the board but no supplier number (the `supplier_partno
 | Board | Item | Qty | What must be bought elsewhere |
 |---|---|---|---|
 | Main | M3 mounting hole (footprint only) | 4 | Nothing on the board; four M3 button-head screws into the board bosses (`docs/BOM.md`, Fasteners and hardware) |
-| Main | Test pad 1.5 x 1.5 mm (footprint only) | 23 | Nothing |
+| Main | Test pad 1.5 x 1.5 mm (footprint only) | 21 | Nothing |
 | Main | Tag-Connect TC2030-IDC-NL footprint | 1 | Nothing on the board (it is copper pads). The programming cable that mates with it is bought separately from Tag-Connect; no price in the repository |
 | Pack | M3 mounting hole | 2 | Nothing (screws as above) |
 | Pack | Test pad 1.5 x 1.5 mm | 6 | Nothing |
@@ -181,10 +181,10 @@ Counted: LCSC parts that returned a price, quantity times unit price. Not counte
 
 | Board | Components | LCSC lines priced | Cost for one robot (price at 1) | Cost per robot when buying for ten (price at 10 boards) |
 |---|---|---|---|---|
-| Main board (pcb/board) | 272 | 71 of 77 | $40.58 | $35.24 |
+| Main board (pcb/board) | 270 | 71 of 77 | $40.58 | $35.24 |
 | Pack board (pcb/pack) | 48 | 17 of 17 | $4.82 | $4.46 |
 | Camera board (pcb/camera) | 19 | 8 of 8 | $0.66 | $0.66 |
-| All three boards | 339 | 96 of 102 | **$46.06** | **$40.37** (total for ten robots: $403.76) |
+| All three boards | 337 | 96 of 102 | **$46.06** | **$40.37** (total for ten robots: $403.76) |
 
 The main board counts the XT30PW-M at C431092. Unpriced lines: main board 6 (C72043, C5267399, C5218849, C5736151, C2887910, C4212132); pack 0; camera 0.
 

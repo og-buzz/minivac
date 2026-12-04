@@ -1,8 +1,8 @@
 # pcb/board: atopile project for the main board
 
 The MAIN board of three (SPEC.md "Three boards"; the pack protector went to `pcb/pack/`, the vision processor and camera light to `pcb/camera/`), built with atopile 0.15.9 into a KiCad 9 board: the power side (XT30 pack input, pack monitor, charger and power path, USB-C charge input, the always-on 3.3 V regulator)
-and the control side (supervisor, motor drive, sensing, fan connections and the 5-pin camera lead, the switched 5 V regulator), 272 footprints with the four holes and 23 test pads, plus the board outline (drawn into the same board by `../outline.py`).
-Since stage 1 of the layout (2026-12-03) every footprint is placed, on both sides of the board (4 copper layers in stages 1 to 3, 6 since stage 4), by `layout_main.py`; since stage 2 (2026-12-04) the board is routed by script (`layout_route.py`, `layout_finish.py`, Freerouting); stage 3 (2026-12-04) drew the power copper and the pins' escapes before routing and stopped the manufacturing files until the board is finished; stage 4 (2026-12-04) went to six copper layers and routed again (see "Layout", the last four sections, and `README.md`).
+and the control side (supervisor, motor drive, sensing, fan connections and the 5-pin camera lead, the switched 5 V regulator), 270 footprints with the four holes and 21 test pads (272 and 23 until layout stage 6, which took the two test pads of spare I2C channel 7 out), plus the board outline (drawn into the same board by `../outline.py`).
+Since stage 1 of the layout (2026-12-03) every footprint is placed, on both sides of the board (4 copper layers in stages 1 to 3, 6 since stage 4), by `layout_main.py`; since stage 2 (2026-12-04) the board is routed by script (`layout_route.py`, `layout_finish.py`, Freerouting); stage 3 (2026-12-04) drew the power copper and the pins' escapes before routing and stopped the manufacturing files until the board is finished; stage 4 (2026-12-04) went to six copper layers and routed again; stage 5 closed five of its ten open connections by hand; stage 6 (2026-12-04) closed the last five and wrote the manufacturing files (see "Layout", the last six sections, and `README.md`).
 The text below was written for the power side first, then grew block by block; where it says "regulator", "two regulators", "130 footprints" or "287 footprints" it describes that stage, and the protector, XIAO module and camera light it mentions are no longer on this board.
 Read the "Traps" and "Unknown" sections before you start.
 
@@ -1088,7 +1088,8 @@ with a 0.1088 mm middle prepreg. Not checked: whether JLCPCB's order form, with 
 says "The PCB will be strictly produced in accordance with the following stackup". ENIG, green mask, no extra-cost option chosen.
 JLCPCB's 6-layer page (https://jlcpcb.com/6-layer-pcb) says via-in-pad is free on 6-layer boards and the capabilities page says
 filled and capped vias are "the default for 6-layer and above multilayer boards"; the board does not use via-in-pad (its rules
-still keep vias off pads), so nothing depends on it.
+still keep vias off pads), so nothing depends on it. (Stage 6: this was wrong. The autorouter and the finishing router had put vias on
+pads of their own net, 125 on the board of stage 5; see "Vias on pads" in stage 6. The board does depend on filled and capped vias.)
 
 Limits on 6 layers (https://jlcpcb.com/capabilities/pcb-capabilities, read 2026-12-04; the multilayer rows are the same as for four):
 
@@ -1228,6 +1229,9 @@ As in stage 3; the commands are the same, the scripts handle six layers:
     python3 layout_main.py pictures          # six copper pictures (copper_1_top ... copper_6_bottom)
     python3 layout_main.py fab               # refused while the DRC shows an unconnected item or an error
 
+(Stage 6 changed no command. It added the table HOLD to `layout_main.py`, edited `layout_escape.json` and `layout_preroute.json` by hand
+for single pins and one track, and `check` now also counts the vias on pads: see "Layout, stage 6".)
+
 Trap (stage 4): `pgrep -f "layout_main.py finish"` in a waiting shell loop matches the loop's own command line, as `pkill -f`
 does (stage 2): wait on the log file instead.
 
@@ -1338,7 +1342,8 @@ of this section).
 | CHG_PROG (opened by the moved escape) | An In3 path from the moved via under the charger to PROG's routed rest (no other net touched), stored in `layout_routed.json`. |
 | V5_BST, ENC_R_B, MUX7_SCL, MUX_RST, SWDIO | **Still open**, see below. |
 
-Parts moved: none. Via in a pad: none (the rules still keep vias off pads). No design rule, check or exclusion was changed; no
+Parts moved: none. Via in a pad: none (the rules still keep vias off pads) (stage 6: wrong as written; this stage's board holds
+125 vias on pads of their own net, most of them routed: see "Vias on pads" in stage 6). No design rule, check or exclusion was changed; no
 track on In1 or In4; `netlist.md` read back from the board is identical to commit 3180807's. The VMOT strip on In4 has the same
 30 vias of other nets in it as in stage 4 (none of them moved, none added). Measured again across the strip's fill through each of
 those vias (the shorter of the two directions, sampled every 0.01 mm): narrowest 2.47 mm (ground via at 137.32, 106.70), 2.48 mm
@@ -1438,3 +1443,322 @@ Why each is still open:
    U12 through FIXED entries, which frees the corner; each move needs the placement diff checked (the greedy placer moves the
    parts placed after it) and the +3V3_AON rail pre-route to J16 redone.
 3. Then `fab`, the pictures, the rebuild test and the documents, as stage 4's list says.
+
+## Layout, stage 6: the last five connections, order files (2026-12-04)
+
+Stage 5 left five connections open (ENC_R_B, MUX7_SCL, MUX_RST, SWDIO, V5_BST) and no error. Stage 6 was allowed four moves the
+earlier stages were not: a pin change on the supervisor for a plain GPIO signal, moving the small parts at U15 and the spare-channel
+test pads, a via in a pad, and, as a last resort for MUX7_SCL only, taking the two test pads of spare channel 7 out.
+**Result: 0 unconnected items, 0 errors; `fab/` is written.** Four connections are routed; the fifth (MUX7_SCL) is gone because its
+test pad is gone (the last resort, below).
+
+### What closed each connection
+
+| Connection (stage 5) | How it was closed |
+|---|---|
+| MUX_RST (U12.33 - U9) | **Pin change:** MUX_RST moved from pin 33 (PB13) to pin 55 (PD5), on the top pin row, the side facing U9. Escape straight up from the pin to a via at (149.25, 85.35); bottom layer north-west to a via at (146.95, 82.8); In3 west across the In2 tracks of ENC_R_B and MUX6_SDA to a via at (137.0, 82.4) under U9's body; bottom layer to the inner end of U9 pin 3. 19.7 mm, all 0.2 mm. Nets that gave way by short re-routes: SPI_MISO (In2, 7.3 mm round the new escape via), MOT_L_IN2 (bottom, 0.075 mm aside), TOF_INT (In2, 7.6 mm), BARO_D_SDA (its via from (137.476, 82.746) to (137.5, 82.95), now 0.45/0.2), AON_SS (In3, about 0.1 mm aside over 6 mm). |
+| V5_BST (U15.6 - R109.1) | **Parts moved, via in a pad:** R109 and C80 changed places underneath; pin 6 leaves by its inner end, runs under U15's body between the pin rows (0.10 mm for 1.7 mm) and ends in a 0.45/0.2 via at (168.4, 85.9) inside pad 1 of R109. VIS_EN's stub under the body (0.10 mm, as before) is drawn 0.2 mm further right so that both fit. Tables (`layout_route.py`). Nets that gave way: ENC_R_A's bottom run between the pads (now one run, 0.15 mm for 1.4 mm between C80's pads; its second, 0.10 mm run round R61 is gone), V5_FB's bend at R110 (0.5 mm later). |
+| ENC_R_B (R61.2 - U12.57) | Routed: from R61 pad 2 up the bottom-layer channel east of R109 and C80 to a via at (170.0, 82.7), In3 west (north of SPI_MOSI's In3 track) to a via at (146.95, 84.05) on its own In2 track at the supervisor. 29.5 mm, 0.2 mm, two 0.45/0.2 vias. FLOW_CS's bottom run in that channel moved 0.3 mm east (x 170.577 to 170.875). |
+| MUX7_SCL (TP16.1 - U9.20) | **Not routed. Last resort taken: the two test pads of spare channel 7 (TP16 `sns.tp_s7_scl`, TP17 `sns.tp_s7_sda`) are removed**, so U9 pins 19 and 20 carry net names (MUX7_SDA, MUX7_SCL) with nothing else on them, and MUX7_SDA's route (26 mm) is gone too. Why, below. |
+| SWDIO (J16.2 - U12.45) | Routed, after the removal above, along the lane MUX7_SDA had: top layer from J16 pad 2 east (y 81.7 to 82.7) to a via at (129.7, 83.3), In3 past U9 to a via at (143.9, 85.45), In2 under the supervisor's top pin row (y 86.7) and round its top-right corner to a via at (157.8, 90.05), top layer to the escape via of pin 45. 46.2 mm, three 0.45/0.2 vias, no other net moved; 0.2 mm wide except 1.6 mm on In3 beside DROP_L_SDA and 0.2 mm on In2 beside DBG_TX's via, which are 0.15 mm. |
+
+### The pin change (MUX_RST)
+
+- `supervisor.ato`: `u1.PD5 ~ mux_rst` (pin 55), `u1.PB13 ~ nc_pb13` (pin 33, spare); `main.ato`: the spare net is `SUP_NC_PB13` (was
+  `SUP_NC_PD5`). `netlist.md`: U12.33 SUP_NC_PB13, U12.55 MUX_RST; nothing else changed in it by this.
+- Why pin 55: of the free pins, 50 to 56 are on the top row, the side toward U9. `REVIEW-control.md`'s pin table (from AN2606) gives
+  the ROM bootloader's state of each: PD0 pull-up, PD1 push-pull, PA2 push-pull; PD2, PD3, PD5, PD6, PA8 none; PB15 pull-down. In that
+  table PD5 and PD6 are plain FT pins; PD2, PD3, PA8 and PB15 carry further letters in their I/O type (FT_cs, FT_ds, FT_fcs), which
+  this stage did not look up. So PD5 or PD6; a probe of each found the same way out, and pin 55's escape goes straight up. Pin 5
+  (PC15) was not considered: no data-sheet copy is in the repository.
+- What changes electrically, from the documents in the repository only: on PB13 the bootloader itself pulled MUX_RST down; on PD5 the
+  bootloader does nothing, and in reset and in the bootloader the 470 k pull-down R86 alone holds MUX_RST low (it was already there for
+  reset). NOT checked against ST's documents in this stage (none is in the repository, and nothing was fetched).
+- Escapes: `escape` was not run again (it would compute every pin anew). In `layout_escape.json` the stub, via and keep-out of pin 33
+  were taken out and those of pin 55 put in, as `layout_route.escapes` computes them for that pin on the board without routes (stub to
+  (149.25, 85.35), via there; the same call still finds no room for U12 pins 24, 27, 32, 47).
+
+### Parts moved or removed
+
+| Part | Was | Is | Why |
+|---|---|---|---|
+| R109 `vis5.rbst` (bootstrap resistor, 0603, bottom) | (168.9, 83.6), 0 deg | (169.05, 85.9), 0 deg | its pad 1 under a spot below U15 where a via of V5_BST clears every layer |
+| C80 `vis5.cbst` (bootstrap capacitor, 0603, bottom) | (168.755, 85.825), 180 deg | (168.9, 83.75), 180 deg | where R109 was; its V5_SW pad 0.34 mm from the switch node's via |
+| TP16 `sns.tp_s7_scl`, TP17 `sns.tp_s7_sda` (top) | (117.863, 77.475), (117.863, 80.575) | removed | last resort for MUX7_SCL |
+
+Every other footprint is where main (commit cc3e854) had it: compared by address, side, place, angle and pad nets (`place`, then a
+scratch comparison with main's board file): 270 footprints, the differences are the three rows above and U12's two pads.
+
+How the others were kept in place:
+- `layout_main.py`, new table **`HOLD`**: a part of AUTO, or of neither table, is put at the place given there *at its own turn in the
+  placing order*. A FIXED line does not do that: FIXED parts are put down first, which changes the nearest-pad distances every later
+  part sees. Tried: FIXED lines for twelve parts that had moved made 76 parts move; the same twelve in HOLD moved none. HOLD holds
+  C80's new place and the old places of R86 (the pin change moved it 0.04 mm), of twelve parts the exchange at U15 would move (C82,
+  R111, R76, R77, R80, R79, R81, R83, R89, R90, R95, TP24: 0.003 to 0.5 mm, R90 and R95 to the other side) and of R116.
+- `RESERVED["F"]` got the rectangle of the two removed pads (their boxes with the 0.3 mm gap), so that the parts placed after them find
+  the board as before; R116, right beside it, needed a HOLD line as well (the rectangle is not cell for cell the pad's box).
+- After any change of FIXED, AUTO or HOLD: compare every footprint with the committed board before routing anything.
+
+### Why MUX7_SCL was not routed
+
+- Pin 20 has a way out since vias may sit in pads: a 0.45/0.2 via at the outer end of its pad (140.35, 84.975) clears the top layer and
+  In2; on In3 it sits on MUX7_SDA's own track, which would have had to move.
+- TP16 cannot stand beside U9. Searched on main's board with the placer's own occupancy test (0.05 mm steps, both sides, within 16 mm
+  of pin 20): on top no place with the fan-out bands kept free; ignoring the bands, one pocket (x 143.41 to 143.66, y 84.03 to 84.18,
+  inside the supervisor's fan-out band), where the pad would lie on the 3.3 V regulator's AON_BST_CAP track and AON_SS's track and
+  via; underneath one pocket (x 146.11 to 146.26, y 90.13 to 90.18) under the supervisor, on FAN_THR's track and LED_STAT's via. On
+  the whole board (0.25 mm steps) the free top places for a test pad are on the two wings (x under 105 or over 186), at (122, 105 to
+  106) and where the two pads stood.
+- To TP16 where it stood (22 mm west, north of the +3V3_AON rail to J16): the cheapest way found passes the routed copper of six nets
+  (TOF_INT, TOF_SDA, TOF_SCL, BARO_D_SCL, DROP_R_SDA, MUX7_SDA). In a scratch trial, routing those again touched 14 nets and ended
+  with five nets in pieces (BARO_B_SDA, ENC_R_B, MUX6_SDA, MUX_RST and MUX7_SCL itself). Not kept.
+- So `sensing.ato` lost `tp_s7_sda` and `tp_s7_scl` (2 footprints, 270 left; 21 test pads). Spare channel 6 keeps its pads (TP2, TP15).
+  Firmware must never select channel 7: nothing is on it and it cannot be probed.
+
+### Vias on pads: the board had them already
+
+Stage 4 and stage 5 wrote that the board has no via in a pad. That was wrong. Measured in this stage on main's board (cc3e854): **125
+vias touch an SMD pad of their own net** (81 with the centre inside the pad; 13 of 0.45/0.2 mm, 112 of 0.6/0.3 mm): 107 drawn by the
+autorouter and the finishing router (neither keeps a via off a pad of its own net; only the escape search, `vias_near` and the rail
+router do), 15 thermal vias in the three drivers' pads, and three from the tables and pre-routes (CC1 at J1.A5, MOT_L_A at J6.6, MOT_B_A
+at U5.6). Stage 6 added one: V5_BST in R109 pad 1. None touches a pad of another net. `check` now counts them and writes the list to
+`build/vias_on_pads.txt`. **The board must be ordered with filled and capped vias** (`README.md`, "How to order"); stage 4 read on
+JLCPCB's pages that this is the default and free on 6-layer boards, which was NOT checked again in this stage and must be checked on
+the order form.
+
+The via of this stage, by layer (distance from its copper to the nearest copper of another net, measured on the routed board):
+F.Cu 0.215 mm (V5_FB track), In1 0.250 (ground plane), In2 0.98 (a ground via), In3 0.219 (CC2_SNS track), In4 0.250 (ground
+plane), B.Cu 0.325 (ENC_R_A track; the via lies wholly inside R109's pad 1).
+
+All 126 (132 lines: six vias touch two pads), from `build/vias_on_pads.txt`: pad, net, x, y (board millimetres), pad/drill, where on
+the pad, who drew it:
+
+```
+BUZZER1.2  GND             154.715   84.392  0.60/0.30  on the edge of the pad  routed
+C7.1       AON_SS          140.140   78.450  0.45/0.20  centre in the pad  routed
+C7.2       GND             140.257   76.524  0.60/0.30  on the edge of the pad  routed
+C10.1      CHG_BATP        161.370  108.677  0.45/0.20  on the edge of the pad  routed
+C17.2      GND             162.601  112.911  0.60/0.30  centre in the pad  routed
+C29.2      GND             156.750   93.375  0.60/0.30  centre in the pad  routed
+C39.2      GND             149.200  100.175  0.60/0.30  centre in the pad  routed
+C40.2      GND             152.558   95.793  0.60/0.30  on the edge of the pad  routed
+C41.2      GND             125.012  104.514  0.60/0.30  on the edge of the pad  routed
+C43.2      GND             130.019   96.409  0.60/0.30  on the edge of the pad  routed
+C47.2      GND             117.271   98.842  0.60/0.30  on the edge of the pad  routed
+C47.2      GND             117.871   99.800  0.60/0.30  centre in the pad  routed
+C47.2      GND             117.961   98.842  0.60/0.30  on the edge of the pad  routed
+C50.1      MOT_R_ISNS      144.417  100.087  0.45/0.20  centre in the pad  routed
+C58.2      GND             137.325  106.700  0.60/0.30  centre in the pad  routed
+C59.2      GND             131.442   83.457  0.60/0.30  centre in the pad  routed
+C61.2      GND             149.841   92.167  0.60/0.30  on the edge of the pad  routed
+C63.2      GND             142.323   85.825  0.60/0.30  centre in the pad  routed
+C65.1      +3V3_SNS        136.566   98.343  0.60/0.30  centre in the pad  routed
+C66.1      +3V3_SNS        134.221   93.887  0.60/0.30  centre in the pad  routed
+C71.2      GND             144.020   94.977  0.45/0.20  on the edge of the pad  routed
+C88.1      +3V3_SNS        132.350   74.698  0.60/0.30  centre in the pad  routed
+C89.2      GND             119.050   84.425  0.60/0.30  centre in the pad  routed
+C90.2      GND             183.213   85.316  0.60/0.30  on the edge of the pad  routed
+C91.2      GND             177.650   75.490  0.60/0.30  centre in the pad  routed
+D2.6       VIS_MOD_TX      165.600   79.875  0.60/0.30  centre in the pad  routed
+D5.2       GND             133.225   91.445  0.60/0.30  centre in the pad  routed
+D10.3      GND             132.901  113.343  0.60/0.30  on the edge of the pad  routed
+D11.1      +3V3_ENC_L      112.249  110.948  0.60/0.30  on the edge of the pad  routed
+D14.1      +3V3_ENC_R      200.260  109.732  0.60/0.30  on the edge of the pad  routed
+D14.2      ENC_R_SW        197.073  108.700  0.60/0.30  on the edge of the pad  routed
+D15.3      ENC_R_B         139.833   71.164  0.60/0.30  centre in the pad  routed
+D17.1      DROP_L_SDA      115.397   86.655  0.60/0.30  on the edge of the pad  routed
+D17.3      DROP_L_SCL      114.750   84.925  0.60/0.30  centre in the pad  routed
+D18.3      DROP_R_SCL      182.660   81.493  0.60/0.30  centre in the pad  routed
+D19.1      FLOW_MISO_L     179.861   79.919  0.60/0.30  centre in the pad  routed
+J1.A5      CC1             193.291   90.339  0.45/0.20  on the edge of the pad  drawn by the script (locked)
+J6.6       MOT_L_A         111.130  113.700  0.60/0.30  centre in the pad  drawn by the script (locked)
+J8.MP      GND             131.442   83.457  0.60/0.30  centre in the pad  routed
+J8.MP      GND             136.438   84.350  0.60/0.30  centre in the pad  routed
+J9.3       BUMP_L_LEAD     132.000   90.170  0.60/0.30  centre in the pad  routed
+J10.5      GND             131.290   97.960  0.60/0.30  centre in the pad  routed
+J11.3      DROP_C_SDA      119.250   86.644  0.45/0.20  centre in the pad  routed
+J11.4      DROP_C_SCL      120.250   86.375  0.60/0.30  centre in the pad  routed
+J11.MP     GND             116.196   84.016  0.60/0.30  centre in the pad  routed
+J11.MP     GND             121.550   83.850  0.60/0.30  centre in the pad  routed
+J12.2      GND             110.311   85.471  0.60/0.30  on the edge of the pad  routed
+J12.3      DROP_L_SDA      111.050   87.374  0.60/0.30  on the edge of the pad  routed
+J12.3      DROP_L_SDA      111.292   85.532  0.60/0.30  on the edge of the pad  routed
+J13.2      GND             180.500   82.600  0.60/0.30  on the edge of the pad  routed
+J13.4      DROP_R_SCL      182.660   81.493  0.60/0.30  centre in the pad  routed
+J14.2      GND             183.213   85.316  0.60/0.30  on the edge of the pad  routed
+J14.5      FLOW_MISO_L     180.100   84.390  0.60/0.30  centre in the pad  routed
+J14.7      FLOW_INT_L      178.100   84.390  0.60/0.30  centre in the pad  routed
+Q4.1       SNS_DIS_G       121.562   85.700  0.60/0.30  centre in the pad  routed
+Q4.2       GND             121.550   83.850  0.60/0.30  centre in the pad  routed
+Q5.1       SUP_QON_PULL    145.385  112.544  0.60/0.30  centre in the pad  routed
+Q7.2       GND             127.027   87.203  0.60/0.30  on the edge of the pad  routed
+R4.2       GND             192.364   91.270  0.60/0.30  centre in the pad  routed
+R15.1      CHG_REGN        150.438  113.900  0.60/0.30  on the edge of the pad  routed
+R21.1      CAM_LED_OUT     184.600   77.344  0.60/0.30  on the edge of the pad  routed
+R39.2      SDA             145.353  107.461  0.60/0.30  on the edge of the pad  routed
+R40.2      MOT_B_ISNS      156.750   91.125  0.45/0.20  centre in the pad  routed
+R42.1      MOT_B_IN1       129.468   94.869  0.60/0.30  centre in the pad  routed
+R48.1      MOT_L_IN1       111.880   95.587  0.60/0.30  on the edge of the pad  routed
+R48.2      GND             111.880   93.400  0.60/0.30  centre in the pad  routed
+R49.1      MOT_L_IN2       105.120   94.400  0.60/0.30  centre in the pad  routed
+R49.2      GND             105.120   92.900  0.60/0.30  centre in the pad  routed
+R54.2      ENC_L_A_CN      112.636  106.820  0.45/0.20  centre in the pad  routed
+R55.1      +3V3_ENC_L      105.860  109.560  0.60/0.30  on the edge of the pad  routed
+R57.2      ENC_L_B         124.225  106.668  0.60/0.30  on the edge of the pad  routed
+R59.2      ENC_R_B_CN      190.594  105.537  0.60/0.30  centre in the pad  routed
+R64.2      BARO_B_SCL      138.197   78.676  0.60/0.30  centre in the pad  routed
+R66.2      BARO_D_SCL      136.378   72.240  0.45/0.20  on the edge of the pad  routed
+R69.1      BUMP_L_LEAD     133.581  106.746  0.60/0.30  centre in the pad  routed
+R75.1      +3V3_SNS        113.011   82.352  0.60/0.30  centre in the pad  routed
+R77.1      +3V3_SNS        158.573   70.405  0.60/0.30  centre in the pad  routed
+R81.2      FLOW_INT        175.564   86.189  0.60/0.30  on the edge of the pad  routed
+R82.1      FLOW_MISO_L     167.646   78.680  0.60/0.30  on the edge of the pad  routed
+R82.2      SPI_MISO        167.872   79.564  0.60/0.30  on the edge of the pad  routed
+R83.1      SPI_MOSI        178.650   87.152  0.60/0.30  centre in the pad  routed
+R83.2      FLOW_MOSI_L     178.656   85.658  0.60/0.30  centre in the pad  routed
+R87.2      TOF_INT         128.850   73.207  0.60/0.30  centre in the pad  routed
+R88.2      TOF_LPN_L       140.115   69.773  0.60/0.30  on the edge of the pad  routed
+R89.2      TOF_SCL         115.183   78.603  0.60/0.30  centre in the pad  routed
+R92.2      SUP_LED_A       139.716  112.876  0.45/0.20  centre in the pad  routed
+R102.1     VIS_RX          141.171  114.596  0.60/0.30  centre in the pad  routed
+R103.1     VIS_MOD_TX      136.100  114.950  0.60/0.30  centre in the pad  routed
+R104.2     VIS_MOD_RX      187.025   85.787  0.60/0.30  centre in the pad  routed
+R106.2     FAN_THR_OUT     129.059  111.252  0.60/0.30  on the edge of the pad  routed
+R108.1     FAN_TLM_IN      130.070  114.126  0.60/0.30  on the edge of the pad  routed
+R108.2     FAN_TLM_BUF     129.358  112.643  0.60/0.30  centre in the pad  routed
+R109.1     V5_BST          168.400   85.900  0.45/0.20  centre in the pad  drawn by the script (locked)
+R110.2     GND             169.610   86.800  0.60/0.30  centre in the pad  routed
+R112.1     VIS_EN          179.909   76.422  0.60/0.30  on the edge of the pad  routed
+R113.2     GND             189.500  107.067  0.60/0.30  centre in the pad  routed
+R118.1     SNS_ILIM        137.353   95.929  0.60/0.30  centre in the pad  routed
+R119.1     BUZZ            137.309  108.285  0.60/0.30  on the edge of the pad  routed
+SW1.1      CHG_QON         104.323   91.450  0.60/0.30  on the edge of the pad  routed
+TP4.1      CHG_INT         131.318  101.094  0.45/0.20  centre in the pad  routed
+TP5.1      GND             177.650   75.490  0.60/0.30  centre in the pad  routed
+TP7.1      MON_ALERT       128.775  105.088  0.60/0.30  centre in the pad  routed
+TP11.1     SCL             128.547   83.456  0.60/0.30  centre in the pad  routed
+TP15.1     MUX6_SDA        137.863   72.775  0.60/0.30  centre in the pad  routed
+TP22.1     GND             125.012  104.514  0.60/0.30  centre in the pad  routed
+TP23.1     NRST            125.557   83.504  0.60/0.30  on the edge of the pad  routed
+U3.1       GND             157.257   97.531  0.60/0.30  on the edge of the pad  routed
+U5.6       MOT_B_A         125.330  102.350  0.60/0.30  centre in the pad  drawn by the script (locked)
+U5.9       GND             124.950   99.200  0.60/0.30  centre in the pad  drawn by the script (locked)
+U5.9       GND             124.950  100.300  0.60/0.30  centre in the pad  drawn by the script (locked)
+U5.9       GND             125.000   99.750  0.60/0.30  centre in the pad  drawn by the script (locked)
+U5.9       GND             125.500  100.250  0.60/0.30  centre in the pad  drawn by the script (locked)
+U5.9       GND             125.550   99.700  0.60/0.30  centre in the pad  drawn by the script (locked)
+U5.9       GND             126.803   98.822  0.60/0.30  on the edge of the pad  routed
+U6.9       GND             108.928  100.246  0.60/0.30  centre in the pad  routed
+U6.9       GND             109.200  101.050  0.60/0.30  centre in the pad  drawn by the script (locked)
+U6.9       GND             109.450  100.550  0.60/0.30  centre in the pad  drawn by the script (locked)
+U6.9       GND             109.950  100.050  0.60/0.30  centre in the pad  drawn by the script (locked)
+U6.9       GND             110.000  100.600  0.60/0.30  centre in the pad  drawn by the script (locked)
+U6.9       GND             110.550  100.550  0.60/0.30  centre in the pad  drawn by the script (locked)
+U7.9       GND             184.150  100.800  0.60/0.30  centre in the pad  drawn by the script (locked)
+U7.9       GND             184.450  101.300  0.60/0.30  centre in the pad  drawn by the script (locked)
+U7.9       GND             184.700  100.800  0.60/0.30  centre in the pad  drawn by the script (locked)
+U7.9       GND             185.000  101.300  0.60/0.30  centre in the pad  drawn by the script (locked)
+U7.9       GND             185.250  100.800  0.60/0.30  centre in the pad  drawn by the script (locked)
+U8.3       +3V3_SNS        108.430  113.618  0.60/0.30  on the edge of the pad  routed
+U9.16      BARO_D_SCL      139.562   82.425  0.45/0.20  centre in the pad  routed
+U11.10     +3V3_SNS        107.900   89.618  0.60/0.30  on the edge of the pad  routed
+U11.4      BARO_B_SDA      108.500   93.382  0.60/0.30  on the edge of the pad  routed
+U11.5      GND             109.100   92.700  0.45/0.20  centre in the pad  routed
+U12.64     FLOW_CS         144.446   87.648  0.60/0.30  on the edge of the pad  routed
+U16.3      +3V3_SNS        192.220  112.800  0.60/0.30  centre in the pad  routed
+```
+
+### Power copper
+
+- No track on In1 or In4 (`check`). No new via stands in the VMOT or the VBUS strip on In4: all new vias are north of y 91, the VMOT
+  strip is south of y 95.6, the VBUS strip east of x 186.
+- Measured as in stage 5 (copper left across the strip's fill through each via of another net, the shorter direction, 0.01 mm steps),
+  on main's board and on this one: VMOT 30 vias then, 29 now (the old escape via of MUX_RST's pin 33 at (157.45, 96.4) is gone);
+  narrowest 2.47 mm at the ground via (137.32, 106.70), then 2.48 mm at BUZZ (137.31, 108.29), both unchanged; at the turn by U12's
+  corner the two vias that stood in a row with the removed one now leave 3.40 mm (ground, 157.26, 97.53; was 2.76) and 3.47 mm
+  (LED_STAT, 157.40, 95.75; was 2.82). VBUS: 7 vias, 4.47 mm by this measurement on both boards (stage 4 wrote 4.45).
+- V5_SW: the pre-route's 0.8 mm bottom track to C80's old place is taken out of `layout_preroute.json` by hand (`preroute` was not run
+  again: it routes every rail anew); the tables draw 1.0 mm of 0.8 mm track from the switch node's via to C80's new pad. Its neck at
+  pin 5 is 0.40 mm of 0.2 mm track (was 0.54 mm). Rail necks otherwise as before: 29 runs, two over 1 mm.
+- The bottom VSYS input pour at C82 ("VSYS 5V input (bottom)") gives way to FLOW_CS's moved track: its west edge is at x 171.18
+  instead of 170.95, its fill 5.78 mm2 instead of 6.45; its pad and its two vias are untouched (the pour's outline in the tables is
+  unchanged). VMOT's In4 strip gained 0.4 mm2 (the removed escape via). Every other power pour's fill equals main's to 0.001 mm2
+  on the committed board, but only because of the next point.
+- **The fills of adjoining pours are not the same from one `route` to the next** (found in this stage; it was so before). Where two
+  pours of different nets and equal priority overlap or come within their clearance, KiCad lets the one with the larger identifier
+  (UUID) win, and `route` draws every pour anew with a random identifier. Three runs of `route` on the same files gave: VSYS top
+  225.24, 225.24, 225.55 mm2 (227.75 on main's board); PACK+ XT30 to shunt (top) 18.48 each time (17.04 on main; it then reaches to
+  x 168.43 instead of 168.09, into the top VSYS strip to the 5 V regulator, which is drawn from x 168.3 and 3.1 mm wide);
+  VMOT right top 57.42, 57.04, 57.04; VBUS top at the fuse 23.35, 23.78, 23.78; BAT shunt to ship FET 14.68, 14.42, 14.68;
+  charger BAT_IC 23.20, 23.33, 23.08; charger SYS 28.56, 28.68, 28.68; PMID third capacitor (top) 10.92, 10.92, 10.61; and two
+  more by 0.005 mm2. The sum over all zones hides it (it changes by 0.1 mm2, which stage 2 took for the filler's rounding).
+  **The committed board is a run in which the pours' identifiers have the same order as on main's board file**: a scratch script
+  called the same `layout_route.build` and handed it the pour objects in that order, so that no power pour is filled differently from
+  the board stage 5 checked, except the two named above. A later `route` draws one of the other outcomes again. NOT fixed here: the
+  cure is distinct priorities for the pours that meet, which is a change of the power tables this stage was not to make.
+- 0.10 mm track added: V5_BST under U15, 1.7 mm. VIS_EN's stub under U15 is 3.1 mm of 0.10 mm, as its routed stub was. 0.15 mm
+  added: ENC_R_A 1.4 mm between C80's pads, SWDIO 1.8 mm in two places. (The board has long 0.10 mm tracks from the autorouter's necked
+  retries since stage 2, VIS_EN's whole route among them; none was added.)
+
+### Tools and traps of this stage
+
+- **`ato build` twice after a pin change too.** The first build (plain or `--no-keep-net-names`) left J7.5 and U7.8 (MOT_R_B, a net
+  that was not touched) without a net; the second build bound them. Used both times here: `--no-keep-net-names`, then a plain build,
+  then `readback.py` and a comparison of `netlist.md` with the committed one.
+- **A route may take the only spot of a ground island's via.** The stitching and island vias are placed after the routes, so a search
+  on the board without them sees their spots as free. ENC_R_B's first way put a via at (150.95, 84.3), the one spot of the island via
+  of C5's ground pad (the 3.3 V regulator's output capacitor, at (151.01, 84.35)): `route` then listed "F.Cu at 149.66, 84.10 (C5.2)"
+  as an island without a via and KiCad reported an unconnected ground item. Not kept. After that the searches ran on a board with
+  the island vias and ties in place and only the grid stitching left out. Watch `route`'s island list after every change.
+- **The grid must lie on the 0.05 mm lattice.** `layout_finish.finish` starts each search grid at the open item's position less
+  the margin, so its nodes are off the lattice the tables and escapes are drawn on; between two escape vias 1.0 mm apart a 0.2 mm
+  track fits at exactly one x (0.03 mm of play), which such a grid misses. The scratch search snapped its grids to the lattice and
+  found MOT_L_IN2's and SPI_MISO's ways round the new escape via at once. `layout_finish.py` itself was not changed.
+- The scratch search of stage 5 was written again (outside the repository, on `layout_finish.py`'s `Grid`, `obstacles`, `pull`,
+  `conflicts`, with the search loop in C because the Python one takes a minute on a 30 x 30 mm box): from pads, vias or a whole net's
+  copper, through routed copper of other nets at a cost; a connectivity test per net without KiCad's DRC; a search that keeps
+  0.2 mm where it is clear and necks to 0.15 mm where only that is. Results went into `layout_routed.json` as plain routes and into
+  the tables; nothing depends on the scripts. `conflicts` adds 0.03 mm to the clearance, the grid 0.01 mm: a track exactly 0.175 mm
+  from a via is reported as displaced though it is clear.
+- A start cell snapped to the lattice next to an old track end left a 0.05 mm stub 0.147 mm from a via (KiCad: clearance error);
+  replaced by one segment from the old end. Every state was checked with KiCad's DRC (`check`) before it was committed.
+- `check`'s line "narrowest track that is not a sense tap" names the first of several equally narrow tracks in the board file's
+  order; after an `ato build` the order differs and the line may name another one (AON_SW, +3V3_AON and +5V_VIS each have 0.2 mm
+  necks inside and outside courtyards, listed in full under the rail necks). The copper is the same.
+
+### The state committed (stage 6)
+
+`python3 layout_main.py check` (2026-12-04):
+
+- Placement: 0 overlaps, 0 outline or keep-out problems, 0 heights over the limits; 16 decoupling and power-stage capacitors over 3 mm
+  (as before); top 82 footprints (50.8 % of 4582 mm2), bottom 184 (37.9 %); with the four holes 270.
+- Copper: 3396 track segments (F.Cu 756, In2.Cu 735, In3.Cu 499, B.Cu 1406; none on In1 or In4), 731 vias (221 of 0.45/0.2, 510 of
+  0.6/0.3), 50 zones; narrowest track 0.10 mm. 126 vias on pads (above). 112 ground stitching vias, 3 island vias, 18 ground ties, the
+  same three islands without room for a via as before (U2 pin 27, R114 pin 2, C69/C70 pin 2; none is an open item).
+- In4: ground plane 3508 mm2 in one piece plus seven rings round ground vias in the strips; no strip under U12, the charger's power
+  stage or the regulators.
+- KiCad's DRC (`--severity-all`): **0 unconnected items, 0 errors.** Warnings: 97 silk overlap, 53 silk over copper, 2 silk to edge,
+  7 dangling vias, 2 footprints that differ from their library copy (J1, J16). The dangling vias are escape vias whose route leaves
+  the pin on the top layer and does not use the via: FLOW_CS (144.75, 85.7), FAN_TLM (145.25, 85.35), CHG_STAT (141.7, 88.75),
+  SWDIO (155.65, 90.25), IMU_CS (155.3, 90.75), VIS_RX (155.65, 92.25), MOT_L_IN1 (155.3, 93.75).
+
+Verified in this stage:
+- Rebuild from the committed state: offline `ato build`, `outline.py`, `place`, `route`, `check`: the same 270 footprints (place,
+  side, angle, pad nets), the same 4127 tracks and vias (net, layer, width, coordinates, lock), the same 50 zone outlines, filled area
+  13872.14 mm2 before and 13872.25 mm2 after, the same DRC counts. (The fills of single pours differ from run to run: "Power copper"
+  above. The pictures and `fab/` were made from the committed board file, drawn after this test.)
+- `netlist.md` (`readback.py`) against main's: U12.33 MUX_RST to SUP_NC_PB13, U12.55 SUP_NC_PD5 to MUX_RST, TP16 and TP17 gone (MUX7_SCL
+  and MUX7_SDA have one pad each, U9.20 and U9.19), 272 to 270 components, 176 nets as before. Nothing else.
+- `pictures` and `fab` ran; `fab/` holds 18 Gerber and drill files (six copper layers, masks, pastes, silkscreens, edge, plated and
+  non-plated drill files with maps, job file), `main-gerber.zip`, `main-bom.csv` (58 lines, 207 parts: 49 top, 158 bottom),
+  `main-cpl.csv` (207), `hand-fitted.csv` (38), `rotation-check.txt` (39 parts).
+
+Not verified, not done:
+- Nothing was looked up on the web in this stage: JLCPCB's filled-and-capped default for 6-layer boards, the stackup the order form
+  gives when none is chosen and ST's documents for PD5 rest on what stages 1 to 5 and the reviews wrote.
+- The Gerbers were not opened in a viewer or uploaded anywhere. The rotations in the placement file are KiCad's.
+- `escape`, `preroute`, `autoroute` and `finish` were not run in this stage; `layout_escape.json` and `layout_preroute.json` were edited
+  for the items named above. A later run of `escape` or `preroute` computes everything anew and will not reproduce them line for line.
+- No electrical check of the moved bootstrap parts beyond the netlist. R109 is reached from pin 6 through 2.3 mm of track and one via;
+  C80's V5_SW pad from pin 5 through 0.4 mm of track on top, the switch node's via and 1.0 mm underneath (TI's layout puts both on the
+  IC's side at the pins).

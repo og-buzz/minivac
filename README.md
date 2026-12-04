@@ -67,10 +67,11 @@ This is an early release. Known gaps:
   no fill cap, drip control or mop pad mount.
 - Electronics: the main board (charger, pack monitor, regulators, supervisor, motor drivers,
   sensing) is designed, checked against the parts' datasheets, placed and routed on six copper
-  layers, except for 5 signal connections that are still open; KiCad's check shows 0 errors
-  and no manufacturing files exist yet (`pcb/board/README.md`). The pack board is laid out and
-  routed, with its order files in `pcb/pack/fab/`. The camera board is not laid out. Nothing is
-  built or tested. The rest is a proposal (`docs/ELECTRONICS.md`). No firmware exists.
+  layers; KiCad's check shows no open connection and no error, and its order files are in
+  `pcb/board/fab/`. It has not been ordered: `pcb/board/README.md` lists what must be checked
+  first (filled and capped vias, the stackup on the order form, part rotations). The pack board
+  is laid out and routed, with its order files in `pcb/pack/fab/`. The camera board is not laid
+  out. Nothing is built or tested. The rest is a proposal (`docs/ELECTRONICS.md`). No firmware exists.
 
 The roadmap and the performance targets, measured the way Vacuum Wars tests robot vacuums,
 are in `docs/ROADMAP.md`.
