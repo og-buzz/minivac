@@ -16,7 +16,7 @@ There is no schematic: atopile writes parts and nets straight into the board. `b
 
 Read in this order: `board/SPEC.md` (what the power side and the control side must do, the nets, the decisions taken, the pack's harness, what the firmware must do),
 `board/REVIEW-power.md` (the independent check against the manufacturers' datasheets and what was changed after it), `board/NOTES.md` (how the toolchain behaves).
-The pack board is laid out and has manufacturing files (`pack/fab/`); the camera board is not laid out. Nothing here has been built or bench-tested.
+The pack board is laid out and has manufacturing files (`pack/fab/`); so is the camera board (`camera/fab/`; 30 x 26 mm, two layers, parts on both sides, KiCad's check at 0 unconnected items and 0 errors; its outline and holes are provisional, see `camera/README.md` "Before ordering"). Nothing here has been built or bench-tested.
 
 ## Files
 
