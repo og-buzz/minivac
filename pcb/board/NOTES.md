@@ -1316,3 +1316,98 @@ Why each is open:
    TP16, J16's position) out of the front-left corner (stage 3's step 2, not done).
 5. Then `fab`, the pictures, the rebuild test, and the documents (README's order list and bring-up notes are already written for six
    layers).
+
+## Layout, stage 5: closing the open connections by hand (2026-12-04)
+
+Stage 4 left 10 open connections and no DRC error. Stage 5 worked connection by connection on that board (no fresh autorouter run
+on it): copper drawn by hand in the tables of `layout_route.py` (locked), the routed copper in the way taken out by the finisher's
+repair step, the displaced nets routed again by `finish`, and a state kept only when `check` showed no more open items than before.
+**Result: 5 open connections, 0 errors**; the manufacturing files, pictures and rebuild test were therefore not made (see the end
+of this section).
+
+### What closed each connection
+
+| Connection (stage 4) | How it was closed |
+|---|---|
+| AON_BST (U1.6 - R1.1) | Tables: pin 6 to a 0.45/0.2 via in the 0.83 mm gap between U1's right pin row and L1's SW pad (0.22 mm to the pad), on In2 down past the SW copper to a second via, up to R1 pad 1 on top. AON_SS (pin 7), whose routed via stood there, moved to a via of its own in the same gap, above the BST via, with a hand-drawn bottom run to its routed rest. |
+| AON_FB (R3.2 - FB) | Tables: a via beside R3 (underneath, pad 2), an In2 track below the 3.3 V regulator's VSYS vias to FB's escape via. The In3 +3V3_AON rail and the In2 VSYS strip leave only this way. |
+| CHG_BTST2 (C12.1 - U2.19) | Tables: NTC's (pin 16) and PROG's (pin 20) escapes redrawn (NTC's via 0.15 mm left and 0.1 mm up, PROG's 0.1 mm right and 0.4 mm up; `ESCAPE_REDRAWN` keeps the stored ones out), so that pin 19 goes straight up between the BATP and PROG vias to a via left of C8's BAT_IC pad, on In2 above C8's ground via to a via above C12, down to C12 pad 1. The SW2 link to C12 stays as it was. |
+| CHG_ILIM (U2.17 - divider) | Tables: pin 17 straight up between the NTC and BATP vias to a via below C8's ground pad. From that via to the ILIM divider (R8, R9, 10 mm west) a path found by a rip-up search (see below), stored in `layout_routed.json`: In2 under the pin row and round the PROG via, west above BTST2's In2 link, then top and bottom to the divider. It took the spot of the ground via of C8's and C10's pour island, which got a via of its own in the tables. |
+| CHG_INT (two routed pieces) | The finisher's free pass joined them (first run of this stage). |
+| CHG_PROG (opened by the moved escape) | An In3 path from the moved via under the charger to PROG's routed rest (no other net touched), stored in `layout_routed.json`. |
+| V5_BST, ENC_R_B, MUX7_SCL, MUX_RST, SWDIO | **Still open**, see below. |
+
+Parts moved: none. Via in a pad: none (the rules still keep vias off pads). No design rule, check or exclusion was changed; no
+track on In1 or In4; `netlist.md` read back from the board is identical to commit 3180807's. The VMOT strip on In4 has the same
+30 vias of other nets in it as in stage 4 (none of them moved, none added). Measured again across the strip's fill through each of
+those vias (the shorter of the two directions, sampled every 0.01 mm): narrowest 2.47 mm (ground via at 137.32, 106.70), 2.48 mm
+(BUZZ, 137.31, 108.29), 2.76 mm (ground, 157.26, 97.53), 2.82 mm (LED_STAT, 157.40, 95.75), against 3.1 mm drawn: the same vias
+as stage 4 reported, reported again, not fixed (no re-routed net of this stage passed there).
+
+### Placement at the regulators (asked for, not possible here)
+
+TI's layout for the TPS62933 puts the bootstrap parts on the IC's side at BST/SW and the divider at FB. Measured on the board:
+- U1: on top, right of R1 there is 1.39 mm between R1's box and C5's (an 0603 box here is 1.47 x 2.93 mm, plus the 0.2 mm gap),
+  left of it 1.12 mm; L1's pad is 0.83 mm from U1's pins; underneath, the sounder's 12 x 12 mm body covers the whole area.
+- U15: on top, L3's pad is 0.73 mm from the pins; above U15 the free area is about 1.3 x 2.3 mm between L3, R82 and H4's screw
+  keep-out; underneath, R109 already sits under pin 6 (its pad 0.54 mm from the pin) and C80 under U15's lower half: what is missing
+  there is a spot for the via, not a better place for the parts.
+So R1, C1, R3, R109 and C80 stayed where they are.
+
+### The rip-up search (scratch tool, not in the repository)
+
+The finisher rips routed copper only within 2.5 to 4 mm of a connection's ends and starts from the pad of the open item, so it did
+not use a via drawn in the tables as a start (CHG_ILIM and CHG_PROG: "no path"). A scratch script (outside the repository) built on
+`layout_finish.py` (`Grid`, `obstacles`, `astar`, `conflicts`) searched from the drawn via, through other nets' routed copper anywhere
+in the box at a cost per cell, listed the nets it would displace, and when that list was acceptable took them out of
+`layout_routed.json` and stored the path there. PROG: no net displaced; ILIM: one ground via. The routes are plain stored routes:
+`route` draws them again, nothing depends on the script. Its findings for the connections still open (number of other nets whose
+routed copper the cheapest way passes, at a high cost per cell): MUX_RST 14, ENC_R_B 8, SWDIO 19 (low cost), MUX7_SCL 9 to 11.
+
+### Tried and not kept
+
+- V5_BST through a via under U15's body (stage 4's probe): it closes V5_BST, but VIS_EN (pin 2) then has no way out under the body;
+  sent right past pin 1 to a via below U15 and back north on In2 and the top layer, it cuts FLOW_CS (underneath), ENC_R_A
+  (underneath), +3V3_SNS and SPI_MOSI (In3) and a ground tie. After `finish` (6 rip-up passes) VIS_EN, FLOW_CS and ENC_R_A were
+  open: 11 in all, so the U15 change was taken out again and the stored routes restored to stage 4's before the next run.
+- ILIM on the bottom layer only: closes ILIM but its only way takes the via spot of the BATP filter capacitor C10 (no other spot
+  for that via): 6 open, not kept; the In2 way above was kept instead.
+- A Freerouting run of 30 passes on a scratch copy (fresh from the pre-routed board of stage 4, 2 threads, 59 minutes): unrouted
+  after passes 1 to 30: 102, 87, 79, 70, 65, 50, 55, 50, 50, 50, 49, 46, 40, 39, 38, 36, 36, 35, 35, 35, 36, 37, 29, 29, 35, 32, 33,
+  29, 35, 34 (stage 4's 20 passes ended at 41). Its result, with this stage's tables, through `finish` (stage-4 settings):
+  18 open before the finisher's free passes, 6 after them, 5 after its rip-up passes (stopped during the sixth); then PROG's In3
+  path as above and a ground via tie at J3 pad 1 (a starved thermal there): **4 open (CHG_ILIM, MUX7_SCL, V5_BST, ENC_R_B), 0
+  errors** -- it routes MUX_RST and SWDIO, which the hand-finished board does not. NOT adopted: it replaces every routed track
+  of the board, and its vias in the VMOT strip on In4 leave less copper than stage 4's (33 vias of other nets in the strip
+  instead of 30; narrowest copper across the strip through one of them 2.18 mm at BUMP_L's via (138.18, 105.21) against 2.47 mm on
+  the kept board, same measurement). That trade (one connection less open against a narrower 2 A neck) is the owner's to make;
+  the run's files were in the session's scratch folder only.
+
+### Open connections (stage 5)
+
+From KiCad's DRC on a copy with unique UUIDs; board millimetres, KiCad's Y down.
+
+```
+ENC_R_B:  U12.57 (148.25,86.83) escape stub - R61.2 (169.56,88.57)
+MUX7_SCL: TP16.1 (117.86,77.47) - U9.20 (139.86,84.97)
+MUX_RST:  U12.33 (154.18,96.25) escape via (157.45,96.40) - track (141.45,82.32) on In2
+SWDIO:    J16.2 (121.08,79.53) - U12.45 (154.18,90.25) escape via (155.65,90.25)
+V5_BST:   U15.6 (167.86,84.05) - R109.1 (168.15,83.60) underneath
+```
+
+Why each is still open:
+- V5_BST: the only spot for its via is under U15's body, which is VIS_EN's only way out (above). The corridor east and north of
+  U15 (VIS_EN, FLOW_CS, ENC_R_A, ENC_R_B, CHG_STAT, the In3 sensor lines) is full on all four signal layers.
+- ENC_R_B: from U12's top row east to R61 it has to pass the same corridor at U15 (its cheapest way passes eight other nets).
+- MUX_RST, SWDIO: across U12's ring and the front-left corner; every way passes the routed copper of many other nets.
+- MUX7_SCL: from U9's pin 20 (no escape room in stage 3 or 4) to TP16 in the front-left corner, across the +3V3_AON rail to J16
+  on top and the sensor lines on the inner layers.
+
+### What I would try next (stage 5)
+
+1. The U15 corridor as one hand-drawn group: V5_BST under the body, VIS_EN out to the right as above, then FLOW_CS, ENC_R_A and
+   ENC_R_B drawn by hand too (each needs a new way round U15, R109/C80 underneath and the VSYS input copper), before `finish`.
+2. The front-left corner (MUX7_SCL, SWDIO, MUX_RST): move TP16 (MUX7_SCL's test pad) next to U9 and J16 (the Tag-Connect) nearer
+   U12 through FIXED entries, which frees the corner; each move needs the placement diff checked (the greedy placer moves the
+   parts placed after it) and the +3V3_AON rail pre-route to J16 redone.
+3. Then `fab`, the pictures, the rebuild test and the documents, as stage 4's list says.
