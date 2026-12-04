@@ -270,6 +270,10 @@ via("CHG_INT", P(U2, 21, 0.0, 0.7), 0.45, 0.2)
 # would pass 0.15 mm from the VBUS copper) to a tented via between the VBUS and PMID copper.
 track("CHG_STAT", "B", 0.15, P(U2, 1), P(U2, 1, 0.35, 0.65))
 via("CHG_STAT", P(U2, 1, 0.35, 0.65), 0.45, 0.2)
+# (stage 4) CHG_BTST1 (pin 4) to its capacitor C11 underneath: down between REGN (pin 5) and the VBUS copper of pins 2/3 and C27, left
+# above C17 and down to C11's BTST pad. The grid router could not find it because it treats the VBUS pour's outline as fixed copper;
+# KiCad's fill gives way to the track (checked with the DRC: no clearance error).
+track("CHG_BTST1", "B", 0.15, P(U2, 4), P(U2, 4, -0.1, 0.45), P(U2, 4, -0.1, 2.5), P("chg.cbtst1", 1, 0.0, -1.15), P("chg.cbtst1", 1))
 # (stage 3) ground of C21 (third SYS 10 uF, on top among the VSYS and PMID pours) and of C27 (VBUS 0.1 uF, 0402 beside U2): each
 # had its ground pad on a pour island with no via. C21: a via above its ground pad, between the two switch-node pours on In2, into the
 # bottom ground and the In1 plane, and a tie on top. C27: a via at its ground pad (below the corner pin STAT, left of the PMID pour).
