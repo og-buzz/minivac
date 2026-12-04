@@ -265,13 +265,20 @@ track("CHG_SW2", "In2", 0.5, (164.85, 108.3), (164.4, 107.65), P("chg.cbtst2", 2
 # 0.8) so that the via clears it on In2. The rest is routed from the via.
 track("CHG_INT", "B", 0.15, P(U2, 21, 0.0, 0.2), P(U2, 21, 0.0, 0.7))
 via("CHG_INT", P(U2, 21, 0.0, 0.7), 0.45, 0.2)
+# (stage 4) CHG_STAT (corner pin 1) had no way out: the VBUS copper of pins 2/3 0.15 mm to its left, PMID to its right and C27's ground
+# via below. With that via moved, a diagonal stub (the escape search only tries straight-then-sideways stubs, whose straight part
+# would pass 0.15 mm from the VBUS copper) to a tented via between the VBUS and PMID copper.
+track("CHG_STAT", "B", 0.15, P(U2, 1), P(U2, 1, 0.35, 0.65))
+via("CHG_STAT", P(U2, 1, 0.35, 0.65), 0.45, 0.2)
 # (stage 3) ground of C21 (third SYS 10 uF, on top among the VSYS and PMID pours) and of C27 (VBUS 0.1 uF, 0402 beside U2): each
 # had its ground pad on a pour island with no via. C21: a via above its ground pad, between the two switch-node pours on In2, into the
 # bottom ground and the In1 plane, and a tie on top. C27: a via at its ground pad (below the corner pin STAT, left of the PMID pour).
 via("GND", (173.0, 107.75))
 track("GND", "F", 0.4, (173.0, 107.75), P("chg.csys3", 2, 0.0, -0.45))
-via("GND", (167.1, 111.85))
-track("GND", "B", 0.3, (167.1, 111.85), P("chg.cvbus_hf", 2))
+# (stage 4) C27's ground via 0.5 mm further right and down (it stood in the only way out of the corner pin STAT, pin 1, which now
+# escapes straight down between the VBUS and PMID copper)
+via("GND", (167.35, 112.3))
+track("GND", "B", 0.3, (167.35, 112.3), P("chg.cvbus_hf", 2))
 # the first SYS 10 uF's ground pad (C19.2): its pour island lost its via to the SW2 copper; a via between the SW2 via field and
 # C19, left of XF2's VSYS pad on top, and a tie (on In2 it stands in the SW2 pour's via field, where the current already divides)
 via("GND", (171.8, 104.25))

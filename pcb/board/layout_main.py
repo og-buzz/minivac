@@ -1510,7 +1510,8 @@ def finish():
     import layout_finish as F
     power = {n for c in NETCLASSES if c[0] in ("PWR_5A", "PWR_3A", "RAIL_2A", "MOTOR_1A") for n in c[5]}
     rail = {n for c in NETCLASSES if c[0] == "RAIL_2A" for n in c[5]}
-    widths = [(0.8, 6.0)]      # (RAIL_2A width, search margin) of the free pass; the rip-up passes use 0.4 mm
+    widths = [(0.8, 6.0), (0.8, 12.0)]   # (RAIL_2A width, search margin) of the free passes (stage 4: a second, wider search for
+                                         # the connections that need a detour); the rip-up passes use 0.4 mm
     # repair: routed (stored) tracks and vias that DRC finds too close to other copper are taken out of layout_routed.json, so that
     # the grid router routes their connections again (after a change of the drawn copper, for example). Done before the passes and
     # inside each, so that every state measured (and the one kept) is free of such conflicts.
@@ -1563,7 +1564,8 @@ def finish():
         return board, tmpd, base, js, len(dd["unconnected_items"]) - len(gnd), len(gnd)
 
     allnets = None
-    n_rip = int(os.environ.get("FINISH_RIP_PASSES", "8"))       # FINISH_RIP_PASSES=0: repair, one free pass, ground, tidy
+    n_rip = int(os.environ.get("FINISH_RIP_PASSES", "8"))       # FINISH_RIP_PASSES=0: repair, the free passes, ground, tidy
+    F.RIP_NETS = int(os.environ.get("FINISH_RIP_NETS", str(F.RIP_NETS)))   # (stage 4) victims a rip-up may take out (default 1)
     passes = [(wr, m, False) for wr, m in widths] + [(0.4, 8.0, True)] * n_rip
     best, best_n, stale = None, None, 0
     for attempt, (wr, F.MARGIN, rip) in enumerate(passes):

@@ -283,7 +283,7 @@
 	)
 	(model "${KIPRJMOD}/../../parts/JST_S2B_PH_K_S_LF__SN/CONN-TH_HR-PH2.0-WI-2P.step"
 		(offset
-			(xyz 0 2.42 0)
+			(xyz 0 0 0)
 		)
 		(scale
 			(xyz 1 1 1)
