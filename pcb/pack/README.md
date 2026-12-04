@@ -123,7 +123,7 @@ temperature rerating curve falling from about 110 % at -40 C to about 80 % at +1
 ## Current
 
 Current path. Positive line: `B+` pad, `PACK+` (bottom-layer zone along the top of the board, top-layer zones at both ends of it), holder XF1 with the
-fuse, `OUT+` (zones on both layers), `OUT+` pad. Negative line: `OUT-` pad, `OUT-` (zones on both layers under the fuse, stitched with 26 vias),
+fuse, `OUT+` (zones on both layers), `OUT+` pad. Negative line: `OUT-` pad, `OUT-` (zones on both layers under the fuse, joined by 27 vias),
 Q1 (CHG), `PROT_FET_MID` (the two drain pads and a top zone between them), Q2 (DSG), `PROT_SNS_OUT` (a top-layer bridge), sense resistor R14, `PACK-` (top
 zone with a bottom-layer mirror, 4 vias), `B-` pad. The protector's supply (R17, R5) hangs on `PACK+` before the fuse.
 
@@ -150,7 +150,7 @@ part's own terminals (R14's terminals are 3.18 mm wide, each MOSFET has three 0.
 figure overstates the rise. The `PACK+` section is the one long neck (about 5 mm long under the sense pads).
 
 **Copper weight: 1 oz.** At the 5 A design point no neck rises more than about 7 C. In the 20 A fault the longest neck (`PACK+`) reaches about 80 C above
-ambient at steady state, under the glass temperature of FR-4 for a one-minute fault; the short bridges' figures are pessimistic, as above. 2 oz copper would cut
+ambient at steady state (105 to 125 C at 25 to 45 C ambient), below the glass temperature of standard FR-4 (about 130 to 140 C) for a one-minute fault; the short bridges' figures are pessimistic, as above. 2 oz copper would cut
 the 20 A figures to about a third (`PACK+` about 26 C), at extra cost; it would also need vias with 0.25 mm annular ring (JLCPCB's figure for 2 oz), so
 0.8 / 0.3 mm instead of 0.6 / 0.3 mm. Not chosen.
 
@@ -167,7 +167,7 @@ Rules quoted from 12.1 "Layout Guidelines" and how they are met:
   U1's ground pins and all its capacitors and resistors to `PACK-` sit on a quiet ground: a top-layer zone under U1 and a bottom-layer zone under the
   filters and U1, joined to the power `PACK-` at one point, the `B-` pad, by one 0.5 mm track, as Figure 12-1 says: "Connect the bottom device ground at BAT-.
   Use BAT- as the mutual point to connect high and low current path." (The netlist has one `PACK-` net; the split is in the copper.)
-- "5. RGS should be placed near the FETs." R4 (DSG gate to source) sits 1.5 mm above Q2's source pins; R3 and the zener D2 (CHG gate to source) next to Q1's gate.
+- "5. RGS should be placed near the FETs." R4 (DSG gate to source) sits about 1.5 mm from Q2's source pins; R3 and the zener D2 (CHG gate to source) next to Q1's gate.
 - Items 4 and 6 are for stacked devices; not used here.
 Also asked for: the sense wiring runs above the current path and crosses no power copper; the Kelvin lines sit in the gap between R14's pads, where no
 current flows. Gate lines: CHG pin to Q1's gate about 6 mm (R1 with D1 in parallel, then the gate bus that also carries D2, R3 and `GC`);
