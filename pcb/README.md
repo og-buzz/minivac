@@ -10,13 +10,13 @@ This repository holds three KiCad 9 boards of the electronics (decided 2026-12-0
 
 The rest of this file and everything in `board/` is about the MAIN board: `board/layouts/default/default.kicad_pcb`. The parts and nets come from an atopile project (`board/`), the mechanical
 outline, the four mounting holes, the two holes round the lid bosses and the keep-out markings come from the mechanical CAD (`../cad/layout.py`) through `outline.py`.
-The main board holds 272 footprints (the four holes included) after the two functions left (not placed or routed; `board/place_new.py --repark` parks 73 of them inside the outline, besides the four holes, and 195 in a holding area behind the rear edge, because they still do not fit on one side: the courtyards add up to 4456 mm2 = 93.4 % of the board's area), with the four holes and 23 test pads.
+The main board holds 272 footprints (the four holes included): 84 on top, 184 underneath, with 23 test pads. Every part is placed inside the outline, and the board has six copper layers, all drawn (`board/layout_main.py`, `board/NOTES.md` "Layout, stage 5"). It is routed except for 5 signal connections; KiCad's design-rule check shows 5 unconnected items and 0 errors. There are no manufacturing files: `layout_main.py fab` refuses until the check shows none.
 The thermistor goes from the middle cell straight to the main board (it belongs to the charger).
 There is no schematic: atopile writes parts and nets straight into the board. `board/netlist.md` lists every part's pads and every net, generated from the board.
 
 Read in this order: `board/SPEC.md` (what the power side and the control side must do, the nets, the decisions taken, the pack's harness, what the firmware must do),
 `board/REVIEW-power.md` (the independent check against the manufacturers' datasheets and what was changed after it), `board/NOTES.md` (how the toolchain behaves).
-Nothing here has been built or bench-tested.
+The pack board is laid out and has manufacturing files (`pack/fab/`); the camera board is not laid out. Nothing here has been built or bench-tested.
 
 ## Files
 
@@ -24,6 +24,7 @@ Nothing here has been built or bench-tested.
   Touches nothing else (footprints, tracks and zones stay).
 - `board/`: the atopile project. `board/NOTES.md` is the working reference (how atopile behaves here, traps, picked parts). `board/parts/README.md` says where the part files come from and their licences.
 - `board/layouts/default/default.kicad_pcb`: the board. `default.kicad_pro` (minimal project file) and `fp-lib-table` sit next to it, so KiCad opens it as a project.
+- `board/layout_main.py` with `layout_route.py`, `layout_finish.py` and `layout_fab.py`: the layout (stackup, design rules, placement of every footprint on both sides, all copper, checks, pictures, manufacturing files); see `board/NOTES.md` "Layout" and `board/README.md`. The pictures in `board/` (`layout_top.png`, `layout_bottom.png`, `copper_1_top.png` to `copper_6_bottom.png`, `render_top.png`, `render_bottom.png`) show the board as it is now.
 - `board/place_new.py`: moves freshly added footprints from atopile's drop position (y = 0, off the board) into rows inside the outline at the rear edge, and what does not fit into rows behind the rear edge, outside the outline.
   Prints how many are inside and outside and the sum of the courtyard areas as a percentage of the board's area (connectors and parts over 4 mm tall listed apart). Not a layout; never moves a footprint that was placed by hand.
 - `board/outline.svg`, `outline.png`: picture of the board (outline, markings, footprints).
@@ -34,8 +35,10 @@ Nothing here has been built or bench-tested.
     cd pcb/board
     ato build                    # parts and nets into the board; works offline (every part is stored in board/parts/)
     python3 ../outline.py        # outline, markings, holes, aux origin  (after EVERY build: a build resets the aux origin)
-    python3 place_new.py         # only when new parts were added (--repark parks everything again)
+    python3 layout_main.py place # 6-layer stackup (stage 4), rules, every footprint's side and place (see board/NOTES.md "Layout")
+    python3 layout_main.py check # placement checks and DRC; `pictures` redraws layout_top.png and layout_bottom.png
     python3 readback.py          # rewrites board/netlist.md from the board
+    # place_new.py only parks footprints; since the layout it is not used (its --repark would undo the layout)
 
 `outline.py` prints each assertion (rear edge against the fan scroll, wing against the cell trays, outline against `R_UP_IN`, every lid and board boss against the copper, the mounting holes against every edge) and the board area. It stops with a message when the board file or one of the holes h1...h4 is missing (run `ato build` first).
 It finds its own drawings again through their UUIDs, listed in the board's title-block comment 9 (survives `ato build`), removes them and draws them anew,
@@ -99,7 +102,6 @@ The lid bosses at (50, +-50) pass through the board in the holes drawn round the
 
 ## Not decided
 
-- Schematic, final placement of components, routing, layer count and stack-up (atopile writes a 2-layer, 1.6 mm stackup).
-- Design rules (clearances, track widths) and any copper keep-out areas: the markings are drawings only.
+- The 5 signal connections that are still open (`board/NOTES.md`, "Open connections (stage 5)"), and so the manufacturing files and an order. There is no schematic. The board has 6 copper layers since stage 4 (JLCPCB's 6-layer 1.6 mm build with no stackup named, "No requirement"; stages 1 to 3 had 4 layers, JLC04161H-7628; `board/NOTES.md` "Layout, stage 4"); copper keep-out areas: the markings are still drawings only.
 - The exact fan-wire, jack and sensor positions on the board; only their axes and points are marked.
 - Board corner radii and edge treatment.

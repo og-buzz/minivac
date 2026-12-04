@@ -247,6 +247,31 @@ for s_ in (1, -1):
 line((CAM_NOTCH_X, -CAM_NOTCH_HW), (CAM_NOTCH_X, CAM_NOTCH_HW), EDGE)          # notch floor
 for hx, hy in BOSS_HOLES:                                             # holes round the lid bosses
     circle((hx, hy), HOLE_R, EDGE)
+# cut-outs over the deck's two wire slots (layout stage 2): the slots (cad/layout.py WIRE_X0..X1, |Y| WIRE_Y0..Y1) lie under the
+# board, so the motor and floor-sensor leads that come up through them would meet the board's underside 6 mm higher. Each cut-out
+# is the slot grown by SLOT_CUT_MARGIN on every side, corners rounded with SLOT_CUT_R (a routed inside corner needs a radius).
+SLOT_CUT_MARGIN = 0.3   # mm: covers the board's position tolerance on its bosses; the leads are no wider than the deck's slot
+SLOT_CUT_R = 1.0        # mm
+for s_ in (1, -1):
+    xa, xb = L.WIRE_X0 - SLOT_CUT_MARGIN, L.WIRE_X1 + SLOT_CUT_MARGIN
+    ya, yb = s_ * (L.WIRE_Y0 - SLOT_CUT_MARGIN), s_ * (L.WIRE_Y1 + SLOT_CUT_MARGIN)
+    y0c, y1c = min(ya, yb), max(ya, yb)
+    r_ = SLOT_CUT_R
+    line((xa + r_, y0c), (xb - r_, y0c), EDGE)
+    line((xb, y0c + r_), (xb, y1c - r_), EDGE)
+    line((xb - r_, y1c), (xa + r_, y1c), EDGE)
+    line((xa, y1c - r_), (xa, y0c + r_), EDGE)
+    k_ = r_ * (1 - 1 / sqrt(2))
+    for (cx_, cy_), (a_, m_, b_) in (
+            ((xa + r_, y0c + r_), ((xa + r_, y0c), (xa + k_, y0c + k_), (xa, y0c + r_))),
+            ((xb - r_, y0c + r_), ((xb, y0c + r_), (xb - k_, y0c + k_), (xb - r_, y0c))),
+            ((xb - r_, y1c - r_), ((xb - r_, y1c), (xb - k_, y1c - k_), (xb, y1c - r_))),
+            ((xa + r_, y1c - r_), ((xa, y1c - r_), (xa + k_, y1c - k_), (xa + r_, y1c)))):
+        arc(a_, m_, b_, EDGE)
+    check(f"wire-slot cut-out at |Y| {L.WIRE_Y0:g}..{L.WIRE_Y1:g} inside the outline, clear of the mounting holes",
+          all(in_board(x_, y_) and dist_to_outer_edge((x_, y_)) >= 2.0 for x_ in (xa, xb) for y_ in (y0c, y1c))
+          and min(hypot(max(xa - hx, 0, hx - xb), max(y0c - hy, 0, hy - y1c)) for hx, hy in L.PCB_BOSS) >= HOLE_EDGE_MIN,
+          f"X {xa:g}..{xb:g}, Y {y0c:g}..{y1c:g}, corner radius {r_:g}")
 
 # area: polygon of the straight-sided shape plus the circular segments of the arcs, minus the boss holes
 def seg_area(a0, a1, r):  # area between an arc and its chord, angles a0..a1 (deg)
@@ -259,8 +284,11 @@ n_pts = len(poly_pts)
 shoelace = abs(sum(poly_pts[i][0] * poly_pts[(i + 1) % n_pts][1] - poly_pts[(i + 1) % n_pts][0] * poly_pts[i][1]
                    for i in range(n_pts))) / 2
 area_outer = shoelace + 2 * seg_area(a_notch, a_wing, FRONT_R)
-area = area_outer - len(BOSS_HOLES) * pi * HOLE_R ** 2
-print(f"\nBoard area: {area:.1f} mm2  ({area / 100:.1f} cm2)  = outer outline {area_outer:.1f} minus {len(BOSS_HOLES)} boss holes of {pi * HOLE_R ** 2:.1f} each")
+cut_w, cut_h = L.WIRE_X1 - L.WIRE_X0 + 2 * SLOT_CUT_MARGIN, L.WIRE_Y1 - L.WIRE_Y0 + 2 * SLOT_CUT_MARGIN
+cut_area = cut_w * cut_h - (4 - pi) * SLOT_CUT_R ** 2
+area = area_outer - len(BOSS_HOLES) * pi * HOLE_R ** 2 - 2 * cut_area
+print(f"\nBoard area: {area:.1f} mm2  ({area / 100:.1f} cm2)  = outer outline {area_outer:.1f} minus {len(BOSS_HOLES)} boss holes of {pi * HOLE_R ** 2:.1f} each"
+      f" and 2 wire-slot cut-outs of {cut_area:.1f} ({cut_w:g} x {cut_h:g} mm)")
 
 # ------------------------------------------------------------ erase the earlier run's drawings
 tb = board.GetTitleBlock()

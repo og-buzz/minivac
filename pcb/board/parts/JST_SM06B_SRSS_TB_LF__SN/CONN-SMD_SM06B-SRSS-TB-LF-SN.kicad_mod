@@ -160,7 +160,7 @@
 	)
 	(model "${KIPRJMOD}/../../parts/JST_SM06B_SRSS_TB_LF__SN/CONN-SMD_SR1.00-WS-6P.step"
 		(offset
-			(xyz 0 0 -0)
+			(xyz -2.5 0 0)
 		)
 		(scale
 			(xyz 1 1 1)

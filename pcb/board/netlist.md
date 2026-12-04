@@ -1429,8 +1429,8 @@
 ### J18
 
 - atopile address: `vf.j_fanpwr`
-- part: JST B2P-VH(LF)(SN)
-- footprint library / name: `JST_B2P_VH_LF__SN` / `CONN-TH_B2P-VH-LF-SN`
+- part: JST S2P-VH(LF)(SN)
+- footprint library / name: `JST_S2P_VH_LF__SN` / `JST_VH_S2P-VH_1x02_P3.96mm_Horizontal`
 
 | pad | net |
 |---|---|
@@ -1441,7 +1441,7 @@
 
 - atopile address: `vf.j_fansig`
 - part: JST B3B-XH-A(LF)(SN)
-- footprint library / name: `JST_B3B_XH_A_LF__SN` / `CONN-TH_3P-P2.50_A2501WV2-3P`
+- footprint library / name: `JST_B3B_XH_A_LF__SN` / `JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical`
 
 | pad | net |
 |---|---|
@@ -1508,18 +1508,16 @@
 
 - atopile address: `chg.q1`
 - part: Texas Instruments CSD17575Q3
-- footprint library / name: `Texas_Instruments_CSD17575Q3` / `VSON-CLIP-8_L3.3-W3.3-P0.65-BL`
+- footprint library / name: `Texas_Instruments_CSD17575Q3` / `VSON-8_3.3x3.3mm_P0.65mm_NexFET`
 
 | pad | net |
 |---|---|
+|  | (none) |
 | 1 | CHG_BAT_IC |
 | 2 | CHG_BAT_IC |
 | 3 | CHG_BAT_IC |
 | 4 | CHG_SDRV |
 | 5 | BAT |
-| 6 | BAT |
-| 7 | BAT |
-| 8 | BAT |
 
 ### Q4
 
@@ -3373,7 +3371,7 @@
 
 ### BAT
 
-9 pads: Q1.5 Q1.6 Q1.7 Q1.8 Q1.8 R6.2 R17.1 R20.2 TP3.1
+5 pads: Q1.5 R6.2 R17.1 R20.2 TP3.1
 
 ### BUMP_L
 

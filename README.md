@@ -65,9 +65,12 @@ This is an early release. Known gaps:
 - The bumper has no return springs or sensors yet, and it covers the front only: it does
   not sense a hit from the side, or anything lower than 14 mm or above 50 mm. The tank has
   no fill cap, drip control or mop pad mount.
-- Electronics: the power side of the main board (pack protection, charger, pack monitor,
-  3.3 V rails) is designed and checked against the parts' datasheets, but not laid out
-  (`pcb/`). The rest is a proposal (`docs/ELECTRONICS.md`). No firmware exists.
+- Electronics: the main board (charger, pack monitor, regulators, supervisor, motor drivers,
+  sensing) is designed, checked against the parts' datasheets, placed and routed on six copper
+  layers, except for 5 signal connections that are still open; KiCad's check shows 0 errors
+  and no manufacturing files exist yet (`pcb/board/README.md`). The pack board is laid out and
+  routed, with its order files in `pcb/pack/fab/`. The camera board is not laid out. Nothing is
+  built or tested. The rest is a proposal (`docs/ELECTRONICS.md`). No firmware exists.
 
 The roadmap and the performance targets, measured the way Vacuum Wars tests robot vacuums,
 are in `docs/ROADMAP.md`.

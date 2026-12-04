@@ -24,7 +24,7 @@ The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netli
 | Diodes Incorporated DFLS130L-7 | C110493 | Schottky Diodes, footprint POWERDI-123_L2.8-W1.8-LS3.7-RD | 2 | $0.2572 (from 5) | $0.2572 (5+) | 6,220 |  |
 | Everlight Elec 19-217/GHC-YR1S2/3T | C72043 | Everlight Elec 19-217/GHC-YR1S2/3T, footprint LED0603-RD | 1 | - | - | not found | ? |
 | Hubei KENTO Elec KT-0603R | C2286 | LED Indication - Discrete, footprint LED-SMD_L1.6-W0.8-R-RD | 1 | $0.0078 (from 100) | $0.0078 (100+) | 5,177,900 |  |
-| JST B2P-VH(LF)(SN) | C160315 | Wire to Board Connector, 10A, footprint CONN-TH_B2P-VH-LF-SN | 1 | $0.0560 (from 10) | $0.0560 (10+) | 170,870 |  |
+| JST S2P-VH(LF)(SN) | C160355 | Wire to Board Connector, 10A, side entry (right angle), fan power J18; replaced the top-entry B2P-VH(LF)(SN) (C160315) in layout stage 2, 2026-12-04, because the mated top-entry plug stood 16.5 mm in a 12.3 mm bay; footprint: stock KiCad JST_VH_S2P-VH_1x02_P3.96mm_Horizontal. Stock from the part search of `ato create part` on 2026-12-04; price not looked up | 1 | not looked up | not looked up | 5,406 |  |
 | JST B3B-XH-A(LF)(SN) | C144394 | Wire to Board Connector, 3A, footprint CONN-TH_3P-P2.50_A2501WV2-3P | 1 | $0.0484 (from 10) | $0.0484 (10+) | 49,140 |  |
 | JST BM03B-SRSS-TB(LF)(SN) | C160389 | Wire to Board Connector, 1A, footprint CONN-SMD-3P-P1.00_BM03B-SRSS-TB-LF-SN | 2 | $0.2104 (from 5) | $0.2104 (5+) | 7,040 |  |
 | JST BM04B-SRSS-TB(LF)(SN) | C160390 | Wire to Board Connector, 1A, footprint JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical | 4 | $0.3129 (from 5) | $0.3129 (5+) | 0 | OUT |
