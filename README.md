@@ -84,10 +84,11 @@ are in `docs/ROADMAP.md`.
 | `cad/parts/` | One Python generator per printed part; `refs.py` holds stand-ins for bought parts |
 | `cad/build.py` | Builds every part, assembles them, checks for clashes, writes pictures |
 | `cad/plan.py` | Draws both levels from above out of `layout.py` |
-| `cad/out/` | Built files: a STEP and a 3MF per part, the assembly as STEP, pictures and sections |
+| `cad/out/` | Built files: a STEP per part, the assembly as STEP, pictures and sections |
+| `prints/` | The 3MF files to print, one per part, with `prints/README.md` (parts, quantities, materials, orientation); the fit-test pieces are in `prints/fit-tests/` |
 | `pcb/` | The three circuit boards (main, pack, camera): atopile source, the KiCad boards, the datasheet reviews, and `pcb/BOM.md` with stock and prices. See `pcb/README.md` |
 | `docs/PROTOTYPE.md` | The prototype plan: what to build in which order, and the test that ends each step |
-| `docs/prototype-fit-tests.md`, `cad/coupons.py`, `cad/out/coupons/` | Five small pieces to print first, to try the real inserts, magnets, motors and rod in |
+| `docs/prototype-fit-tests.md`, `cad/coupons.py`, `prints/fit-tests/` | Five small pieces to print first, to try the real inserts, magnets, motors and rod in |
 | `docs/prototype-shopping.md` | What to buy for each step, with sources and the prices seen, and where real products differ from what the design assumed |
 | `docs/BOM.md` | Bill of materials: printed parts, hardware, motors, battery, electronics |
 | `docs/ROADMAP.md` | Performance criteria and roadmap |
@@ -98,7 +99,7 @@ are in `docs/ROADMAP.md`.
 
 ## Using the CAD
 
-To print, take the 3MF or STEP files from `cad/out/`; `docs/BOM.md` lists materials and
+To print, take the 3MF files from `prints/` (STEP files are in `cad/out/`); `prints/README.md` and `docs/BOM.md` list materials and
 print orientation.
 
 To change the design, edit `cad/layout.py`, check it with `python3 cad/layout.py`, and

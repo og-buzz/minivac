@@ -3,7 +3,7 @@
 
   python3 cad/build.py [--only name[,name]] [--no-pictures]
 
-Per part: build/<name>.json, build/<name>.sc, out/<name>.step, out/<name>.3mf (not refs).
+Per part: build/<name>.json, build/<name>.sc, out/<name>.step, and prints/<name>.3mf at the top of the repository (not refs).
 Assembly: out/minivac_assembly.sc/.step, out/interference.json, out/*.png.
 With --only, just those parts are rebuilt on their own; the assembly still uses
 every part whose build/<name>.json exists and built (.sc present).
@@ -15,6 +15,7 @@ CAD = os.path.dirname(os.path.abspath(__file__))
 PARTS = os.path.join(CAD, "parts")
 BUILD = os.path.join(CAD, "build")
 OUT = os.path.join(CAD, "out")
+PRINTS = os.path.join(os.path.dirname(CAD), "prints")
 CLI = "solidcraft-cli"
 ORDER = ["base", "top", "lid", "impeller", "cup", "vortextube", "filtercandle", "baffle", "wheel", "motorcap",
          "roll", "rollhub", "guard", "glide", "tank", "bumper", "refs"]
@@ -79,7 +80,7 @@ def build_part(name, skipped):
         os.remove(sc)
     args = ["run", f"build/{name}.json", "--save", f"build/{name}.sc", "--out", f"out/{name}.step"]
     if name != "refs":
-        args += ["--out", f"out/{name}.3mf"]
+        args += ["--out", os.path.join(PRINTS, name + ".3mf")]
     rc, text = cli(args)
     if rc != 0 or not os.path.exists(sc):
         skipped[name] = "build failed: " + err_tail(text)
@@ -278,6 +279,7 @@ def main():
     a = ap.parse_args()
     os.makedirs(BUILD, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
+    os.makedirs(PRINTS, exist_ok=True)
     names = part_names()
     want = names
     if a.only:

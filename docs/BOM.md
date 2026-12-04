@@ -6,7 +6,7 @@ follows the proposal in `ELECTRONICS.md` and is not final.
 
 ## Printed parts
 
-| Part | File in `cad/out/` | Qty | Material | Volume each, cm³ | Mass each if solid, g | Prints on |
+| Part | File in `prints/` | Qty | Material | Volume each, cm³ | Mass each if solid, g | Prints on |
 |---|---|---|---|---|---|---|
 | Base | `base.3mf` | 1 | PETG | 113.2 | 142 | underside |
 | Top | `top.3mf` | 1 | PLA or PETG | 74.1 | 93 | underside |

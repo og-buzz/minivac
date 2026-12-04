@@ -4,7 +4,7 @@ Five small pieces to print before the body. Each one holds a real bought part, o
 part, against the numbers in `cad/layout.py`, so that a wrong fit number is found on a few grams
 of plastic and not on 400 cm³ of body.
 
-Files are in `cad/out/coupons/`: `<name>.3mf` and `<name>.step` for printing, `<name>.png` (iso
+The 3MF files to print are in `prints/fit-tests/`. `cad/out/coupons/` holds `<name>.step`, `<name>.png` (iso
 view) with `<name>_top.png` and `<name>_bottom.png` to look at. All five lie flat on Z = 0 in the
 orientation to print them: do not rotate them in the slicer. None needs supports or a raft. Use a
 0.4 mm nozzle, and print with the same layer height, wall count and infill that the real part will
@@ -48,7 +48,7 @@ as many small dots at its left end as its number.
 |---|---|---|---|---|---|---|
 | 1 (1 dot) | Heat-set insert hole in a free-standing round boss of 8.4 mm diameter and 9 mm height | 3.8, 4.0, **4.2**, 4.4 | 4.2 | 8.0 | M3 heat-set insert (4 mm long, 4.6 to 5.0 mm outside diameter), then an M3 × 8 screw | `INSERT_D` (boss: `INSERT_BOSS_D`, depth: `INSERT_DEPTH`) |
 | 2 (2 dots) | Magnet pocket, open upward | 6.0, 6.1, **6.2**, 6.3 | 6.2 | 2.2 | disc magnet 6 × 2 mm | `MAG_D` (depth: `MAG_DEPTH`) |
-| 3 (3 dots) | Hole for a glide's press-fit stem | 4.9, **5.0**, 5.1 | 5.0 | 5.5 | the stem of a printed glide (`cad/out/glide.3mf`, stem 5.1 mm) | `GLIDE_HOLE_D` (stem: `GLIDE_STEM_D`) |
+| 3 (3 dots) | Hole for a glide's press-fit stem | 4.9, **5.0**, 5.1 | 5.0 | 5.5 | the stem of a printed glide (`prints/glide.3mf`, stem 5.1 mm) | `GLIDE_HOLE_D` (stem: `GLIDE_STEM_D`) |
 | 4 (4 dots) | Hole for the tank's steel dowel pin | 4.1, **4.2**, 4.3 | 4.2 | 6.0 | steel dowel pin 4 × 12 mm | `DOWEL_HOLE_D` |
 | Seat | M3 countersunk screw seat as the lid has it | clearance hole 3.4, countersink 6.0 at 90°, 2.0 mm of plastic under the head, boss 8.4 with a 4.2 hole 8 deep under it | the whole seat | 8.0 | M3 heat-set insert and an M3 × 8 countersunk screw | `SCREW_D`, `CS_D`, `T_LID`, `INSERT_D`, `INSERT_DEPTH`, `INSERT_BOSS_D` |
 
@@ -139,7 +139,7 @@ Features from the top (Z = real Y − 20):
 | 2.5 to 0 | core | dia 8 | `ROLL_CORE_R` |
 | 0 to 16 | four fins, 1.0 thick, tangent to the core | out to 28 across at their tips (24.5 in this cut) | `ROLL_FIN_T`, `ROLL_FINS` |
 
-Try the real printed roll hub (`cad/out/rollhub.3mf`; hexagon 9.6 across flats, `HUB_AF`) in the
+Try the real printed roll hub (`prints/rollhub.3mf`; hexagon 9.6 across flats, `HUB_AF`) in the
 socket. Right: the hub goes in with a light push (TPU gives a little), seats against the socket
 floor, and turning the hub turns the roll end with only a small rocking play (the socket is 0.4 mm
 wider across the flats than the hub, so a few degrees of play are in the design); the collar sits
@@ -199,7 +199,7 @@ the Base has just behind it was cut off.
 
 The design value is the whole cradle as modelled. Try the real N20 gearmotor with encoder (its
 gearbox is 10 wide and 12 high; the can is round, 12 mm), the real printed motor cap
-(`cad/out/motorcap.3mf`) and a real printed wheel (`cad/out/wheel.3mf`). First push two inserts
+(`prints/motorcap.3mf`) and a real printed wheel (`prints/wheel.3mf`). First push two inserts
 into the cap-boss holes, as in the insert row. Then drop the motor into the channel from above,
 shaft first through the U slot, with its flat shaft face towards the front plate. Right: the motor
 drops in by its own weight or with a light push, lies flat on the channel floor with no side to
