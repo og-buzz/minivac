@@ -10,7 +10,7 @@ This repository holds three KiCad 9 boards of the electronics (decided 2026-12-0
 
 The rest of this file and everything in `board/` is about the MAIN board: `board/layouts/default/default.kicad_pcb`. The parts and nets come from an atopile project (`board/`), the mechanical
 outline, the four mounting holes, the two holes round the lid bosses and the keep-out markings come from the mechanical CAD (`../cad/layout.py`) through `outline.py`.
-The main board holds 272 footprints (the four holes included): 84 on top, 184 underneath, with 23 test pads. Every part is placed inside the outline, and the board has six copper layers, all drawn (`board/layout_main.py`, `board/NOTES.md` "Layout, stage 5"). It is routed except for 5 signal connections; KiCad's design-rule check shows 5 unconnected items and 0 errors. There are no manufacturing files: `layout_main.py fab` refuses until the check shows none.
+The main board holds 270 footprints (the four holes included): 82 on top, 184 underneath, with 21 test pads. Every part is placed inside the outline, and the board has six copper layers, all drawn and routed (`board/layout_main.py`, `board/NOTES.md` "Layout, stage 6"): KiCad's design-rule check shows 0 unconnected items and 0 errors, and `board/fab/` holds the manufacturing files. To get there, layout stage 6 moved one supervisor pin (`MUX_RST`, pin 33 to pin 55) and took out the two test pads of the I2C switch's spare channel 7; 126 vias sit on pads, so the board must be ordered with filled and capped vias (`board/README.md`, "How to order", lists what is still to check before an order).
 The thermistor goes from the middle cell straight to the main board (it belongs to the charger).
 There is no schematic: atopile writes parts and nets straight into the board. `board/netlist.md` lists every part's pads and every net, generated from the board.
 
@@ -102,6 +102,6 @@ The lid bosses at (50, +-50) pass through the board in the holes drawn round the
 
 ## Not decided
 
-- The 5 signal connections that are still open (`board/NOTES.md`, "Open connections (stage 5)"), and so the manufacturing files and an order. There is no schematic. The board has 6 copper layers since stage 4 (JLCPCB's 6-layer 1.6 mm build with no stackup named, "No requirement"; stages 1 to 3 had 4 layers, JLC04161H-7628; `board/NOTES.md` "Layout, stage 4"); copper keep-out areas: the markings are still drawings only.
+- Whether and when to order: the board is routed and `board/fab/` exists, but the checks in `board/README.md` ("Before ordering") are open. There is no schematic. The board has 6 copper layers since stage 4 (JLCPCB's 6-layer 1.6 mm build with no stackup named, "No requirement"; stages 1 to 3 had 4 layers, JLC04161H-7628; `board/NOTES.md` "Layout, stage 4"); copper keep-out areas: the markings are still drawings only.
 - The exact fan-wire, jack and sensor positions on the board; only their axes and points are marked.
 - Board corner radii and edge treatment.

@@ -1473,6 +1473,28 @@ def check_copper(board, classes):
     print(f"   In4 strips under the supervisor, the charger's power stage or the regulators (courtyards): {len(bad4)}" +
           "".join("\n     " + t for t in bad4))
     res["in4_under"] = bad4
+    # (stage 6) vias on SMD pads (via in pad): the count, and the list in build/vias_on_pads.txt (README.md: the board is ordered
+    # with filled and capped vias). One on a pad of another net would be a short; KiCad's DRC reports that as well.
+    vip = vias_on_pads(board)
+    vset = {(r[3], r[4], r[5], r[6], r[7]) for r in vip}
+    inside = {(r[3], r[4], r[5], r[6], r[7]) for r in vip if r[9]}
+    foreign = [r for r in vip if r[2] != r[3]]
+    by_size = {}
+    for k in vset:
+        by_size[(k[3], k[4])] = by_size.get((k[3], k[4]), 0) + 1
+    out = os.path.join(HERE, "build", "vias_on_pads.txt")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w") as f:
+        for r in vip:
+            f.write(f"{r[0] + '.' + r[1]:10s} {r[3]:14s} {r[4]:8.3f} {r[5]:8.3f}  {r[6]:.2f}/{r[7]:.2f}  "
+                    f"{'centre in the pad' if r[9] else 'on the edge of the pad'}  {'drawn by the script (locked)' if r[8] else 'routed'}\n")
+    print(f"   vias on SMD pads: {len(vset)} vias touch {len(vip)} pads, all of their own net: {len(foreign) == 0}; {len(inside)} have their centre "
+          f"in the pad; by size " + ", ".join(f"{a_}/{b_}: {n}" for (a_, b_), n in sorted(by_size.items())) +
+          f"; {sum(1 for k in vset if any(r[8] for r in vip if (r[3], r[4], r[5], r[6], r[7]) == k))} drawn by the script and locked "
+          "(tables, escapes, pre-routes, ground ties: the drivers' thermal vias among them), the rest routed; list in build/vias_on_pads.txt")
+    for r in foreign:
+        print(f"     VIA ON A PAD OF ANOTHER NET: {r[3]} at {r[4]:.3f},{r[5]:.3f} on {r[0]}.{r[1]} ({r[2]})")
+    res["vias_on_pads"] = len(vset)
     # Kelvin pair: the BAT and PACK+ tracks from the shunt's pads to the filter resistors
     fps = {fp.GetFieldByName("atopile_address").GetText(): fp for fp in board.GetFootprints() if fp.HasFieldByName("atopile_address")}
     rs = fps.get("mon.rs")
@@ -1516,6 +1538,27 @@ def check_copper(board, classes):
         area += sum(mm(t.GetLength()) * mm(t.GetWidth()) for t in tracks if t.GetNetname() == net)
         print(f"   switch node {net}: about {area:.0f} mm2 of copper (pours and tracks, pads not counted)")
     return res
+
+
+def vias_on_pads(board):
+    """(stage 6) Vias whose copper touches an SMD pad: [(reference, pad, pad net, via net, x, y, diameter, drill, locked, centre in the
+    pad)], one entry per via and pad, sorted. Pads are taken by their bounding boxes."""
+    pads = []
+    for fp in board.GetFootprints():
+        for p in fp.Pads():
+            if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD:
+                bb = p.GetBoundingBox()
+                pads.append((fp.GetReference(), p.GetNumber(), p.GetNetname(), mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom())))
+    out = []
+    for t in board.GetTracks():
+        if t.GetClass() != "PCB_VIA":
+            continue
+        x, y, r = mm(t.GetPosition().x), mm(t.GetPosition().y), mm(t.GetWidth(pcbnew.F_Cu)) / 2
+        for ref, num, net, x0, y0, x1, y1 in pads:
+            if math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)) < r - 1e-6:
+                out.append((ref, num, net, t.GetNetname(), round(x, 3), round(y, 3), round(2 * r, 2), round(mm(t.GetDrillValue()), 2), t.IsLocked(),
+                            x0 <= x <= x1 and y0 <= y <= y1))
+    return sorted(out, key=lambda r_: ([int(s_) if s_.isdigit() else s_ for s_ in re.split(r"(\d+)", r_[0])], r_[1], r_[4], r_[5]))
 
 
 # ---------------------------------------------------------------------------------------------- ground stitching

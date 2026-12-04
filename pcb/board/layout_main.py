@@ -27,6 +27,8 @@ How placement works
      A spot is free when the part's box clears every placed box on that side by GAP, stays EDGE_MARGIN inside
      the outline and clears the keep-outs (mounting bosses, the wire slots, the plug zones of the connectors) and the
      fan-out bands round the fine-pitch ICs (ESCAPE; only their decoupling may go there).
+  3. HOLD (stage 6): a part of AUTO, or of neither table, named there takes the place given, at its own turn in that order
+     (not first, as a FIXED part does), so that the parts placed after it see the same board as before.
 Boxes: the courtyard where the footprint has one, else the footprint's own box (pads and drawings, no text)
 grown by NO_COURTYARD_GROW. Through-hole pads block the other side as well.
 """

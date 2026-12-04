@@ -7,6 +7,15 @@ resistors, 3.3 kΩ main I2C pull-ups, the switched 5 V rail). Every pad-to-net s
 taken from `netlist.md` (287 components, 214 nets), which was generated from the built board.
 Nothing in the design was changed by this review.
 
+**Note added 2026-12-04 (layout stage 6), not part of the review.** Two things this review describes have changed since:
+`MUX_RST` moved from pin 33 (PB13) to pin 55 (PD5) of the supervisor, and the two test pads of the I2C switch's spare channel 7
+(SD7/SC7, `MUX7_SDA`, `MUX7_SCL`) were taken out. Where the review names PB13 as MUX_RST's pin (finding 17, the pin table in 4.1, the
+paragraph on RESET in 4.4) it describes the board before that; the places are marked. By the review's own pin table the ROM bootloader
+does not drive or pull PD5, so on the new pin MUX_RST is held low in reset and in the bootloader by its 470 kΩ pull-down alone (before,
+the bootloader's pull-down on PB13 did the same besides). That consequence was drawn from the table below, not checked against ST's
+documents again. The pin table's rows 37, 42, 55 and 56 were already out of date (DBG_TX and DBG_RX moved to PA9 and PA10 after
+finding 10); `netlist.md` is the current pin list.
+
 Marks used throughout:
 
 - **[V]** verified in the manufacturer's document named (document number, section, table or figure).
@@ -70,7 +79,7 @@ NOTE = known and acceptable, or to be measured.
 | 14 | SHOULD | Option bytes: besides BOR_EN and IWDG_SW, decide IWDG_STOP / IWDG_STDBY. With a hardware watchdog running in Stop mode (factory value), a supervisor that sleeps in Stop to save the battery must wake to refresh it or be reset. In hardware mode the IWDG runs from reset; the bootloader sets its prescaler to the maximum, but the application must refresh it within its first timeout after reset. | RM0444 3.7.8 FLASH_OPTR bits 16…18, factory values [V]; AN2606 Table 112 (IWDG) [V]. | Add to the SPEC's manufacturing list: BOR_EN = 1 (levels are already 11 from the factory), IWDG_SW = 0, and a chosen IWDG_STOP. |
 | 15 | NOTE | XT30 polarity is **not** settled by AMASS's drawing (it carries no + / − marks). The stock KiCad footprint puts "+" silk beside pad 2 and "−" beside pad 1, which matches the netlist (J3.2 = PACK+, J3.1 = PACK−). Pitch (5.00 mm), locating holes (Ø1.0 at 11.00 mm, 10.00 mm behind the pins) match AMASS; the pin drill is 1.9 mm against AMASS's 1.7 mm. Rated 15 A, 30 A momentary. | AMASS XT30PW-M spec V1.2 [V]; footprint file. | Check the moulded marks on a real part and the pack lead with a meter (SPEC already requires the meter check). The footprint name says P2.50 but the geometry is 5.00 mm: harmless. |
 | 16 | NOTE | Tag-Connect pin order is right: 1 VCC, 2 SWDIO, 3 nRESET, 4 SWCLK, 5 GND, 6 SWO, and the stock footprint numbers its pads as Tag-Connect's drawing (1 bottom-left, 2 top-left, 5 bottom-right, 6 top-right). | TC2030-CTX connection table [V]; TC2030-IDC-NL-FP drawing (third-party copy) [V]. | None. Keep the drawing's keep-out (no tracks or vias, no paste). |
-| 17 | NOTE | The ROM bootloader (blank part) drives or pulls only pins that carry no motor input, fan throttle, rail enable, charger line or QON pull. Side effects: FLOW_CS driven high (0.57 mA into the unpowered flow board through 4.7 kΩ), TOF_INT pulled up (about 0.07 mA into the unpowered carrier), MOT_B_ISNS pulled up (0.1 V on IPROPI), LED off, MUX_RST pulled **down** (good). | AN2606 Rev 71 Table 112 [V]; part 2 table. | None. |
+| 17 | NOTE | The ROM bootloader (blank part) drives or pulls only pins that carry no motor input, fan throttle, rail enable, charger line or QON pull. Side effects: FLOW_CS driven high (0.57 mA into the unpowered flow board through 4.7 kΩ), TOF_INT pulled up (about 0.07 mA into the unpowered carrier), MOT_B_ISNS pulled up (0.1 V on IPROPI), LED off, MUX_RST pulled **down** (good) [since layout stage 6 MUX_RST is on PD5, which the bootloader leaves alone: note at the top]. | AN2606 Rev 71 Table 112 [V]; part 2 table. | None. |
 | 18 | NOTE | Stale or wrong comments: SPEC net table and `supervisor.ato` still say 100 kΩ for CC sense (fitted: 47 kΩ, R44/R45); `main.ato` gives the TCA9548A 10 pF / 7 pF (datasheet: 20 pF typ, 28 pF max on SDA/SCL); `vision_fan.ato` warns the fan VH header has "the same keying as J3" (J3 is now the XT30); `regulator_5v.ato` doubts the 6.8 µH inductor's Isat (it is 7.07 A typ at 40 % L drop, above the 5.8 A limit). | SCPS207H 5.5 [V]; Coilank APS table [V]; netlist. | Edit the comments. The main-bus rise time with 28 pF still passes (section 4.4). |
 | 19 | NOTE | LPS27HHW footprint has an 11th, centre pad (tied to GND). The package drawing shows a centre land, but the pin table lists only pins 1…10. | DocID032730 Table 2, Figure 27 [V]. | Ask ST, or solder it to copper on no net. Not a blocker. |
 | 20 | NOTE | A supervisor stuck in reset or in the bootloader cannot enter ship mode; the pack then drains at about 1.3 mA (in reset) or about 2.5…3 mA (in the bootloader, which runs at 60 MHz), i.e. 1…3 months to the protector's undervoltage. | Sections 4.1 and REVIEW-power.md 4.7 [E]. | None in hardware; production test must leave a programmed supervisor. |
@@ -125,7 +134,7 @@ bootloader on a blank part, AN2606 Rev 71 Table 112.
 | 30 | PB10 (FT_fa) | CHG_INT | GPIO in, EXTI10 | I2C2_SCL, open-drain pull-up | OK |
 | 31 | PB11 (FT_fa) | MOT_B_ISNS | ADC_IN15 | I2C2_SDA, open-drain pull-up | OK (0.1 V on IPROPI, harmless) |
 | 32 | PB12 (FT_fa) | MON_ALERT | GPIO in, EXTI12 (also TIM15_BKIN AF5, TIM1_BKIN AF2) | SPI2_NSS, pull-down | OK |
-| 33 | PB13 (FT_fs) | MUX_RST | GPIO out | SPI2_SCK, pull-down | OK (keeps the I2C switch in reset) |
+| 33 | PB13 (FT_fs) | MUX_RST [spare, `SUP_NC_PB13`, since layout stage 6; MUX_RST is on pin 55: note at the top] | GPIO out | SPI2_SCK, pull-down | OK (keeps the I2C switch in reset) |
 | 34 | PB14 (FT_fs) | LED_STAT | GPIO out, sinks 1.2 mA | SPI2_MISO, driven high once DMA armed | OK (LED off) |
 | 35 | PB15 (FT_fcs) | SUP_NC_PB15 | spare | SPI2_MOSI, pull-down | OK |
 | 36 | PA8 (FT_fcs) | SUP_NC_PA8 | spare | — | OK |
@@ -245,7 +254,7 @@ IOCP ≥ 3.7 A with 3 ms retry, RθJA 42.8 °C/W [V 6.4, 6.5]. Note also the abs
 | 1, 2, 21 | A0, A1, A2 | GND | OK: address 0x70 ("connect directly to VCC or ground") |
 | 3 | RESET | MUX_RST | OK, 470 kΩ to GND (see 4.4) |
 | 4…11, 13…16 | SD0/SC0 … SD5/SC5 | TOF, DROP_L, DROP_C, DROP_R, BARO_B, BARO_D (SDA, SCL) | OK, 2.0 kΩ each to +3V3_SNS (finding 12) |
-| 17…20 | SD6/SC6, SD7/SC7 | MUX6_*, MUX7_* to test pads | OK if never selected (the table asks for pull-ups on every channel; an unused, never-selected channel does no harm) |
+| 17…20 | SD6/SC6, SD7/SC7 | MUX6_*, MUX7_* to test pads [channel 7's two pads were taken out in layout stage 6: note at the top] | OK if never selected (the table asks for pull-ups on every channel; an unused, never-selected channel does no harm) |
 | 12 | GND | GND | OK |
 | 22, 23 | SCL, SDA | SCL, SDA (main bus) | OK |
 | 24 | VCC | +3V3_AON, 100 nF | OK |
@@ -500,7 +509,8 @@ barometer lines have ESD protection (finding 11).
 **RESET held low by a pull-down.** Acceptable. Table 4-1 asks for a pull-up "if not used"; sections
 7.4.1 and 7.5.5 say it "must be connected to VCC through a pull-up resistor", whose purpose is a defined
 level, not a high one. The pin is driven push-pull by the supervisor, the pull-down gives a defined low
-while the supervisor is in reset or in the bootloader (which itself pulls PB13 down), and 470 kΩ × ±1 µA
+while the supervisor is in reset or in the bootloader (which itself pulls PB13 down [MUX_RST is on PD5 since layout stage 6, where the
+bootloader does not pull: note at the top]), and 470 kΩ × ±1 µA
 input leakage is at most 0.47 V against VIL 0.99 V [V 5.3, 5.5]. The cost is that the switch is
 disabled until the firmware releases it; the charger and monitor do not depend on it.
 

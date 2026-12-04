@@ -1,0 +1,2 @@
+Check the rotation of these parts in JLCPCB's placement preview (polarised or more than two pads):
+C44, C49, C67, D2, D5, D6, D7, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, J1, J4, J6, J7, J9, J10, J14, J15, LED2, Q1, Q4, Q5, Q7, U1, U2, U8, U9, U11, U12, U15, U16, U17
