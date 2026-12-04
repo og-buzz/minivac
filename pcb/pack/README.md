@@ -47,11 +47,10 @@ at right angles to the body's long side; its blades go into the two clips and it
 So: 17.8 mm along the line of the two clips, 10.0 mm along each clip. The clip-to-leg pairing the netlist uses is the same either way (pads 1 and 4 one clip,
 pads 2 and 3 the other), and the hole pattern of the footprint is right.
 
-**What is wrong in the footprint (reported, not changed: `parts/` is not to be edited):** the silk and courtyard outline of
-`parts/Keystone_3549_2/Keystone_3549-2_Mini_Blade_Horizontal_THM.kicad_mod` is 10.0 mm across the clips and 17.8 mm along them, turned 90 degrees against the real
-body. The supplier's original outline (10 mm along the leg pairs) was the right way round. On this board the footprint's outline therefore runs 2.3 mm off the top
-edge (DRC warnings, silk clipped) and 3.9 mm into the fuse's space. The layout ignores that outline and keeps clear of the real body instead
-(17.8 x 10.0 mm, the legs at the two long faces; drawn on User.Drawings).
+**The footprint's outline (corrected on 2026-12-03):** the silk, fabrication and courtyard outline of
+`parts/Keystone_3549_2/Keystone_3549-2_Mini_Blade_Horizontal_THM.kicad_mod` was turned 90 degrees against the real body; it is now 17.8 mm along the clips (x) by 10.0 mm
+across them (y), centred on the origin (the centring is UNVERIFIED), the silk 0.15 mm wide and broken round the four pads, the courtyard 0.25 mm outside the body in y and 0.05 mm in x
+(0.25 mm would touch the courtyard of hole H2). The outline coincides with the rectangle drawn on User.Drawings.
 
 **Placement:** the holder lies along the board with its wide-leg face toward the bottom edge. Clip A (pads 1 and 4, `PACK+`) is on the left, toward B+;
 clip B (pads 2 and 3, `OUT+`) on the right, toward OUT+. Both legs of each clip are joined by copper on both layers, as the netlist has it.
@@ -101,7 +100,7 @@ the cells disconnected or very carefully, with insulated tweezers, never bridgin
 **Footprint:** drawn from Keystone's mounting detail, not the supplier's: clips 7.5 mm apart, the two legs of each clip 10.2 mm apart,
 holes 1.93 mm (wide leg, pads 1 and 2, pad 2.7 mm) and 1.17 mm (narrow leg, pads 3 and 4, pad 2.0 mm). The body is taken as centred on the legs (UNVERIFIED: the drawing does not
 dimension the offset; it looks symmetric). The supplier's 3D model was dropped (orientation unchecked).
-Its silk and courtyard outline is turned 90 degrees against the real body, and the fuse enters through a long face, not an end: see "The fuse holder on the board"
+Its outline was turned 90 degrees against the real body until 2026-12-03, and the fuse enters through a long face, not an end: see "The fuse holder on the board"
 (2026-12-03, from the drawing and photo). The mini blade fuse's 10.9 mm width lies along the holder's 17.8 mm side; 1 mm is kept clear on each side of the fuse.
 
 **Fuse: Littelfuse MINI 297 series, 0297015.WXNV** (15 A, blue, 32 VDC). Figures from the one-page Littelfuse datasheet "MINI Blade Fuses Rated 32V" (the copy hosted by LCSC; it carries no revision date; its dimension drawing
@@ -187,11 +186,11 @@ mask web 0.1 mm; net classes Default (0.2 / 0.25 mm, via 0.6 / 0.3) and Power (t
 `PACK-` reaches U1 pins that are 0.25 mm from their neighbours). In `layouts/default/default.kicad_dru`: plated-hole annular ring 0.2 mm, via annular ring 0.15 mm,
 non-plated holes 0.5 mm or more, silkscreen 0.15 mm from pads. Power zones keep 0.3 mm from other copper. `kicad-cli pcb drc` reads both files.
 
-DRC (`kicad-cli pcb drc --severity-all layouts/default/default.kicad_pcb`, 2026-12-03): 0 errors, 0 unconnected items, 116 warnings, all silkscreen:
-- 112 `silk_overlap`: in every case a footprint's own silk lies closer than 0.15 mm to its own pads (C0603 outlines of C1 to C9, the test pads' squares,
-  the two diodes, R14, the holder). The footprints are drawn so; JLCPCB clips silk from pads. Left. (KiCad's report names the wrong footprint for many of
+DRC (`kicad-cli pcb drc --severity-all layouts/default/default.kicad_pcb`, 2026-12-03): 0 errors, 0 unconnected items, 107 warnings, all `silk_overlap`:
+- 106 of them: a footprint's own silk lies closer than 0.15 mm to its own pads (C0603 outlines of C1 to C9, the test pads' squares,
+  the two diodes). The footprints are drawn so; JLCPCB clips silk from pads. Left. (KiCad's report names the wrong footprint for many of
   these, see NOTES.md; `python3 check_pack.py` sorts them by footprint.)
-- 2 `silk_over_copper` and 2 `silk_edge_clearance`: the holder footprint's outline (turned 90 degrees, see above) crosses its own pads and runs off the top edge. Left: it is the footprint.
+- 1 more: the label `OUT+` of pad W6 touches the holder's right silk edge (the label is a layout item; not moved). `check_pack.py` lists it as silk on silk.
 - Not flagged by KiCad, found by `check_pack.py`: Q1's pin-1 mark is 0.26 mm from the bottom edge (inside the board). Left.
 Fixed during the layout: labels over neighbouring outlines, U1's pin-1 mark over C1, the R14 reference over its pads (hidden), a test-pad label over C8.
 Part outlines (courtyard where the footprint has one, its outline box otherwise, plus the holder's real body and the fuse's space): no overlaps
@@ -243,8 +242,7 @@ reproduces the board, fab files written, pictures looked at.
 
 Changed in `parts/` (allowed for this one part): R14's footprint, `parts/YAGEO_PA2512FKF7W0R004E/RES-SMD_L6.4-W3.2-A.kicad_mod`, pads moved to Yageo's
 recommended land pattern for 1 to 4 mohm in size 2512 (PA series data sheet, Fig. 9 and Table 6, as read by the footprint audit; not re-read here):
-two pads 3.05 x 3.68 mm on centres +-2.16 mm (1.27 mm gap, 7.37 mm overall), from 3.0 x 3.4 mm on +-2.55 mm. Pad names and layers unchanged; the silk outline
-of the file was left as it was, so it now sits close to the new pads.
+two pads 3.05 x 3.68 mm on centres +-2.16 mm (1.27 mm gap, 7.37 mm overall), from 3.0 x 3.4 mm on +-2.55 mm. Pad names and layers unchanged; its silk (two 0.15 mm lines, 0.185 mm clear of the pads) and courtyard (0.25 mm outside pads) were redrawn round the new pads on 2026-12-03.
 
 Unverified:
 - Everything in `protector.ato`'s comments marked UNVERIFIED is still so. The protector's circuit is unchanged from the main board's, except that its two connectors became pads (nets identical).

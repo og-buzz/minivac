@@ -51,8 +51,10 @@ via and zone is a line in the tables of `layout_pack.py`.
   zone was moved off the pad and joined by a 2 mm track instead.
 - `kicad-cli pcb drc` has no `--schematic-parity=false` form (it prints its help); this board has no schematic, so parity is not run anyway. The custom rule
   "silkscreen 0.15 mm from pads" reports as `silk_overlap`. `kicad-cli pcb render` works without a display (bare board: the STEP models are git-ignored).
-- The fuse holder's drawing was read again for the layout: the fuse enters through a long face, not an end, and the footprint's outline is turned 90 degrees
-  (README "The fuse holder on the board"). The footprint was not changed.
+- The fuse holder's drawing was read again for the layout: the fuse enters through a long face, not an end, and the footprint's outline was turned 90 degrees
+  (README "The fuse holder on the board"). The footprint was corrected on 2026-12-03 (see the next lines).
 - R14's footprint (allowed change): pads from 3.0 x 3.4 mm at +-2.55 mm to Yageo's recommended 3.05 x 3.68 mm at +-2.16 mm (PA series data sheet, Fig. 9 / Table 6,
   1 to 4 mohm, 2512, as given by the footprint audit). Only the two pad lines of the `.kicad_mod` changed; the Kelvin lines leave from the inner pad edges into the
   1.27 mm gap. `netlist.md` unchanged after the rebuild.
+- 2026-12-03: the holder's outlines are 17.8 x 10.0 mm (x by y) and R14's silk and courtyard follow its new pads. `ato build` dropped one holder silk line that had the same ends as a fab line on another layer (a copy of the board lost it, KiCad reported a library mismatch); it was kept by drawing that silk line the other way round, so check that the board still has seven silk lines on XF1 after a rebuild.
+- With the outline right, the label `OUT+` of W6 touches the holder's right silk edge (one `silk_overlap`, one finding of `check_pack.py`); the holder's courtyard is 0.05 mm wide at the x ends because 0.25 mm touches hole H2's courtyard.
