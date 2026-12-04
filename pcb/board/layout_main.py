@@ -849,6 +849,13 @@ DRU_TEXT = """(version 1)
 (rule "Motor outputs at least 0.5 mm"
 	(condition "A.NetClass == 'MOTOR_1A' && !A.intersectsCourtyard('{ics}')")
 	(constraint track_width (min 0.5mm)))
+# (stage 3) The sense taps of PACK+ and BAT (the shunt's Kelvin pair and the INA228's bus-voltage pin) carry no load current: they are
+# meant to be 0.25 mm. layout_route.py draws a rule area "Sense taps PACK+ BAT" that hugs exactly those tracks (0.1 mm round each);
+# a PACK+ or BAT track entirely inside it is a sense tap and must be at least 0.25 mm. Any other PACK+ or BAT track keeps the 2.0 mm rule
+# above (this rule comes later in the file, so it takes precedence only for the tracks it matches).
+(rule "PACK+ and BAT sense taps (no load current) at least 0.25 mm"
+	(condition "A.Type == 'Track' && (A.NetName == 'PACK+' || A.NetName == 'BAT') && A.enclosedByArea('Sense taps PACK+ BAT')")
+	(constraint track_width (min 0.25mm)))
 """
 
 
@@ -1378,6 +1385,56 @@ def preroute():
                        via_of=lambda n: (0.6, 0.3))
     shutil.rmtree(tmpd)
     print(f"preroute: {ok} motor-output connections routed, {len(bad)} open: {bad}")
+    # (stage 3) the regulator rails (RAIL_2A) at their class width 0.8 mm with 0.6/0.3 vias, on the board with the tables, the
+    # escapes and the motor outputs; within F.NECK_R of a pin or escape via the track may neck to F.NECK_W where 0.8 does not fit
+    # (listed by `check`). Rounds until nothing more is routed. The autorouter and the finisher leave these nets alone.
+    rails = {n for c in NETCLASSES if c[0] == "RAIL_2A" for n in c[5]}
+    allnecks = []
+    for rnd in range(6):
+        tmpd = tempfile.mkdtemp(prefix="rails-")
+        base = os.path.join(tmpd, "rails")
+        board = pcbnew.LoadBoard(BOARD_FILE)
+        saved = R.ROUTED_FILE
+        R.ROUTED_FILE = os.path.join(tmpd, "none.json")
+        R.build(board, routed=False)
+        R.ROUTED_FILE = saved
+        board.Save(base + ".kicad_pcb")
+        unique_uuids(base + ".kicad_pcb")
+        for ext in (".kicad_pro", ".kicad_dru"):
+            shutil.copy(os.path.splitext(BOARD_FILE)[0] + ext, base + ext)
+        js = base + "_drc.json"
+        subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--units", "mm", "-o", js, base + ".kicad_pcb"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        n_open = sum(1 for u in json.load(open(js))["unconnected_items"]
+                     if re.findall(r"\[([^\]]+)\]", u["items"][0]["description"])[:1] and
+                     re.findall(r"\[([^\]]+)\]", u["items"][0]["description"])[0] in rails)
+        if not n_open:
+            shutil.rmtree(tmpd)
+            break
+        F.MARGIN = 6.0 + 3.0 * rnd
+        ok, bad, necks = F.finish_rails(base + ".kicad_pcb", js, rails, lambda n: 0.8, R.PREROUTED_FILE, power=power, log=lambda s_: None)
+        allnecks += necks
+        shutil.rmtree(tmpd)
+        print(f"preroute, rails round {rnd + 1}: {n_open} open before, {ok} routed, {len(bad)} failed")
+        if not ok:
+            break
+    print(f"preroute, rails: {len(allnecks)} necked runs: " + ", ".join(f"{n} {l} {ln} mm" for n, l, ln in allnecks))
+
+
+def escape():
+    """(stage 3) The escapes of the fine-pitch ICs (layout_route.escapes): computed on the board with the tables and the motor-output
+    pre-routes only, written to layout_escape.json, which `route` draws locked. Run after `place` when the placement changed, before
+    `preroute` (rails) and `autoroute`."""
+    import layout_route as R
+    if os.path.exists(R.ESCAPE_FILE):
+        os.remove(R.ESCAPE_FILE)
+    board = pcbnew.LoadBoard(BOARD_FILE)
+    R.build(board, routed=False)
+    classes = {n: c[0] for c in NETCLASSES for n in c[5]}
+    d = R.escapes(board, classes)
+    json.dump(d, open(R.ESCAPE_FILE, "w"), indent=0)
+    print(f"escape: {len(d['vias'])} pins escaped (stub and via), {len(d['missed'])} without room: "
+          + ", ".join(f"{r}.{n} {net}" for r, n, net in d["missed"]))
 
 
 def _drop_reported(data, items):
@@ -1486,7 +1543,7 @@ def finish():
             break
         allnets = allnets or {str(k) for k in board.GetNetsByName().keys()}
         ok, bad = F.finish(base + ".kicad_pcb", js, lambda n: wr if n in rail else 0.2, R.ROUTED_FILE, power=power,
-                           log=lambda s: None, only_nets=allnets - {"GND"}, ripup=rip)
+                           log=lambda s: None, only_nets=allnets - {"GND"} - power, ripup=rip)   # (stage 3) never the power, rail or motor nets
         what = (f"rip-up, search margin {F.MARGIN} mm" if rip else f"RAIL_2A at {wr} mm, search margin {F.MARGIN} mm")
         print(f"finish pass {attempt + 1} (signals, {what}): {n_open} open before, {ok} routed, {len(bad)} still open")
         shutil.rmtree(tmpd)
@@ -1551,12 +1608,12 @@ def fab():
 
 
 COMMANDS = {"place": place, "check": None, "pictures": pictures, "route": route, "fab": fab, "preroute": preroute,
-            "finish": finish}
+            "finish": finish, "escape": escape}
 
 if __name__ == "__main__":
     if not ((len(sys.argv) == 2 and sys.argv[1] in COMMANDS) or
             (len(sys.argv) == 3 and sys.argv[1] in ("probe", "probe-result", "autoroute"))):
-        raise SystemExit("usage: layout_main.py place | preroute | route | autoroute <scratch dir> | finish | check | pictures | fab | probe <scratch dir> | "
+        raise SystemExit("usage: layout_main.py place | escape | preroute | route | autoroute <scratch dir> | finish | check | pictures | fab | probe <scratch dir> | "
                          "probe-result <scratch dir>")
     if sys.argv[1] == "probe":
         probe(os.path.abspath(sys.argv[2]))

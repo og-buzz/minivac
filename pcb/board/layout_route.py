@@ -12,6 +12,7 @@ ROUTED_FILE (the autorouter's tracks and vias, stored as a plain table so that a
 import json
 import math
 import os
+import re
 
 import pcbnew
 
@@ -147,12 +148,19 @@ def via(net, pt, dia=0.6, drill=0.3):
 
 
 VIA_REQ = []   # (net, target point, how many, search radius, diameter, drill): placed at build time on free spots near the target
+VIA_REQ_LATE = []   # (stage 3) the same, resolved after the escapes and pre-routes, each with a tie (pad, layers) drawn to the via
 
 
 def vias_near(net, target, n=1, r=2.5, dia=0.6, drill=0.3, in_pad=None):
     """n vias of `net` on the free spots nearest `target` (no pad, track, via or hole of another net within the clearance, no pad
     of its own net under it, inside the board by the edge rule). Resolved in table order, each placed via an obstacle for the next."""
     VIA_REQ.append((net, target, n, r, dia, drill, in_pad))
+
+
+def via_tie(net, pad, target, layers, r=1.5, width=0.4, dia=0.45, drill=0.2):
+    """(stage 3) A via of `net` on the nearest free spot to `target` (after the escapes and pre-routes are drawn) and a straight
+    track of `width` from the pad P to it on each of `layers`: a real second connection of a through-hole pad."""
+    VIA_REQ_LATE.append((net, pad, target, layers, r, width, dia, drill))
 
 
 TAPS = []      # (net, layer, width, [points], why): thin copper of a power net that carries no load current (sense taps)
@@ -185,24 +193,33 @@ vias_near("GND", (175.2, 115.2), 3, 1.5)    # the local power ground's vias to t
 zone("charger SYS", "VSYS", "B", 20, [
     padarea(U2, 25, 0.0), rect(167.2, 107.95, 168.2, 108.25),
     padarea("chg.csys_hf", 1, 0.3), padarea("chg.csys1", 1, 0.4), padarea("chg.csys2", 1, 0.4), padarea("chg.csys4", 1, 0.4),
-    rect(167.6, 106.75, 175.9, 108.55), rect(167.5, 102.55, 170.0, 104.9)])
+    rect(167.6, 106.75, 175.9, 108.55), rect(166.4, 101.3, 170.0, 103.25), rect(167.5, 103.25, 170.0, 104.9)])   # (stage 3) up to the VSYS vias, out of the SW2 strip
 zone("charger PMID", "CHG_PMID", "B", 20, [
     padarea(U2, 29, 0.0), rect(167.2, 109.75, 168.2, 110.05),
     padarea("chg.cpmid_hf", 1, 0.3), padarea("chg.cpmid1", 1, 0.4), padarea("chg.cpmid2", 1, 0.4),
     rect(167.6, 109.45, 175.9, 111.25), rect(167.6, 109.45, 168.4, 112.7)])
 zone("PMID third capacitor (top)", "CHG_PMID", "F", 20, [padarea("chg.cpmid3", 1, 0.3), rect(169.3, 110.35, 176.3, 111.25)])
-vias_near("CHG_PMID", (175.4, 111.0), 2, 1.5)
+# (stage 3) the third PMID capacitor's two vias at the left end of the top PMID zone: on In2 they stand inside the SW1 pour where
+# it is 7.4 mm tall (holes of 1.0 mm), not in its 6 mm leg up to the inductor
+via("CHG_PMID", (170.1, 110.85))
+via("CHG_PMID", (170.9, 110.85))
 zone("charger BAT_IC", "CHG_BAT_IC", "B", 20, [
     rect(163.95, 100.75, 165.95, 103.45), rect(159.4, 102.05, 164.3, 103.45), padarea("chg.cbat2", 1, 0.35),
     padarea("chg.cbat1", 1, 0.35), rect(165.5, 103.45, 166.75, 107.42)])
 # SDRV (the ship FET's gate): from the IC's corner pin 24 out to a via, along In2, and up beside the FET's gate pad
 via("CHG_SDRV", (167.6, 106.35), 0.45, 0.2)
 track("CHG_SDRV", "B", 0.2, P(U2, 24, 0.5, 0.54), (167.6, 106.35))
-track("CHG_SDRV", "In2", 0.25, (167.6, 106.35), (166.9, 105.65), (166.9, 102.05), (163.05, 102.05), (162.55, 101.55))
+track("CHG_SDRV", "In2", 0.25, (167.6, 106.35), (166.0, 106.35), (166.0, 102.05), (163.05, 102.05), (162.55, 101.55))   # (stage 3) west of the SW2 pour
 via("CHG_SDRV", (162.55, 101.55), 0.45, 0.2)
 track("CHG_SDRV", "B", 0.25, (162.55, 101.55), P("chg.q1", 4))
-# SW1 and SW2: vias under the IC (8.4.1 item 2, Figure 8-21), along In2 to vias beside the inductor's pads. Through vias must
-# miss the top-side pads above (XF2's two pads), so the SW2 vias stand between them, left of the inductor's SW2 pad.
+# SW1 and SW2: vias under the IC (8.4.1 item 2, Figure 8-21), then POURS on In2 to vias beside the inductor's pads (stage 3; stage 2
+# had 2.0 mm tracks there, which IPC-2221 puts at about 100 C rise at a 3 A input on the 0.5 oz inner layer). Width: IPC-2221 internal
+# layer (k = 0.024), 0.5 oz (0.598 mil), 20 C rise at 3 A needs A = 127 mil2, a strip 5.4 mm wide; each pour is at least that wide
+# from where it leaves the IC's edge to the inductor's via field. Where each leaves the IC it is narrower for about 1.5 mm (SW2: SDRV's
+# via and the INT via; SW1: the VBUS vias and C27's ground via); listed by the check as the IC-exit necks.
+# Vias: under the IC two 0.45/0.2 per node (all the room there is: the QFN's pins on all four sides); IPC-2221 applied to the barrel
+# (outer-layer k, 18 um of hole plating assumed, A = 19 mil2) gives about 19 C at 1.5 A each. At the inductor seven 0.6/0.3 vias for SW2
+# (four between XF2's pads on top, three left of them) and five for SW1, 0.43 to 0.6 A each (2 C to 4 C).
 for net, pin, y in (("CHG_SW2", 26, 108.55), ("CHG_SW1", 28, 109.45)):
     track(net, "B", 0.2, P(U2, pin, -0.5, 0.0), (165.6, y), tap="neck at the QFN pin, to its via under the IC")
     via(net, (165.6, y), 0.45, 0.2)
@@ -210,33 +227,49 @@ via("CHG_SW2", (164.85, 108.3), 0.45, 0.2)
 via("CHG_SW1", (164.85, 109.7), 0.45, 0.2)
 track("CHG_SW2", "B", 0.3, (165.6, 108.55), (164.85, 108.3), tap="between vias under the IC")
 track("CHG_SW1", "B", 0.3, (165.6, 109.45), (164.85, 109.7), tap="between vias under the IC")
-track("CHG_SW2", "In2", 0.4, (164.85, 108.3), (165.6, 108.55), (167.3, 107.9), tap="under the IC, between its vias")
-track("CHG_SW1", "In2", 0.4, (164.85, 109.7), (165.6, 109.45), (167.3, 110.1), tap="under the IC, between its vias")
-track("CHG_SW2", "In2", 2.0, (167.3, 107.9), (171.6, 107.9), (171.6, 102.2), (172.35, 101.75))
-track("CHG_SW1", "In2", 2.0, (167.3, 110.25), (173.4, 110.25), (177.2, 106.3), (179.0, 104.4), (181.0, 103.4))
-for xy in ((172.85, 101.35), (172.85, 102.15), (171.85, 101.75), (171.85, 100.95)):
+SW2_IN2 = [rect(164.55, 107.95, 166.4, 108.8),      # under the IC, round its two vias
+           rect(166.35, 106.75, 172.3, 108.8),      # IC exit (SDRV's In2 leg and via above it)
+           rect(168.15, 103.4, 172.3, 108.5),       # the strip, 5.4 mm tall at x 168..172
+           rect(170.4, 100.5, 173.4, 104.4)]        # the via field left of and between XF2's pads (top)
+SW1_IN2 = [rect(164.55, 109.2, 166.4, 110.2),       # under the IC, round its two vias
+           rect(166.35, 109.2, 174.6, 115.9),       # the strip under the PMID/SYS capacitor column, 6.7 mm tall (PMID's vias in it)
+           rect(174.4, 102.3, 180.1, 115.9),        # the leg up to the inductor, 5.7 mm wide (H2's hole on its right)
+           rect(178.8, 102.3, 181.6, 104.3)]        # the via field under the inductor's SW1 pad
+zone("charger SW2 (In2)", "CHG_SW2", "In2", 25, SW2_IN2)
+zone("charger SW1 (In2)", "CHG_SW1", "In2", 25, SW1_IN2)
+for xy in ((172.85, 101.35), (172.85, 102.15), (171.85, 101.75), (171.85, 100.95), (170.9, 103.0), (171.7, 103.0), (170.9, 103.8)):
     via("CHG_SW2", xy, 0.6, 0.3)
-zone("charger SW2 at L2", "CHG_SW2", "B", 25, [padarea("chg.l1", 2, 0.05), rect(171.45, 100.55, 173.6, 102.6)])
-zone("charger SW2 at L2 (In2)", "CHG_SW2", "In2", 25, [rect(171.45, 100.55, 173.3, 102.6)])
-for x in (179.4, 180.2, 181.0):
-    via("CHG_SW1", (x, 103.35), 0.6, 0.3)
-zone("charger SW1 at L2", "CHG_SW1", "B", 25, [padarea("chg.l1", 1, 0.05), rect(179.0, 102.5, 181.4, 103.75)])
+zone("charger SW2 at L2", "CHG_SW2", "B", 25, [padarea("chg.l1", 2, 0.05), rect(170.4, 100.55, 173.6, 104.3)])
+for xy in ((179.4, 103.35), (180.2, 103.35), (181.0, 103.35), (177.8, 103.4), (178.6, 103.4)):
+    via("CHG_SW1", xy, 0.6, 0.3)
+zone("charger SW1 at L2", "CHG_SW1", "B", 25, [padarea("chg.l1", 1, 0.05), rect(177.3, 102.5, 181.4, 104.0)])
 # the bootstrap capacitors' switch-node pads (BTST caps may be on either side with vias, 8.4.1 item 2): the switch-node pad of
 # each sits on the outside, so the class-width (1.5 mm) track ends on its outer half
 via("CHG_SW1", P("chg.cbtst1", 2, 1.55, 0.0), 0.6, 0.3)
 track("CHG_SW1", "B", 1.5, P("chg.cbtst1", 2, 1.55, 0.0), P("chg.cbtst1", 2, 0.5, 0.0))
 track("CHG_SW1", "In2", 1.5, (164.85, 109.7), P("chg.cbtst1", 2, 1.55, -1.6))
 track("CHG_SW1", "In2", 1.5, P("chg.cbtst1", 2, 1.55, -1.6), P("chg.cbtst1", 2, 1.55, 0.0))
-via("CHG_SW2", P("chg.cbtst2", 2, 0.3, 1.12), 0.6, 0.3)
-track("CHG_SW2", "B", 1.5, P("chg.cbtst2", 2, 0.3, 1.12), P("chg.cbtst2", 2, 0.0, 0.5))
-track("CHG_SW2", "In2", 0.5, (164.85, 108.3), (163.4, 108.3), P("chg.cbtst2", 2, 0.3, 1.12), tap="bootstrap-capacitor link under the IC")
+# (stage 3) its via left of the pad and the link on In2 above the charger's pins 12..15, so that those pins can leave to the left
+via("CHG_SW2", P("chg.cbtst2", 2, -0.75, 0.0), 0.6, 0.3)
+zone("SW2 at C12", "CHG_SW2", "B", 25, [padarea("chg.cbtst2", 2, 0.05), band(P("chg.cbtst2", 2), P("chg.cbtst2", 2, -0.75, 0.0), 0.6)])
+track("CHG_SW2", "In2", 0.5, (164.85, 108.3), (164.4, 107.65), P("chg.cbtst2", 2, -0.75, 0.0), tap="bootstrap-capacitor link under the IC")
 # CHG_INT (pin 21) has no way out on B.Cu: BAT_IC's band to pins 22/23 is on its right, PROG on its left, the BAT_IC pour above.
 # It leaves inward, under the package, to a via between the pin rows (0.45/0.2, tented); the bootstrap link above is 0.5 mm (was
 # 0.8) so that the via clears it on In2. The rest is routed from the via.
 track("CHG_INT", "B", 0.15, P(U2, 21, 0.0, 0.2), P(U2, 21, 0.0, 0.7))
 via("CHG_INT", P(U2, 21, 0.0, 0.7), 0.45, 0.2)
+# (stage 3) ground of C21 (third SYS 10 uF, on top among the VSYS and PMID pours) and of C27 (VBUS 0.1 uF, 0402 beside U2): each
+# had its ground pad on a pour island with no via. C21: a via above its ground pad, between the two switch-node pours on In2, into the
+# bottom ground and the In1 plane, and a tie on top. C27: a via at its ground pad (below the corner pin STAT, left of the PMID pour).
+via("GND", (173.0, 107.75))
+track("GND", "F", 0.4, (173.0, 107.75), P("chg.csys3", 2, 0.0, -0.45))
+via("GND", (167.1, 111.85))
+track("GND", "B", 0.3, (167.1, 111.85), P("chg.cvbus_hf", 2))
 # VSYS from the bottom SYS pour up to the top VSYS pour (and In2): six vias above the first SYS capacitor, clear of the XT30 peg
-vias_near("VSYS", (168.6, 103.5), 6, 1.6)
+# (stage 3) in two rows at the top-left corner of the SYS pour (In2 beneath is clear of the SW2 strip there)
+# five 0.6/0.3 (0.6 A each at 3 A), clear of the XT30's locating peg (169.28, 101.9) and of SDRV's In2 leg
+for xy in ((166.7, 101.75), (167.5, 101.75), (166.7, 102.6), (167.5, 102.6), (168.3, 102.6)):
+    via("VSYS", xy)
 
 # ---- battery path: XT30 PACK+ -> shunt R20 -> BAT -> ship FET Q1 (drain) ; Kelvin pair from the shunt's inner pad edges
 zone("PACK+ XT30 to shunt", "PACK+", "B", 20, [rect(165.85, 89.9, 168.3, 96.45), padarea("pk.cn_pwr", 2, 0.25)])
@@ -373,6 +406,10 @@ vias_near("+5V_VIS", (158.4, 87.0), 1, 1.0)
 zone("+5V_VIS cout2 (bottom)", "+5V_VIS", "B", 20, [padarea("vis5.cout2", 1, 0.3), rect(157.9, 84.0, 158.9, 87.6)])
 zone("+5V_VIS to the camera lead", "+5V_VIS", "F", 23, [padarea("vis5.l1", 2, 0.0), rect(158.9, 78.3, 160.3, 83.0),
                                                        padarea("vf.j_cam", 1, 0.0)])
+
+# ---- (stage 3) J19 pin 1 (fan signal ground, through hole): routed tracks close by cut its spokes into the bottom pour (KiCad's
+# starved-thermal error). A ground via beside it and a 0.4 mm tie on both outer layers give it a real second connection.
+via_tie("GND", P("vf.j_fansig", 1), P("vf.j_fansig", 1, -1.3, -1.3), ["B", "F"])
 
 # ---- thermal pads of the three DRV8231A (8.5.1: the PowerPAD to the ground planes through vias): 2 x 3 vias in each
 for drv in ("mot.ch_l.u", "mot.ch_b.u", "mot.ch_r.u"):
@@ -566,6 +603,266 @@ def clear_copper(board):
         board.RemoveNative(z)
 
 
+# ---------------------------------------------------------------------------------------------- escapes (stage 3)
+# A way out for every pin of the fine-pitch ICs, drawn before any routing and locked: a short stub from the pin and a 0.45/0.2 via
+# (through, tented), staggered by a greedy search so that each via clears the pins, stubs and vias placed before it. Stored in
+# ESCAPE_FILE by `layout_main.py escape` (run on the board with the tables only) and drawn by `route` like the tables. The router's
+# copy gets a track keep-out over each IC's escape band on the IC's own layer, so that no passing track can box a pin in again.
+ESCAPE_FILE = os.path.join(HERE, "layout_escape.json")
+ESCAPE_ICS = ["sup.u1", "chg.u1", "sns.u2", "sns.u3", "vis5.u1", "mot.ch_b.u", "mot.ch_l.u", "mot.ch_r.u"]
+ESC_VIA = (0.45, 0.2)
+ESC_SKIP_CLASSES = ("PWR_5A", "PWR_3A", "MOTOR_1A", "RAIL_2A")   # pours, motor-output pre-routes; the rails neck straight from the pad
+
+
+def _escape_obstacles(board, classes):
+    """Everything an escape must clear, as plain lists (mm): pads, tracks, vias, other nets' fills per layer, the edge."""
+    pads = []
+    for f in board.GetFootprints():
+        for p in f.Pads():
+            bb = p.GetBoundingBox()
+            hole = mm(max(p.GetDrillSize().x, p.GetDrillSize().y)) / 2 if p.HasHole() else 0.0
+            lays = [L for L in (pcbnew.F_Cu, pcbnew.B_Cu) if p.IsOnLayer(L)]
+            if p.GetAttribute() in (pcbnew.PAD_ATTRIB_PTH, pcbnew.PAD_ATTRIB_NPTH):
+                lays = [pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu]
+            pads.append(dict(box=(mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom())), net=p.GetNetname(),
+                             lays=lays, hole=hole, x=mm(p.GetPosition().x), y=mm(p.GetPosition().y), pad=p))
+    segs, vias = [], []
+    for t in board.GetTracks():
+        if t.GetClass() == "PCB_VIA":
+            vias.append((mm(t.GetPosition().x), mm(t.GetPosition().y), mm(t.GetWidth(pcbnew.F_Cu)) / 2, t.GetNetname(), mm(t.GetDrillValue()) / 2))
+        else:
+            segs.append((t.GetLayer(), mm(t.GetStart().x), mm(t.GetStart().y), mm(t.GetEnd().x), mm(t.GetEnd().y), mm(t.GetWidth()) / 2, t.GetNetname()))
+    fills = []
+    for z in board.Zones():
+        if z.GetIsRuleArea():
+            continue
+        for L in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+            if z.IsOnLayer(L) and z.HasFilledPolysForLayer(L):
+                fills.append((L, z.GetNetname(), z.GetZoneName(), pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(L))))
+    return dict(pads=pads, segs=segs, vias=vias, fills=fills)
+
+
+def _cl(classes, a, b):
+    power = ("PWR_5A", "PWR_3A", "RAIL_2A", "MOTOR_1A")
+    return 0.2 if (classes.get(a) in power or classes.get(b) in power) else 0.15
+
+
+def _seg_pt(ax, ay, bx, by, px, py):
+    vx, vy = bx - ax, by - ay
+    l2 = vx * vx + vy * vy
+    t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / l2))
+    return math.hypot(px - ax - t * vx, py - ay - t * vy)
+
+
+def _seg_seg(a, b):
+    """Distance between two segments ((x0, y0, x1, y1))."""
+    def inter(p, q):
+        (x1, y1, x2, y2), (x3, y3, x4, y4) = p, q
+        d = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3)
+        if abs(d) < 1e-12:
+            return False
+        t = ((x3 - x1) * (y4 - y3) - (y3 - y1) * (x4 - x3)) / d
+        u = ((x3 - x1) * (y2 - y1) - (y3 - y1) * (x2 - x1)) / d
+        return 0 <= t <= 1 and 0 <= u <= 1
+    if inter(a, b):
+        return 0.0
+    return min(_seg_pt(*b, a[0], a[1]), _seg_pt(*b, a[2], a[3]), _seg_pt(*a, b[0], b[1]), _seg_pt(*a, b[2], b[3]))
+
+
+def _box_seg(box, seg):
+    x0, y0, x1, y1 = box
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    hx, hy = (x1 - x0) / 2, (y1 - y0) / 2
+    # sample the segment finely (the stubs are short)
+    n = max(2, int(math.hypot(seg[2] - seg[0], seg[3] - seg[1]) / 0.02) + 1)
+    best = 1e9
+    for k in range(n + 1):
+        px = seg[0] + (seg[2] - seg[0]) * k / n
+        py = seg[1] + (seg[3] - seg[1]) * k / n
+        dx = max(abs(px - cx) - hx, 0.0)
+        dy = max(abs(py - cy) - hy, 0.0)
+        best = min(best, math.hypot(dx, dy))
+    return best
+
+
+def escapes(board, classes, ics=None, log=print):
+    """Compute the escapes on `board` (tables drawn and filled, no routes). Returns the dict stored in ESCAPE_FILE."""
+    ob = _escape_obstacles(board, classes)
+    edge = pcbnew.SHAPE_POLY_SET()
+    board.GetBoardPolygonOutlines(edge)
+    fps = {f.GetFieldByName("atopile_address").GetText(): f for f in board.GetFootprints() if f.HasFieldByName("atopile_address")}
+    ic_courts = []      # leadless packages (QFN, LGA, SON): no via under their bodies (pads underneath, no stand-off)
+    for f in board.GetFootprints():
+        if re.search(r"QFN|LGA|SON|DFN", str(f.GetFPID().GetLibItemName()), re.I):
+            bb = f.GetBoundingBox(False)
+            ic_courts.append((f.GetReference(), "B" if f.IsFlipped() else "F",
+                              (mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom()))))
+    out = dict(tracks=[], vias=[], keepout=[], missed=[])
+    vr, vdrill = ESC_VIA[0] / 2, ESC_VIA[1] / 2
+    padcount = {}
+    for p_ in board.GetPads():
+        padcount[p_.GetNetname()] = padcount.get(p_.GetNetname(), 0) + 1
+
+    inner = pcbnew.SHAPE_POLY_SET(edge)
+    inner.Deflate(nm(0.3 + vr), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.01))
+
+    def via_ok(x, y, net, ref):
+        p = pcbnew.VECTOR2I(nm(x), nm(y))
+        if not inner.Contains(p):
+            return False
+        for q in ob["pads"]:
+            d = math.hypot(max(q["box"][0] - x, 0, x - q["box"][2]), max(q["box"][1] - y, 0, y - q["box"][3]))
+            if q["net"] == net and q["net"]:
+                if d < vr + 0.02:      # not on a pad of its own net (via in pad)
+                    return False
+            elif d < vr + _cl(classes, net, q["net"]):
+                return False
+            if q["hole"] and math.hypot(q["x"] - x, q["y"] - y) < q["hole"] + vdrill + 0.25:
+                return False
+        for L, x0, y0, x1, y1, hw, n in ob["segs"]:
+            if n != net and _seg_pt(x0, y0, x1, y1, x, y) < vr + hw + _cl(classes, net, n):
+                return False
+        for vx, vy, r, n, dr in ob["vias"]:
+            dd = math.hypot(vx - x, vy - y)
+            if (n != net and dd < vr + r + _cl(classes, net, n)) or dd < vdrill + dr + 0.25:
+                return False
+        for L, n, zname, f in ob["fills"]:
+            if n == net or (n == "GND" and net != "GND" and zname in ("GND plane In1", "GND pour top", "GND pour bottom")):
+                continue
+            if f.Contains(p) or f.SquaredDistance(p) < nm(vr + _cl(classes, net, n)) ** 2:
+                return False
+        for r_, side, box in ic_courts:
+            if r_ != ref and box[0] < x < box[2] and box[1] < y < box[3]:
+                return False      # not under another IC's body
+        return True
+
+    def stub_ok(seg, layer, w, net, own_pad):
+        hw = w / 2
+        for q in ob["pads"]:
+            if layer not in q["lays"] or q["pad"] is own_pad or (q["net"] == net and q["net"]):
+                continue
+            if _box_seg(q["box"], seg) < hw + _cl(classes, net, q["net"]):
+                return False
+        for L, x0, y0, x1, y1, h2, n in ob["segs"]:
+            if L == layer and n != net and _seg_seg(seg, (x0, y0, x1, y1)) < hw + h2 + _cl(classes, net, n):
+                return False
+        for vx, vy, r, n, dr in ob["vias"]:
+            if n != net and _seg_pt(*seg, vx, vy) < hw + r + _cl(classes, net, n):
+                return False
+        for L, n, zname, f in ob["fills"]:
+            if L != layer or n == net or zname in ("GND pour top", "GND pour bottom"):
+                continue
+            for k in range(6):
+                px = seg[0] + (seg[2] - seg[0]) * k / 5
+                py = seg[1] + (seg[3] - seg[1]) * k / 5
+                pt = pcbnew.VECTOR2I(nm(px), nm(py))
+                if f.Contains(pt) or f.SquaredDistance(pt) < nm(hw + _cl(classes, net, n)) ** 2:
+                    return False
+        return True
+
+    for a in (ics or ESCAPE_ICS):
+        f = fps[a]
+        ref = f.GetReference()
+        layer = pcbnew.B_Cu if f.IsFlipped() else pcbnew.F_Cu
+        lname = "B.Cu" if f.IsFlipped() else "F.Cu"
+        pads = [p for p in f.Pads() if p.GetNetname()]
+        xs = [mm(p.GetPosition().x) for p in pads]
+        ys = [mm(p.GetPosition().y) for p in pads]
+        cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        hx, hy = max(1e-3, (max(xs) - min(xs)) / 2), max(1e-3, (max(ys) - min(ys)) / 2)
+        # pads that need no escape: power-class nets (pours), pads already joined to locked copper of their net, big centre pads
+        locked = [(t, mm(t.GetStart().x), mm(t.GetStart().y), mm(t.GetEnd().x), mm(t.GetEnd().y)) for t in board.GetTracks()
+                  if t.GetClass() != "PCB_VIA" and t.GetLayer() == layer]
+        todo = []
+        for p in pads:
+            net = p.GetNetname()
+            if classes.get(net) in ESC_SKIP_CLASSES or padcount.get(net, 0) < 2:
+                continue      # (a net with one pad, a no-connect, needs no way out)
+            px, py = mm(p.GetPosition().x), mm(p.GetPosition().y)
+            bb = p.GetBoundingBox()
+            if abs(px - cx) < 0.3 * hx and abs(py - cy) < 0.3 * hy:
+                continue      # exposed / thermal pad in the middle (its vias are in the tables)
+            if any(t.GetNetname() == net and p.HitTest(pcbnew.VECTOR2I(nm(x0), nm(y0)), 0) or
+                   t.GetNetname() == net and p.HitTest(pcbnew.VECTOR2I(nm(x1), nm(y1)), 0) for t, x0, y0, x1, y1 in locked):
+                continue      # already leaves by drawn copper (power necks, SDRV, INT, sense taps)
+            u, v = (px - cx) / hx, (py - cy) / hy
+            if abs(u) >= abs(v):
+                d = (1.0 if u > 0 else -1.0, 0.0)
+                tip = mm(bb.GetRight()) if u > 0 else mm(bb.GetLeft())
+                tipxy = (tip, py)
+                along = py
+            else:
+                d = (0.0, 1.0 if v > 0 else -1.0)
+                tip = mm(bb.GetBottom()) if v > 0 else mm(bb.GetTop())
+                tipxy = (px, tip)
+                along = px
+            todo.append((d, along, p, px, py, tipxy, net))
+        todo.sort(key=lambda t: (t[0], t[1]))
+        pitch = {}
+        for d, along, p, *_ in todo:
+            pitch.setdefault(d, []).append(along)
+        n_ok = 0
+        for d, along, p, px, py, (tx, ty), net in todo:
+            lst = sorted(pitch[d])
+            gaps = [b_ - a_ for a_, b_ in zip(lst, lst[1:]) if b_ - a_ > 0.05]
+            pt = min(gaps) if gaps else 1.0
+            w = 0.15 if pt < 0.45 else 0.2
+            perp = (-d[1], d[0])
+            cands = []
+            for dist in [0.35 + 0.05 * k for k in range(44)]:
+                for lat in (0.0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6, 0.8, -0.8, 1.0, -1.0):
+                    cands.append((dist + (0.0 if lat == 0.0 else 3.0 + abs(lat)), dist, lat))   # straight out first
+            cands.sort()
+            done = False
+            for cost, dist, lat in cands:
+                vx = tx + d[0] * dist + perp[0] * lat
+                vy = ty + d[1] * dist + perp[1] * lat
+                if lat == 0.0:
+                    segs = [(px, py, vx, vy)]
+                else:
+                    kx, ky = tx + d[0] * 0.15, ty + d[1] * 0.15
+                    segs = [(px, py, kx, ky), (kx, ky, vx, vy)]
+                if not via_ok(vx, vy, net, ref):
+                    continue
+                if not all(stub_ok(sg, layer, w, net, p) for sg in segs):
+                    continue
+                for sg in segs:
+                    out["tracks"].append([net, lname, w, round(sg[0], 4), round(sg[1], 4), round(sg[2], 4), round(sg[3], 4)])
+                    ob["segs"].append((layer, sg[0], sg[1], sg[2], sg[3], w / 2, net))
+                out["vias"].append([net, round(vx, 4), round(vy, 4), ESC_VIA[0], ESC_VIA[1]])
+                ob["vias"].append((vx, vy, vr, net, vdrill))
+                # keep-out (router's copy): from the pad's tip to beyond the via, the width of one pitch, on the IC's layer
+                ex, ey = vx + d[0] * (vr + 0.15), vy + d[1] * (vr + 0.15)
+                hw_ = max(pt / 2, abs(lat) + vr)
+                xa, xb = sorted((tx, ex))
+                ya, yb = sorted((ty, ey))
+                if d[0] == 0:
+                    xa, xb = px - hw_, px + hw_
+                else:
+                    ya, yb = py - hw_, py + hw_
+                out["keepout"].append([lname, round(xa, 3), round(ya, 3), round(xb, 3), round(yb, 3), net])
+                n_ok += 1
+                done = True
+                break
+            if not done:
+                out["missed"].append([ref, p.GetNumber(), net])
+        log(f"   escape {ref} ({a}): {n_ok} of {len(todo)} pins escaped" +
+            (f"; no room for: {', '.join(m[1] + ' ' + m[2] for m in out['missed'] if m[0] == ref)}" if n_ok < len(todo) else ""))
+    return out
+
+
+def draw_escapes(bd):
+    if not os.path.exists(ESCAPE_FILE):
+        return 0
+    d = json.load(open(ESCAPE_FILE))
+    lay = {"F.Cu": pcbnew.F_Cu, "In2.Cu": pcbnew.In2_Cu, "B.Cu": pcbnew.B_Cu}
+    for net, layer, w, x0, y0, x1, y1 in d["tracks"]:
+        add_track(bd, net, lay[layer], w, (x0, y0), (x1, y1))
+    for net, x, y, dia, drill in d["vias"]:
+        add_via(bd, net, (x, y), dia, drill)
+    return len(d["vias"])
+
+
 def draw_prerouted(bd):
     """Zones, power vias and power tracks of the tables above (the tracks and vias locked)."""
     for spec in ZONES:
@@ -575,6 +872,8 @@ def draw_prerouted(bd):
     for net, layer, width, pts in TRACKS:
         for a, b_ in zip(pts, pts[1:]):
             add_track(bd, net, layer, width, a, b_)
+    placed = resolve_via_requests(bd)     # (stage 3) before the escapes and pre-routes, so that their spots depend on the tables only
+    draw_escapes(bd)
     if os.path.exists(PREROUTED_FILE):
         d = json.load(open(PREROUTED_FILE))
         lay = {"F.Cu": pcbnew.F_Cu, "In2.Cu": pcbnew.In2_Cu, "B.Cu": pcbnew.B_Cu}
@@ -582,7 +881,81 @@ def draw_prerouted(bd):
             add_track(bd, net, lay[layer], w, (x0, y0), (x1, y1))
         for net, x, y, dia, drill in d["vias"]:
             add_via(bd, net, (x, y), dia, drill)
-    return resolve_via_requests(bd)
+    placed += resolve_late(bd)
+    return placed
+
+
+def resolve_late(bd):
+    """VIA_REQ_LATE: a via on the nearest spot to the target that is free of other nets' copper on every layer (pads, tracks, vias,
+    holes) and from which a straight tie to the pad stays clear on each of its layers; then the ties."""
+    import numpy as np
+    obs = Obstacles(bd)
+    shr = pcbnew.SHAPE_POLY_SET(bd.edge)
+    shr.Deflate(nm(0.3 + 0.3), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.01))
+    out = []
+    for net, pad, target, layers, rad, width, dia, drill in VIA_REQ_LATE:
+        tx, ty = bd.xy(target)
+        px, py = bd.xy(pad)
+        code = bd.net(net).GetNetCode()
+        k = int(rad / 0.05)
+        off = np.arange(-k, k + 1) * 0.05
+        ox, oy = np.meshgrid(off, off)
+        dist = np.hypot(ox, oy).ravel()
+        order = np.argsort(dist, kind="stable")
+        cx, cy = (tx + ox.ravel())[order], (ty + oy.ravel())[order]
+        keep = dist[order] <= rad
+        cx, cy = cx[keep], cy[keep]
+        okm = obs.ok(cx, cy, dia, drill, code)
+        done = False
+        for j in np.nonzero(okm)[0]:
+            x, y = float(cx[j]), float(cy[j])
+            if not shr.Contains(pcbnew.VECTOR2I(nm(x), nm(y))):
+                continue
+            # the tie: sample it against other nets' pads, tracks and vias on its layers
+            ts = np.linspace(0, 1, 30)
+            xs, ys = px + (x - px) * ts, py + (y - py) * ts
+            good = True
+            for L in layers:
+                lay = LAYERS[L]
+                for f in bd.b.GetFootprints():
+                    for p in f.Pads():
+                        if p.GetNetCode() == code or not p.IsOnLayer(lay):
+                            continue
+                        bb = p.GetBoundingBox()
+                        ddx = np.maximum(np.maximum(mm(bb.GetLeft()) - xs, 0), xs - mm(bb.GetRight()))
+                        ddy = np.maximum(np.maximum(mm(bb.GetTop()) - ys, 0), ys - mm(bb.GetBottom()))
+                        if (np.hypot(ddx, ddy) < width / 2 + 0.2).any():
+                            good = False
+                for t in bd.b.GetTracks():
+                    if t.GetNetCode() == code:
+                        continue
+                    if t.GetClass() == "PCB_VIA":
+                        if (np.hypot(xs - mm(t.GetPosition().x), ys - mm(t.GetPosition().y)) < width / 2 + mm(t.GetWidth(pcbnew.F_Cu)) / 2 + 0.2).any():
+                            good = False
+                    elif t.GetLayer() == lay:
+                        a, b_ = t.GetStart(), t.GetEnd()
+                        ax, ay, bx, by = mm(a.x), mm(a.y), mm(b_.x), mm(b_.y)
+                        vx, vy = bx - ax, by - ay
+                        l2 = vx * vx + vy * vy
+                        tt = np.clip(((xs - ax) * vx + (ys - ay) * vy) / l2, 0, 1) if l2 > 0 else np.zeros(xs.shape)
+                        if (np.hypot(xs - ax - tt * vx, ys - ay - tt * vy) < width / 2 + mm(t.GetWidth()) / 2 + 0.2).any():
+                            good = False
+                    if not good:
+                        break
+                if not good:
+                    break
+            if not good:
+                continue
+            add_via(bd, net, (x, y), dia, drill)
+            obs.place(x, y, dia, code, drill)
+            for L in layers:
+                add_track(bd, net, L, width, (px, py), (x, y))
+            out.append((net, round(x, 3), round(y, 3)))
+            done = True
+            break
+        if not done:
+            raise SystemExit(f"no free spot for a tied {net} via near {tx:.2f},{ty:.2f} (radius {rad})")
+    return out
 
 
 def draw_routed(bd, path=None):
@@ -603,11 +976,48 @@ def fill(board):
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
 
 
+SENSE_TAP_AREA = "Sense taps PACK+ BAT"
+
+
+def sense_tap_areas(bd):
+    """(stage 3) Rule areas (nothing forbidden) named SENSE_TAP_AREA, hugging the PACK+ and BAT sense taps of TAPS (0.1 mm round each
+    track): the .kicad_dru's sense-tap rule applies to the tracks entirely inside them."""
+    for lname in ("F", "B"):
+        shapes = []
+        for net, layer, width, pts, why in TAPS:
+            if net in ("PACK+", "BAT") and layer == lname:
+                xy = [bd.xy(p) for p in pts]
+                for a, b_ in zip(xy, xy[1:]):
+                    shapes.append(band(a, b_, width + 0.2))
+                    shapes.append(rect(a[0] - width / 2 - 0.1, a[1] - width / 2 - 0.1, a[0] + width / 2 + 0.1, a[1] + width / 2 + 0.1))
+                    shapes.append(rect(b_[0] - width / 2 - 0.1, b_[1] - width / 2 - 0.1, b_[0] + width / 2 + 0.1, b_[1] + width / 2 + 0.1))
+        if not shapes:
+            continue
+        ps = shape_set(bd, shapes)
+        for i in range(ps.OutlineCount()):      # one rule area per outline (one zone keeps only its first outline here)
+            z = pcbnew.ZONE(bd.b)
+            z.SetIsRuleArea(True)
+            z.SetDoNotAllowTracks(False)
+            z.SetDoNotAllowVias(False)
+            z.SetDoNotAllowPads(False)
+            z.SetDoNotAllowCopperPour(False)
+            z.SetDoNotAllowFootprints(False)
+            z.SetZoneName(SENSE_TAP_AREA)
+            z.SetLayer(LAYERS[lname])
+            ol = z.Outline()
+            o = ps.Outline(i)
+            ol.NewOutline()
+            for k in range(o.PointCount()):
+                ol.Append(o.CPoint(k).x, o.CPoint(k).y)
+            bd.b.Add(z)
+
+
 def build(board, routed=True, stitching=True):
     """Remove all copper, draw the pre-routed copper and (if routed) the stored autorouter result, fill. Returns counts."""
     clear_copper(board)
     bd = Board(board)
     draw_prerouted(bd)
+    sense_tap_areas(bd)
     nt, nv = draw_routed(bd) if routed else (0, 0)
     ns = stitch(bd) if routed and nt and stitching else 0
     fill(board)
@@ -629,11 +1039,11 @@ def build(board, routed=True, stitching=True):
 
 # ---------------------------------------------------------------------------------------------- autorouter
 FR_CMD = os.path.expanduser("~/.local/bin/freerouting-offline")
-AUTOROUTE_IGNORE = ["PWR_5A", "PWR_3A", "MOTOR_1A"]   # drawn by script (above, and the motor outputs by `preroute`)
+AUTOROUTE_IGNORE = ["PWR_5A", "PWR_3A", "MOTOR_1A", "RAIL_2A"]   # drawn by script (tables; motor outputs and rails by `preroute`)
 AUTOROUTE_PRIORITY = ["SENSE"]     # routed first in every pass, the others may not rip them up
 
 
-def autoroute(board_file, out, passes=20, threads=3, extra=(), store=True, resume=False):
+def autoroute(board_file, out, passes=10, threads=3, extra=(), store=True, resume=False):
     """Route the signals with Freerouting in a scratch copy `out` (outside the repository) and store the result in ROUTED_FILE.
     The copy holds the pre-routed copper (locked, so exported as fixed wiring), the In1 ground plane and the power pours as planes,
     but not the outer-layer ground pours (they are filled after routing; the router connects ground pads to In1 by vias).
@@ -661,6 +1071,23 @@ def autoroute(board_file, out, passes=20, threads=3, extra=(), store=True, resum
     for z in list(b.Zones()):
         if z.GetZoneName() in ("GND pour top", "GND pour bottom"):
             b.RemoveNative(z)
+    # (stage 3) keep-outs over the escape bands (the router's copy only): no track and no via of any net on the IC's own layer
+    # between a pin and its escape via, so that passing tracks cannot box a pin in (the locked stubs and vias stay, as fixed wiring)
+    if os.path.exists(ESCAPE_FILE):
+        for lname, x0, y0, x1, y1, _net in json.load(open(ESCAPE_FILE))["keepout"]:
+            k = pcbnew.ZONE(b)
+            k.SetIsRuleArea(True)
+            k.SetDoNotAllowTracks(True)
+            k.SetDoNotAllowVias(True)
+            k.SetDoNotAllowPads(False)
+            k.SetDoNotAllowCopperPour(False)
+            k.SetDoNotAllowFootprints(False)
+            k.SetLayer(pcbnew.F_Cu if lname == "F.Cu" else pcbnew.B_Cu)
+            ol = k.Outline()
+            ol.NewOutline()
+            for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+                ol.Append(nm(x), nm(y))
+            b.Add(k)
     fill(b)
     # the router sees a zone by its outline: give each power zone the outline of its filled copper (holes cut open by
     # Fracture), so that the router's obstacle is the copper KiCad will keep, not the generous outline drawn in the tables
@@ -751,8 +1178,8 @@ POUR_PATHS = [
     ("USB VBUS down the right side", "VBUS", pcbnew.In2_Cu, 6.2, 3.0, "In2 under J7"),
     ("USB VBUS along the rear edge", "VBUS", pcbnew.F_Cu, 2.5, 3.0, "top strip behind H2 and under the XT30's plug"),
     ("charger PMID", "CHG_PMID", pcbnew.B_Cu, 1.8, 3.0, "band under the PMID capacitors"),
-    ("charger switch nodes", "CHG_SW1", pcbnew.In2_Cu, 2.0, 3.0, "In2 tracks to the inductor, 10 to 15 mm"),
-    ("charger switch nodes at 1.5 A input", "CHG_SW1", pcbnew.In2_Cu, 2.0, 1.5, "the same at half the input current"),
+    ("charger SW2, IC to inductor", "CHG_SW2", pcbnew.In2_Cu, 5.4, 3.0, "In2 pour, 5.4 mm from the IC's edge to the via field"),
+    ("charger SW1, IC to inductor", "CHG_SW1", pcbnew.In2_Cu, 5.4, 3.0, "In2 pour, 6.7 mm less PMID's vias along the capacitors, 5.7 mm leg"),
 ]
 
 
@@ -820,6 +1247,44 @@ def check_copper(board, classes):
         print(f"     {net:12s} {cls:9s} {widths[cls]:.1f} mm / {CLASS_CURRENT[cls]:.0f} A: {w:.2f} mm on {board.GetLayerName(t.GetLayer())}, "
               f"{where}; rise at {CLASS_CURRENT[cls]:.0f} A: {rise:.0f} C{flag}")
     res["power_rows"] = rows
+    # (stage 3) necks of the regulator rails: every run of RAIL_2A copper narrower than the class width (escape stub, via, neck),
+    # joined through vias, with the pad it starts at; the allowed ones are short necks at an IC's or a small part's pad
+    rail_w = {n: widths[c] for n, c in classes.items() if c == "RAIL_2A"}
+    thin = [t for t in tracks if t.GetNetname() in rail_w and mm(t.GetWidth()) < rail_w[t.GetNetname()] - 1e-6]
+    rvias = [v for v in vias if v.GetNetname() in rail_w]
+    parent = list(range(len(thin)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    ends = [((mm(t.GetStart().x), mm(t.GetStart().y)), (mm(t.GetEnd().x), mm(t.GetEnd().y))) for t in thin]
+    for i in range(len(thin)):
+        for j in range(i + 1, len(thin)):
+            if thin[i].GetNetname() != thin[j].GetNetname():
+                continue
+            if any(math.hypot(a[0] - b_[0], a[1] - b_[1]) < 0.06 for a in ends[i] for b_ in ends[j]) or any(
+                    v.GetNetname() == thin[i].GetNetname() and
+                    min(math.hypot(a[0] - mm(v.GetPosition().x), a[1] - mm(v.GetPosition().y)) for a in ends[i]) < 0.25 and
+                    min(math.hypot(a[0] - mm(v.GetPosition().x), a[1] - mm(v.GetPosition().y)) for a in ends[j]) < 0.25 for v in rvias):
+                parent[find(i)] = find(j)
+    groups = {}
+    for i in range(len(thin)):
+        groups.setdefault(find(i), []).append(i)
+    pads = [p for p in board.GetPads() if p.GetNetname() in rail_w]
+    necks = []
+    for g in groups.values():
+        ln = sum(mm(thin[i].GetLength()) for i in g)
+        at = sorted({p.GetParentFootprint().GetReference() + "." + p.GetNumber() for p in pads for i in g for e in ends[i]
+                     if p.GetNetname() == thin[i].GetNetname() and p.HitTest(pcbnew.VECTOR2I(nm(e[0]), nm(e[1])), nm(0.05))})
+        necks.append((ln, thin[g[0]].GetNetname(), min(mm(thin[i].GetWidth()) for i in g), ",".join(at) or "(no pad: between vias)"))
+    necks.sort(reverse=True)
+    res["rail_necks"] = necks
+    print(f"   regulator-rail necks (RAIL_2A copper narrower than 0.8 mm: escape stub, via and neck counted as one run): {len(necks)} runs, "
+          f"longest {necks[0][0]:.2f} mm; over 1.0 mm: {sum(1 for n in necks if n[0] > 1.0)}" if necks else "   regulator-rail necks: none")
+    for ln, net, w, at in necks:
+        print(f"     {net:9s} {ln:4.2f} mm at {w:.2f} mm  from {at}{'  (OVER 1 mm)' if ln > 1.0 else ''}")
     taps = [t for t in tracks if tap_of(t)]
     print(f"   sense taps and pin necks of power nets (no load current; KiCad's track-width rule reports those outside the power ICs' courtyards): {len(taps)} segments")
     summ = {}

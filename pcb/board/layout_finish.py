@@ -505,3 +505,198 @@ def finish(board_file, drc_json, width_of, routed_file, only_nets=None, log=prin
     with open(routed_file, "w") as f:
         json.dump(data, f, indent=0)
     return ok, bad
+
+
+# ------------------------------------------------------------------------------------------------ rails (stage 3)
+NECK_R = 1.0        # mm round each end of a rail connection where the track may neck down to NECK_W (an IC pin, an escape via)
+NECK_W = 0.2
+
+
+def _astar2(grid, trk, via, trk_n, via_n, neck, starts, goals):
+    """A* where a cell is passable at full width (trk/via free) or, inside the neck mask, at the neck width (trk_n/via_n free)."""
+    nl = len(LAYERS)
+    goal = set(goals)
+    gi = np.array([g[0] for g in goals])
+    gj = np.array([g[1] for g in goals])
+
+    def h(i, j):
+        return float(np.min(np.hypot(gi - i, gj - j)))
+    openh, best, prev = [], {}, {}
+    for s in starts:
+        best[s] = 0.0
+        heapq.heappush(openh, (h(s[0], s[1]), 0.0, s))
+    steps = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0), (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)]
+    lcost = [1.0, 0.9, 1.0]       # In2 a little cheaper: long runs of the rails on the inner layer
+    n = 0
+    while openh:
+        f, g, s = heapq.heappop(openh)
+        if g > best.get(s, 1e18) + 1e-9:
+            continue
+        if s in goal:
+            path = [s]
+            while path[-1] in prev:
+                path.append(prev[path[-1]])
+            return path[::-1]
+        n += 1
+        if n > NODE_LIMIT:
+            return None
+        i, j, li = s
+        L = LAYERS[li]
+        for di, dj, c in steps:
+            ii, jj = i + di, j + dj
+            if 0 <= ii < grid.nx and 0 <= jj < grid.ny:
+                full = not trk[L][jj, ii]
+                if not full and not (neck[jj, ii] and not trk_n[L][jj, ii]):
+                    continue
+                ns = (ii, jj, li)
+                ng = g + c * lcost[li] + (0.0 if full else 0.5)
+                if ng < best.get(ns, 1e18) - 1e-9:
+                    best[ns] = ng
+                    prev[ns] = s
+                    heapq.heappush(openh, (ng + h(ii, jj), ng, ns))
+        vfull = not via[j, i]
+        if vfull or (neck[j, i] and not via_n[j, i]):
+            for lj in range(nl):
+                if lj == li:
+                    continue
+                L2 = LAYERS[lj]
+                if trk[L2][j, i] and not (neck[j, i] and not trk_n[L2][j, i]):
+                    continue
+                ns = (i, j, lj)
+                ng = g + VIA_COST + (0.0 if vfull else 5.0)
+                if ng < best.get(ns, 1e18) - 1e-9:
+                    best[ns] = ng
+                    prev[ns] = s
+                    heapq.heappush(openh, (ng + h(i, j), ng, ns))
+    return None
+
+
+def finish_rails(board_file, drc_json, rails, width_of, routed_file, power=(), log=print, via_full=(0.6, 0.3), via_neck=(0.45, 0.2)):
+    """Route the open connections of the rail nets at their class width; within NECK_R of either end the track may neck down to
+    NECK_W (and use a 0.45/0.2 via) where the full width does not fit. Appends to routed_file. Returns (routed, failed, necks), necks
+    being [(net, layer, length mm)] of every narrow run drawn."""
+    POWER.update(power)
+    board = pcbnew.LoadBoard(board_file)
+    d = json.load(open(drc_json))
+    data = json.load(open(routed_file))
+    ok, bad, necks = 0, [], []
+    for u in d["unconnected_items"]:
+        it = u["items"]
+        if len(it) != 2:
+            continue
+        net = re.findall(r"\[([^\]]+)\]", it[0]["description"])
+        if not net or net[0] not in rails:
+            continue
+        net = net[0]
+        nc = board.FindNet(net).GetNetCode()
+        w = width_of(net)
+        (ax, ay), (bx, by) = [(i["pos"]["x"], i["pos"]["y"]) for i in it]
+        m = MARGIN
+        grid = Grid(board, min(ax, bx) - m, min(ay, by) - m, max(ax, bx) + m, max(ay, by) + m)
+        global CL, CL_SIG
+        saved = (CL, CL_SIG)
+        CL, CL_SIG = CL + 0.03, CL_SIG + 0.03       # margin for the grid's rounding and the string pulling
+        trk, via = obstacles(board, grid, nc, w, True, via_full[0])
+        trk_n, via_n = obstacles(board, grid, nc, NECK_W, True, via_neck[0])
+        CL, CL_SIG = saved
+        # no via on (or touching) an SMD pad of its own net: a via in a pad needs plugging (an extra-cost option)
+        for fp in board.GetFootprints():
+            for p in fp.Pads():
+                if p.GetNetCode() == nc and p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD:
+                    bb = p.GetBoundingBox()
+                    box = (mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom()))
+                    grid.mark_rect(via, *box, via_full[0] / 2 + 0.05)
+                    grid.mark_rect(via_n, *box, via_neck[0] / 2 + 0.05)
+        trk0 = {l: trk[l].copy() for l in LAYERS}       # before the end cells are freed: decides the width drawn there
+        s = item_cells(board, grid, it[0]["description"], (ax, ay), nc, trk)
+        g = item_cells(board, grid, it[1]["description"], (bx, by), nc, trk)
+        # end cells: only those where a neck-width track is legal (inside a pad, away from its neighbours), else the middle cell
+        def legal(cells):
+            ok_ = {c for c in cells if not trk_n[LAYERS[c[2]]][c[1], c[0]]}
+            if ok_:
+                return ok_
+            ci = sorted(cells)[len(cells) // 2]
+            return {ci}
+        s, g = legal(s), legal(g)
+        for c in s | g:
+            trk[LAYERS[c[2]]][c[1], c[0]] = False
+            trk_n[LAYERS[c[2]]][c[1], c[0]] = False
+        neck = np.zeros_like(via)
+        k = int(NECK_R / RES)
+        for cells in (s, g):
+            ii = [c[0] for c in cells]
+            jj = [c[1] for c in cells]
+            ci, cj = (min(ii) + max(ii)) // 2, (min(jj) + max(jj)) // 2
+            ext = max(max(ii) - min(ii), max(jj) - min(jj)) // 2
+            yy, xx = np.ogrid[:grid.ny, :grid.nx]
+            neck |= (xx - ci) ** 2 + (yy - cj) ** 2 <= (k + ext) ** 2
+        path = _astar2(grid, trk, via, trk_n, via_n, neck, s, g)
+        if not path:
+            bad.append((net, (ax, ay), (bx, by)))
+            log(f"   open: {net} between ({ax:.2f},{ay:.2f}) and ({bx:.2f},{by:.2f})")
+            continue
+        # split the path into runs of one layer and one width (full where the full width fits, else the neck width)
+        def thin(c):
+            return bool(trk0[LAYERS[c[2]]][c[1], c[0]])
+        runs, cur = [], [path[0]]
+        for c in path[1:]:
+            p0 = cur[-1]
+            if c[2] != p0[2]:
+                runs.append(cur)
+                runs.append([p0, c])          # a via
+                cur = [c]
+            elif thin(p0) and not thin(c):    # neck ends: the narrow run reaches the first cell where the full width is legal
+                cur.append(c)
+                runs.append(cur)
+                cur = [c]
+            elif thin(c) and not thin(p0):    # neck starts at the last cell where the full width is legal
+                runs.append(cur)
+                cur = [p0, c]
+            else:
+                cur.append(c)
+        runs.append(cur)
+        placed_here = set()
+        for r in runs:
+            if len(r) == 2 and r[0][2] != r[1][2]:
+                x0, y0 = float(grid.X[r[0][0]]), float(grid.Y[r[0][1]])
+                here = (round(x0, 3), round(y0, 3))
+                if here in placed_here or any(v.GetClass() == "PCB_VIA" and v.GetNetCode() == nc and
+                                              math.hypot(mm(v.GetPosition().x) - x0, mm(v.GetPosition().y) - y0) < 0.2
+                                              for v in board.GetTracks()):
+                    continue          # one via per spot
+                placed_here.add(here)
+                vd, vdr = via_full if not via[r[0][1], r[0][0]] else via_neck
+                data["vias"].append([net, round(x0, 4), round(y0, 4), vd, vdr])
+                v = pcbnew.PCB_VIA(board)
+                v.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x0), pcbnew.FromMM(y0)))
+                v.SetWidth(pcbnew.FromMM(vd))
+                v.SetDrill(pcbnew.FromMM(vdr))
+                v.SetNet(board.FindNet(net))
+                board.Add(v)
+                continue
+            if len(r) < 2:
+                continue
+            narrow = any(thin(c) for c in r)
+            ww = NECK_W if narrow else w
+            pts = simplify(pull(r, trk_n if narrow else trk0))
+            ln = 0.0
+            for p0, p1 in zip(pts, pts[1:]):
+                x0, y0, x1, y1 = (float(grid.X[p0[0]]), float(grid.Y[p0[1]]), float(grid.X[p1[0]]), float(grid.Y[p1[1]]))
+                if (x0, y0) == (x1, y1):
+                    continue
+                lay = LAYERS[p0[2]]
+                data["tracks"].append([net, LNAME[lay], ww, round(x0, 4), round(y0, 4), round(x1, 4), round(y1, 4)])
+                t = pcbnew.PCB_TRACK(board)
+                t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(x0), pcbnew.FromMM(y0)))
+                t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(x1), pcbnew.FromMM(y1)))
+                t.SetWidth(pcbnew.FromMM(ww))
+                t.SetLayer(lay)
+                t.SetNet(board.FindNet(net))
+                board.Add(t)
+                ln += math.hypot(x1 - x0, y1 - y0)
+            if narrow:
+                necks.append((net, LNAME[LAYERS[r[0][2]]], round(ln, 2)))
+        ok += 1
+    with open(routed_file, "w") as f:
+        json.dump(data, f, indent=0)
+    return ok, bad, necks
