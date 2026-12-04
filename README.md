@@ -19,11 +19,10 @@ boards as code, the parts lists and the reviews.
 > every performance figure in this repository is an estimate.
 >
 > **What exists today:** the CAD (complete enough to print, it assembles without clashes
-> and has been through a design review), the print files, two routed circuit boards with
+> and has been through a design review), the print files, three routed circuit boards with
 > their order files, and a prototype plan.
 >
-> **What does not:** a printed part, a built board, the camera board's layout, and any
-> firmware.
+> **What does not:** a printed part, a built board, and any firmware.
 
 <p align="center">
   <img src="docs/img/xray.png" alt="The same view with the shells see-through: the three cells round the fan, the fan motor in the middle, the brush roll at the front" width="560">
@@ -49,7 +48,7 @@ Figures from the design documents. None is measured.
 | Dust cup | 84 ml, pulls out downwards; perhaps half of it usable |
 | Water tank | 179 ml, round the rear |
 | Brains | a supervisor microcontroller for motors, sensors and battery; a small camera board for vision and wifi |
-| Circuit boards | three: main (six copper layers, 145.3 × 49.3 mm), pack (two layers, 56.5 × 22.3 mm), camera (not laid out) |
+| Circuit boards | three: main (six copper layers, 145.3 × 49.3 mm), pack (two layers, 56.5 × 22.3 mm), camera (two layers, 30 × 26 mm, outline provisional) |
 | Run time | about 75 minutes at full power, about 30 m² per charge: estimates from the CAD |
 
 ## How it works 🌀
@@ -249,8 +248,11 @@ robot's body has no place for it yet.
 
 ### Camera board
 
-A small carrier for the vision processor and the camera light. Its circuit is written
-(`pcb/camera/`); it is not laid out.
+A small carrier for the vision processor and the camera light: a rectangle of 30 × 26 mm on
+two layers, the module, the two connectors and four test pads on top, ten small parts
+underneath. **Status:** laid out and routed, rule check clean (0 errors, 0 unconnected),
+order files in `pcb/camera/fab/`. Not ordered, not built: its outline and mounting holes are
+provisional until the robot's front is settled (`pcb/camera/README.md`, "Before ordering").
 
 More in [`pcb/README.md`](pcb/README.md), with the parts, stock and prices in
 [`pcb/BOM.md`](pcb/BOM.md). The thinking behind the architecture is in
@@ -322,8 +324,8 @@ This is an early release. Known gaps:
   layers; KiCad's check shows no open connection and no error, and its order files are in
   `pcb/board/fab/`. It has not been ordered: `pcb/board/README.md` lists what must be checked
   first (filled and capped vias, the stackup on the order form, part rotations). The pack board
-  is laid out and routed, with its order files in `pcb/pack/fab/`. The camera board is not laid
-  out. Nothing is built or tested. The rest is a proposal (`docs/ELECTRONICS.md`). No firmware exists.
+  is laid out and routed, with its order files in `pcb/pack/fab/`. The camera board is laid out
+  and routed too (`pcb/camera/fab/`), on a provisional outline. Nothing is built or tested. The rest is a proposal (`docs/ELECTRONICS.md`). No firmware exists.
 
 The roadmap and the performance targets, measured the way Vacuum Wars tests robot vacuums,
 are in [`docs/ROADMAP.md`](docs/ROADMAP.md).

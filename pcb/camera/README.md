@@ -4,6 +4,11 @@ One of the three boards of the robot vacuum: a small carrier for the vision proc
 The decision that created it, and the spec of the other blocks, are in `../board/SPEC.md` ("Three boards"); the way atopile behaves in this project is in `../board/NOTES.md`.
 The circuit is carved from the main board's `vision_fan.ato`, unchanged except as listed below; the fan connection and the second-button connector stay on the main board.
 
+**Status (2026-12-04):** laid out and routed by script (`layout_camera.py`): 30.0 x 26.0 mm, two copper layers, 1.6 mm, parts on both sides. KiCad's design-rule check shows
+0 unconnected items and 0 errors; the order files are in `fab/`. Not ordered, not built: the outline and the holes are still provisional and the list under "Before ordering" is open.
+Pictures: `layout_top.png` (top copper, silkscreen, part outlines), `layout_bottom.png` (bottom copper and parts, seen from the top, not mirrored), `layout_3d.png` (KiCad's 3D view of
+the bare board: the part models are not in the repository).
+
 ## What is on it (17 parts and two mounting holes)
 
 - U1: Seeed XIAO ESP32S3 Sense, soldered flat on its castellated pads (hand-made footprint, `parts/XIAO-ESP32-S3-Sense-SMD.kicad_mod`). Pads 7 and 8 are the serial pair, 14 is the 5 V
@@ -31,36 +36,86 @@ already have the main board's 4.7 k, and the light's gate already has its 100 oh
 
 The two shell tabs (MP) of J1 are tied to GND, as in the sensing block. Pin 1 current: 0.4 A peak module + 65 mA light, under the connector's 1 A per contact.
 
+## The layout
+
+Sizes and places in mm from the outline's top-left corner, y down, seen from the top (`layout_camera.py` holds every number).
+
+- **Size: 30.0 x 26.0 mm**, the provisional rectangle unchanged. The module's courtyard with its USB-C shell is 23.35 x 19.5 mm; the strip of 6 mm above it and the strip of 7 mm
+  to its right hold everything that must be on top, and the ten small parts went underneath, so the board did not have to grow. It cannot shrink either: the light connector J2
+  (6.25 mm wide) needs the right strip and the lead connector J1 the top strip.
+- **Top (7 parts, 2 holes):** the module U1 with its USB-C shell flush with the left edge; in the top strip, from the left: hole H1 (3.5, 2.5), the lead connector J1 (top entry,
+  pins 1 to 5 from the left, 0.41 mm from the top edge), the four test pads in a 2 x 2 block (`5V` and `0V` left, `RX` and `TX` right, labelled on the silkscreen), and in the
+  top-right corner the light connector J2, whose plug goes in from the top edge (its outline is 0.30 mm inside the edge). Hole H2 moved from the top-right corner to (26.6, 12.0),
+  at the right edge below J2, to make room for J2 (changed in `outline_rect.py`).
+- **Bottom (10 parts):** D1, C1, C2, C3 under the module's supply corner (pad centres 3.6 to 6.4 mm from the centre of the module's 5 V pad 14 in the board plane, joined to it by
+  two 0.8 mm vias right below the pad); R3, R4, R5 under J1; R1, R2, Q1 under the test pads. Nothing but the two pins of J2 comes through the board.
+- **Antenna end** (right): no part on top inside the footprint's 5 mm cable circle round the U.FL connector, and no copper pour inside it on either layer. This is an **assumption**:
+  Seeed states no copper keep-out for the module (it has no antenna of its own; the antenna is on a cable), only the 5 mm cable bend clearance and "away from ... large copper areas"
+  for the antenna itself. One net crosses the circle: `VIS_MOD_TX` to the module's pad 7 (a bottom-layer track, a via under the module and 1.6 mm of top-layer track to the pad).
+- **Copper:** ground pour on both layers (top 415 mm2, bottom 492 mm2, kept 3.2 mm from the hole centres), 63 track segments, 19 vias, all tented. Widths: `+5V_VIS`, `CAM_LED_A`,
+  `CAM_LED_K` 0.5 mm, `XIAO_5V` 0.6 and 0.8 mm, signals 0.25 mm, ground stubs 0.3 mm. Each pin of J1 drops to a via in a row between the connector and the module; the light's
+  anode runs along the top edge on the bottom layer to J2. The bottom pour joins its pads without thermal spokes, the top pour with spokes (the module's and J1's ground pads may be
+  soldered by hand). Eight vias lie under the module (two 5 V, one `VIS_MOD_RX`, one `VIS_MOD_TX`, four ground): they are covered by solder mask.
+- **Design rules:** the pack board's (JLCPCB 2-layer, 1 oz, with margin; `../pack/README.md` "Design rules"), written by `layout_camera.py` into `layouts/default/default.kicad_pro`
+  and `default.kicad_dru`.
+
+DRC (`kicad-cli pcb drc --severity-all`, 2026-12-04): **0 unconnected items, 0 errors, 42 warnings**:
+- 38 `silk_overlap`: 34 are a footprint's own silk closer than 0.15 mm to its own pads (the test pads' squares 16, J2 6, C3 8, D1 4: drawn so in the footprints, the maker clips silk
+  from pads); 4 are each test pad's label touching that pad's own silk square. KiCad's report names the wrong copy of a footprint for these (see `../pack/NOTES.md`);
+  `layout_camera.py check` measures the silk itself.
+- 2 `silk_over_copper`: J2's own silk lines over its own two pins.
+- 2 `text_height`: the module footprint's `USB` and `ANT` texts are 0.8 mm high (rule 1.0 mm). Left; change `gen_xiao_fp.py` if the maker objects.
+- Not flagged by KiCad, found by `check`: J2's silk outline and the module's pin-1 mark come within 0.3 mm of the board edge.
+
+`layout_camera.py check` also finds: no overlap of part outlines on either side (through-hole pins counted on both), every part inside the board (the module's courtyard margin passes
+the left edge by 0.24 mm, as intended: the USB-C shell ends at the edge), the test pads all on the top side, and the track widths above.
+
 ## Rebuild
 
-    ato build                    # twice after adding nets; netlist and board in layouts/default/
-    python3 outline_rect.py      # the provisional rectangle; places and locks the module and the holes
-    python3 place_new.py         # parks the other footprints (--repark redoes it); prints the courtyard-area figure
-    python3 readback.py          # writes netlist.md
+    export PATH="$HOME/.local/bin:$PATH"
+    ato build                          # offline works: HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 ato build   (twice after adding nets)
+    python3 outline_rect.py            # the provisional rectangle; places and locks the module and the two holes
+    python3 layout_camera.py all       # = place (rules, sides, places, labels, aux origin), route (all copper, pours filled), check (DRC and the checks above)
+    python3 readback.py                # writes netlist.md
+    python3 layout_camera.py pictures  # layout_top.png, layout_bottom.png, layout_3d.png (needs inkscape)
+    python3 layout_camera.py fab       # fab/: refuses while the DRC shows an unconnected item or an error
 
-(`ato` and a KiCad 9 Python with `pcbnew` must be on the path.) A build with the network blocked works: `HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 ato build`.
-Picture: `kicad-cli pcb export svg --layers Edge.Cuts,F.Cu,F.CrtYd,F.SilkS,F.Fab,Dwgs.User --page-size-mode 2 --exclude-drawing-sheet -o outline.svg layouts/default/default.kicad_pcb`,
-then `inkscape outline.svg -o outline.png -w 1400` (`outline.png` in this folder).
+(`ato`, `kicad-cli` and a KiCad 9 Python with `pcbnew` must be on the path.) Every place, track, via and pour is a line in the tables at the top of `layout_camera.py`; `route`
+removes all copper and draws it again, so a track drawn by hand is lost. A track point is a coordinate or a pad name (`"D1.2"`); `place` stops if a pad is not where the `EXPECT`
+table says (a mirrored part turned the wrong way). Tested 2026-12-04: `ato build` over the finished board, then `outline_rect.py` and `layout_camera.py all`, gives the same board
+(a build empties the labels, resets the auxiliary origin and drops the locks, and keeps the copper, the places and the sides); the same order from the parked board as it was committed before the layout gives it too, with the same DRC counts,
+and `netlist.md` is unchanged by the layout. `place_new.py` is not needed any more (its `--repark` would undo the layout): if the netlist gains a footprint, `layout_camera.py` stops and
+names it; give it a place in `PLACE` and its tracks there.
 
-## Provisional
+## How to order (JLCPCB)
 
-- The outline: a plain 30 x 26 mm rectangle with two M3 holes (3.5 and 27.0 mm from the left edge, 2.5 mm from the top edge), at (100, 100) on the sheet. The real outline and the board's
-  position will come from the robot's body (the front is not settled): change the numbers at the top of `outline_rect.py`. The module is placed with its USB-C end at the left edge (its shell,
-  which protrudes 1.80 mm beyond the module's edge, is flush with the board edge) and locked, so a cable can be plugged in for programming; the antenna-connector end (right) is kept clear
-  of parts (the module's 5 mm antenna-cable bend circle is a keep-out for `place_new.py`).
-- The parts are a holding area, not a layout: the module takes 451 mm2 of the 780 mm2; the footprints' courtyards add up to 750 mm2 = 96 % of the board's area, so 11 footprints sit on
-  the board and 8 (the two connectors, TP4 and five resistors) in rows behind its bottom edge. A real layout will use both sides or a larger board.
-- Height needed (top side, measured from the board's underside): Seeed gives 15.0 mm (+/-0.3) for the module with its camera expansion board fitted (datasheet section 7.1, Tables 7-2 and 7-10;
-  the bare module is 5.0 +/-0.2 mm). Add the board (1.6 mm, assumed) and the solder (about 0.1 mm, assumed): 16.7 mm nominal, 17.0 mm worst case. The tallest other part is the
-  light connector J2 at about 8.5 mm. With the camera moved to a ribbon, the expansion board's own height is not given by Seeed.
+- Board: upload `fab/camera-gerber.zip`. 2 layers, FR-4, 1.6 mm, 1 oz copper, any finish, tented vias. `fab/gerber/` holds the same files for review (they carry KiCad's date, so each
+  `fab` run changes them a little). No place is reserved for the maker's order number.
+- Assembly: `fab/camera-bom.csv` (7 lines, 11 parts) and `fab/camera-cpl.csv`: **10 parts underneath** (C1 to C3, D1, Q1, R1 to R5) and **J1 on top**. That is assembly on both sides;
+  with one-sided assembly take the bottom side and solder J1 by hand.
+- **By hand, not in the assembly files:** the module U1 (not an LCSC part; soldered flat on its pads) and the light connector J2 (through hole, LCSC C173752).
+- The placement file carries KiCad's rotations unchanged (written 0 to 360) and KiCad's coordinates from the outline's top-left corner, bottom-side parts not mirrored. **Check every
+  bottom-side part and the polarised ones (D1, Q1, J1) in the maker's preview.**
 
-## Unverified
+## Before ordering (everything here is unverified)
 
+- **The outline and the holes are not from the robot's body:** a plain 30 x 26 mm rectangle, M3 holes at (3.5, 2.5) and (26.6, 12.0), chosen to fit the parts. The robot's front is not
+  settled; change the numbers at the top of `outline_rect.py` (and `W`, `H` and the tables in `layout_camera.py`), then run the order above again.
+- **Room under the board:** ten parts sit underneath, the tallest are D1 (SMA) and C1, C2 (1206); their heights are not in the repository (no part models), and J2's two pins stick
+  through. The mount must leave room there. Above the board the module with its camera needs 15.0 mm (Seeed, with the expansion board), 16.7 mm nominal from the board's underside
+  (board 1.6 mm and solder about 0.1 mm assumed); J2 is about 8.5 mm tall.
+- **D1's footprint** (pad 1 = cathode, from the supplier's part file) and **J1's** (`JST_SH_BM05B` stock footprint, pads 1 to 5 in order) were not checked against a drawing.
+  **J2's** was not either: the layout assumes that the plug enters at the footprint's far side from the pins (the supplier footprint's outline runs 6.2 mm to one side of the pin row
+  and 1.4 mm to the other, the same shape as KiCad's stock `JST_PH_S2B-PH-K` footprint turned half round; D1's pad 1 is at the same end as in KiCad's stock `D_SMA`). Those two
+  comparisons are with other footprints, not with the makers' drawings.
+- **No LED is chosen** for the light (VF 2.8 to 3.4 V assumed); a shorted LED lead overloads the three resistors as long as `CAM_LED` stays high. 22 uF X5R at the DC bias not checked.
+- **The antenna end:** the no-pour circle is an assumption (see "The layout"); Seeed gives no figure. The module's underside over the board's copper and vias was not checked against
+  Seeed's drawing of the module's bottom (Table 7-8 names a bottom keep-out of 13.21 x 8.24 mm; what it means for a carrier was not read here): the vias there are under solder mask.
+- **Rotations and sides in the placement file** (see "How to order").
+- **Stock:** the figures in `../BOM.md` are of the day they were read (C3, YAGEO CC0603KRX7R9BB104, C14663, showed 4,200); look again on the order day.
 - The 4.7 k into an unpowered module: neither the ESP32-S3 datasheet nor Seeed's gives a pin clamp-current limit; the design rule used (at most 1 mA, 0.68 mA worst case) is the main board's.
-- Light: no LED chosen (VF 2.8 to 3.4 V assumed); a shorted LED lead overloads the three resistors as long as `CAM_LED` stays high. 22 uF X5R at the DC bias not checked.
-- The footprint of D1 (pad 1 = cathode, from the supplier's part file) and the pin map of J1 (`JST_SH_BM05B` stock footprint, pads 1..5 in order) were not checked against a drawing.
-- The module's footprint licence (below), the supplier footprints' licences (`parts/README.md`), and the heights above.
-- Nothing has been routed or built. DRC shows only silkscreen warnings and the unconnected items of a netlist without tracks.
+- The module's footprint licence (below) and the supplier footprints' licences (`parts/README.md`).
+- Nothing has been built or measured.
 
 ## The module footprint
 
