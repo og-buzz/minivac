@@ -1694,8 +1694,17 @@ U16.3      +3V3_SNS        192.220  112.800  0.60/0.30  centre in the pad  route
   more by 0.005 mm2. The sum over all zones hides it (it changes by 0.1 mm2, which stage 2 took for the filler's rounding).
   **The committed board is a run in which the pours' identifiers have the same order as on main's board file**: a scratch script
   called the same `layout_route.build` and handed it the pour objects in that order, so that no power pour is filled differently from
-  the board stage 5 checked, except the two named above. A later `route` draws one of the other outcomes again. NOT fixed here: the
-  cure is distinct priorities for the pours that meet, which is a change of the power tables this stage was not to make.
+  the board stage 5 checked, except the two named above. (This was so until 2026-12-04; see the next paragraph.)
+- 2026-12-04, fixed: every pour now has its own priority, old priority x 100 + its place in `POUR_ORDER` in `layout_route.py` (the
+  list is the committed board's pours sorted by old priority, then by identifier, so each pair that meets has the winner it had in
+  the committed board; `add_zone` raises an error for a pour not in the list). No outline, net, layer, clearance or setting changed.
+  Proof: `route` run three times in a row; after each run the filled area of every zone and layer (46 zone-layers, pcbnew) equals
+  the committed board's to 0.001 mm2 (largest difference 0.0000 in all three runs), among them VSYS top 227.7535, PACK+ XT30 to
+  shunt (top) 17.0372, VMOT right top 55.9463, VBUS top at the fuse 23.7797, BAT shunt to ship FET 14.4163, charger BAT_IC 23.4540,
+  charger SYS 28.5618, PMID third capacitor (top) 10.9209 mm2. `check`: 3396 track segments, 731 vias, 50 zones, 0 unconnected items,
+  0 errors other than unconnected items and silk. `fab` after the change: the drill files differ from the committed ones only in the
+  date lines; the copper layers hold the same drawing commands in a different order (the flash and region order follows the zones'
+  new order), so the committed `fab/` was kept.
 - 0.10 mm track added: V5_BST under U15, 1.7 mm. VIS_EN's stub under U15 is 3.1 mm of 0.10 mm, as its routed stub was. 0.15 mm
   added: ENC_R_A 1.4 mm between C80's pads, SWDIO 1.8 mm in two places. (The board has long 0.10 mm tracks from the autorouter's necked
   retries since stage 2, VIS_EN's whole route among them; none was added.)
