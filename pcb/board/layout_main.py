@@ -102,7 +102,11 @@ RESERVED = {
           (146.0, 104.4, 148.8, 107.6),     # VFAN via and stub to its 10 uF
           (116.9, 103.3, 125.9, 104.2),     # corridor of the brush motor's output MOT_B_A under the driver's pins to J5
           (106.8, 104.1, 110.4, 109.6)],    # corridor of the left drive motor's outputs from U6's pins toward J6
-    "F": [(159.2, 113.7, 188.5, 116.6)],    # the VBUS strip along the rear edge on top (behind H2, under the XT30's plug)
+    "F": [(159.2, 113.7, 188.5, 116.6),     # the VBUS strip along the rear edge on top (behind H2, under the XT30's plug)
+          # (stage 6) where the two test pads of spare channel 7 stood (TP16 at 117.863, 77.475 and TP17 at 117.863, 80.575, taken out
+          # because MUX7_SCL could not be routed): their boxes with the gap, kept empty so that every part placed after them finds the
+          # board as before and stays under its routed copper
+          (116.268, 75.88, 119.458, 82.17)],
 }
 
 # Height when mated (connectors) or of the body, where the 3D model is missing or a mated plug adds height (mm).
@@ -261,6 +265,9 @@ HOLD = {
     "sns.r_tof_sda": ("B", 109.819, 86.465, 0),     # R90
     "sup.r_swclk": ("F", 113.375, 80.505, 270),     # R95
     "tp_5v_vis": ("F", 161.505, 72.975, 0),         # TP24
+    # beside the place of the removed test pad TP17 (RESERVED): the reserved rectangle is not cell for cell the pad's box, and
+    # without this line R116 moves 0.25 mm (and six parts placed after it by 0.001 to 0.003 mm)
+    "sns.r_dis_pu": ("F", 115.429, 80.4, 270),      # R116
 }
 
 # ESCAPE: bands kept free round the pins of the fine-pitch ICs for their fan-out (address, side, grow, inner shrink or None,
@@ -396,7 +403,7 @@ AUTO = (
         "sup.tp_dbg_tx", "sup.tp_dbg_rx", "sup.tp_dbg_gnd", "sup.tp_nrst", "sup.tp_nrst_gnd",
         "tp_3v3_aon", "tp_5v_vis", "tp_gnd1", "tp_gnd2",
         "tp_sda", "tp_scl", "tp_ntc", "tp_chg_int", "tp_mon_alert", "sns.tp_sns",
-        "sns.tp_s6_sda", "sns.tp_s6_scl", "sns.tp_s7_sda", "sns.tp_s7_scl",
+        "sns.tp_s6_sda", "sns.tp_s6_scl",       # (the two pads of spare channel 7 were taken out in stage 6: RESERVED keeps their places empty)
         "sup.led1", "chg.led1", "chg.s_qon")]
 )
 

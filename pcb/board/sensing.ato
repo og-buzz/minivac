@@ -40,7 +40,7 @@ import SPI
 #   channel nets (after the I2C switch, each pulled up to +3V3_SNS inside this module):
 #     tof_sda, tof_scl, drop_l_sda, drop_l_scl, drop_c_sda, drop_c_scl, drop_r_sda, drop_r_scl,
 #     baro_b_sda, baro_b_scl, baro_d_sda, baro_d_scl,
-#     spare6_sda, spare6_scl, spare7_sda, spare7_scl   (switch channels 6 and 7: no pull-ups, to test pads)
+#     spare6_sda, spare6_scl, spare7_sda, spare7_scl   (switch channels 6 and 7: no pull-ups; channel 6 to test pads, channel 7 to nothing)
 #   lead-side nets of series-resistor lines: tof_int_l, tof_lpn_l, flow_sck_l, flow_mosi_l, flow_miso_l, flow_cs_l,
 #     flow_int_l (connector side of the series resistors), bump_l_lead, bump_r_lead (connector side of the bumper lines)
 #   sw_fault_nc (FAULT pin of the sensor-rail switch), ilim (RILIM node), dis_g, dis_d (output-discharge circuit), unused pins: imu_int2_nc (LSM6DSV INT2), baro_int_nc (LPS27HHW INT_DRDY), esd9_nc (the fourth channel of the ESD array u9)
@@ -191,8 +191,10 @@ module Sensing:
     #   They do not load or disturb SDA / SCL and cannot back-power the sensors (the only path from AON to a channel is the
     #   closed switch, and it is open). What the supervisor must do BEFORE switching the rail off: write 0x00 to the control
     #   register (or pull MUX_RST low), then drive SNS_EN low; and keep MUX_RST low until SNS has been on again for >= 10 ms.
-    # Unused pins: SD6/SC6 and SD7/SC7 go to test pads (named nets, no pull-ups); Table 4-1 asks for pull-ups on every SDn/SCn
-    #   but a channel that is never selected needs none. UNVERIFIED: the data sheet gives no rule for unused channel pins.
+    # Unused pins: SD6/SC6 go to test pads (named nets, no pull-ups); SD7/SC7 (pins 19, 20) are named nets with nothing else on them
+    #   (their two test pads were taken out in layout stage 6: no way to them could be routed, see NOTES.md). Table 4-1 asks for
+    #   pull-ups on every SDn/SCn but a channel that is never selected needs none. UNVERIFIED: the data sheet gives no rule for
+    #   unused channel pins.
     # Supply decoupling: 100 nF (8.x layout text: "by-pass and de-coupling capacitors"; value is my choice). ICC 0.1 uA standby, 20 uA
     #   typ / 35 max at 400 kHz and 3.6 V (5.5).
     u2 = new Texas_Instruments_TCA9548APWR_package
@@ -264,13 +266,11 @@ module Sensing:
     power_sns.hv ~ r_bd_sda.1; r_bd_sda.2 ~ baro_d_sda
     power_sns.hv ~ r_bd_scl.1; r_bd_scl.2 ~ baro_d_scl
 
-    # Test pads on the spare channels (1.5 x 1.5 mm, stock footprint; SDA, SCL for each of channels 6 and 7)
+    # Test pads on spare channel 6 (1.5 x 1.5 mm, stock footprint; SDA, SCL). Channel 7 had two as well (tp_s7_sda, tp_s7_scl) until
+    #   layout stage 6; do not select channel 7 in firmware: nothing is on it and it cannot be probed.
     tp_s6_sda = new TestPointPad
     tp_s6_scl = new TestPointPad
-    tp_s7_sda = new TestPointPad
-    tp_s7_scl = new TestPointPad
     tp_s6_sda.P ~ spare6_sda; tp_s6_scl.P ~ spare6_scl
-    tp_s7_sda.P ~ spare7_sda; tp_s7_scl.P ~ spare7_scl
 
     # ------------------------------------------------------------------------------------------------------
     # 3. Gyro and accelerometer: ST LSM6DSVTR (C5267399, LGA-14L 2.5 x 3.0 x 0.83 mm), on +3V3_AON, 4-wire SPI
