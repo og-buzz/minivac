@@ -19,46 +19,58 @@ checked against hardware. The charger's power stage follows TI's Figure 8-21 in 
 least 5.4 mm wide, which IPC-2221 puts at about 20 C rise at a 3 A input (the 2 mm strips of stage 2 were about 100 C); where each pour
 leaves the IC it is narrower for 1.4 to 1.8 mm (2.05 mm wide for SW2), and under the IC each node has two 0.45/0.2 vias (about 19 C at
 1.5 A each by the same estimate). The switch-node copper grew to about 154 mm2 (SW1) and 60 mm2 (SW2); the switching noise has not been
-seen. In2 carries the motor rail across the board (2.9 mm, 0.5 oz: about 22 C at 2 A by IPC-2221). The regulator rails are drawn at
+seen. Since stage 4 (six layers) the motor rail to the two west drivers runs as a strip inside the In4 ground plane, round the
+supervisor and clear of the charger and the regulators (3.1 mm at its narrowest, 0.5 oz: about 20 C at 2 A by IPC-2221), and VBUS down
+the right side is a 6.2 mm strip there too (about 16 C at 3 A). Vias of other nets pass through both strips (30 in VMOT's, 7 in VBUS's):
+across VMOT's strip they leave 2.4 mm of copper at the worst (about 30 C at 2 A by the same estimate, over about one via's width;
+`NOTES.md`, "Layout, stage 4"). The regulator rails are drawn at
 their class width (0.8 mm) with necks of 0.2 mm only at pads; `check` lists every neck, two are longer than 1 mm (1.52 mm between U10's
-pins 8 and 10 round its no-connect pin 9, 1.31 mm at R3). The mated height of the fan plug (about 11 mm) and the way its two wires run
+pins 8 and 10 round its no-connect pin 9, 1.40 mm at R3); +3V3_AON has about 41 mm of 0.8 mm track on the inner layers,
+which IPC-2221 would put far over 20 C at the class's 2 A but which carries the supervisor's and sensors' few hundred mA (not measured). The mated height of the fan plug (about 11 mm) and the way its two wires run
 past J17 and J19 are estimates from JST's catalogue, not a real plug. The XT30's polarity (J3 pad 2 = PACK+) rests on KiCad's footprint
 silkscreen; AMASS's drawing of the XT30PW-M shows no "+" or "-" and no pin numbers, so it must be checked on the real part and on the
-pack lead (bring-up step 3). Q1's stock NexFET land pattern has 0.14 mm between its gate and source pads, under JLCPCB's 0.15 mm for SMD
-pads of different nets: the footprint needs pads 3 and 4 trimmed (a footprint change not yet made). Two test pads (PACK+, BAT) are
+pack lead (bring-up step 3). Q1 (the ship FET) uses TI's recommended land pattern with its four small pads narrowed from 0.50 to
+0.45 mm (stage 4), so gate and source pads are 0.20 mm apart; the leads are 0.28 to 0.40 mm wide. Two test pads (PACK+, BAT) are
 underneath. CHG_INT leaves the charger by a tented via under the package. Several decoupling and power-stage capacitors sit 3 to 6.6 mm
 from their pins (the check lists 16 over 3 mm, among them C9 6.4 mm and C10 4.6 mm at the charger). The long list of hand-fitted parts
 follows `../BOM.md`'s stock check, which may be out of date. Rotations in the placement file are KiCad's and must be checked in JLCPCB's
-preview. The thermal paths of the charger and the three motor drivers (underneath, into In1 through vias) were not calculated. The 3D
-models of J2, J17 (and J6, J7) are offset from their footprints, so in the 3D view they seem to stand past the rear edge; by their pads
-and outlines they end 1.1 to 1.5 mm inside it.
+preview. The thermal paths of the charger and the three motor drivers (underneath, into In1 and In4 through vias) were not
+calculated. The 6-layer stackup is the one JLCPCB's impedance page lists as "No requirement" (no stackup chosen); that the order form
+gives exactly this build when nothing is chosen was not checked.
 
-**The board is not finished: 62 items are still open (60 signal connections on 49 nets, 28 of them at the supervisor U12, 6 at the
-charger U2, and 2 ground islands), and KiCad's DRC reports 1 error (Q1's land pattern). It must not be ordered as it is.** Stage 3
-(`NOTES.md`, "Layout, stage 3") drew the power copper at its class widths and a way out of the fine-pitch ICs' pins before routing,
-then routed again; the list of what is open and what to try next is there.
+**The board is not finished: 10 signal connections are still open (3 at the supervisor U12, 2 at the charger U2, 2 at the 3.3 V
+regulator U1, 1 at the 5 V regulator U15, CHG_INT and MUX7_SCL), and KiCad's DRC reports 0 errors. It must not be ordered as it is.**
+Stage 4 (`NOTES.md`, "Layout, stage 4") went to six copper layers, moved the motor rail and the VBUS strip into a second ground plane
+(In4) so that In2 and In3 are free for signals, and routed again (stage 3 on four layers ended with 62 open items and 1 error); the
+list of what is open and what to try next is there.
 
 Pictures (2000 px, white): `layout_top.png` and `layout_bottom.png` (assembly views: pads, silkscreen, fabrication outlines; the bottom seen
-from below), `copper_1_top.png`, `copper_2_in1.png`, `copper_3_in2.png`, `copper_4_bottom.png` (each copper layer seen from above),
-`render_top.png` and `render_bottom.png` (KiCad's 3D view; only the parts whose models are in this checkout show).
+from below), the copper layers seen from above, `render_top.png` and `render_bottom.png` (KiCad's 3D view; only the parts whose models are
+in this checkout show). **The pictures in this folder are still stage 3's (four layers, `copper_1_top` to `copper_4_bottom`)**: they are
+redrawn (`copper_1_top` to `copper_6_bottom`) only once the board is finished.
 
 ### Size, stack and rules
 
 - **Outline:** 145.3 x 49.3 mm, the shape of `../outline.py` (rear edge X 33, front arc R 82.4, camera notch, two wings), 4582 mm2 after the
   two boss holes and the two cut-outs over the deck's wire slots (6.6 x 14.6 mm each, new in stage 2). Four M3 holes on the bosses.
-- **Stack:** 4 layers, JLCPCB's standard 1.6 mm build JLC04161H-7628: 1 oz outer copper, 0.5 oz inner; ENIG; green mask; vias tented.
-  F.Cu: top parts, signals, the VSYS and VBUS pours. In1.Cu: one solid ground plane, no track on it. In2.Cu: power strips (VSYS to the
-  regulators, VMOT to the drivers, VBUS down the right side, the charger's switch nodes) and signals. B.Cu: bottom parts, the charger's and the
-  drivers' power pours, signals. Ground pours fill the free area of F.Cu and B.Cu and are stitched to In1 by vias on a 2.5 mm grid.
-- **Parts:** 85 footprints on top (connectors, fuse holders, the supervisor, the regulators, test pads), 183 underneath (the charger, the
+- **Stack (since stage 4):** 6 layers, JLCPCB's 1.6 mm 6-layer build for an order with no stackup chosen ("No requirement" on their
+  impedance page: 3313 prepreg 0.0994 mm, core 0.55, 2116 prepreg 0.1164, core 0.55, 3313 prepreg 0.0994): 1 oz outer copper, 0.5 oz
+  inner; ENIG; green mask; vias tented (JLCPCB fills and caps vias on 6-layer boards by default). F.Cu: top parts, signals, the VSYS and
+  VBUS pours. In1.Cu: solid ground plane, no track. In2.Cu: signals, the charger's switch-node pours, the VSYS strip along the front.
+  In3.Cu: signals. In4.Cu: second ground plane, with the VMOT strip to the west drivers and the VBUS strip down the right side inside
+  it, solid under the supervisor, the charger's power stage and both regulators. B.Cu: bottom parts, the charger's and the drivers'
+  power pours, signals. Ground pours fill the free area of F.Cu and B.Cu and are stitched to the planes by vias on a 2.5 mm grid.
+- **Parts:** 84 footprints on top (connectors, fuse holders, the supervisor, the regulators, test pads), 184 underneath (the charger, the
   three motor drivers, the monitor, most passives), and the 4 holes. Tallest underneath 3.2 mm (L2); tallest on top the fan plug, about 11 mm mated.
 - **Rules** (JLCPCB multilayer capabilities, in `layouts/default/default.kicad_pro` and `.kicad_dru`, written by `layout_main.py place`):
   tracks 0.1 mm minimum (signals 0.2, power classes 0.5 to 2.0 mm outside the power ICs' courtyards), clearance 0.1 mm board minimum,
-  0.15 mm signals, 0.2 mm power classes; vias 0.45/0.2, 0.6/0.3 mm; copper 0.3 mm from every edge; silkscreen text 1.0 mm.
-- **Result:** 2649 track segments, 659 vias (428 of 0.6/0.3 mm, 231 of 0.45/0.2 mm), 49 zones (four are rule areas round the PACK+
-  and BAT sense taps); no track on In1. KiCad's DRC (`--severity-all`): 62 unconnected items; errors: 1 clearance (Q1's own pads,
-  0.14 mm, under JLCPCB's 0.15 mm); warnings: 103 silk overlap, 55 silk over copper, 2 silk to edge, 4 dangling tracks and 33 dangling
-  vias (escapes whose connection is still open), 2 footprints that differ from their library copy. Narrowest track 0.1 mm (signals).
+  0.15 mm signals, 0.2 mm power classes; vias 0.45/0.2, 0.6/0.3 mm; plated holes 0.3 mm from copper on the inner layers (stage 4);
+  copper 0.3 mm from every edge; silkscreen text 1.0 mm.
+- **Result (stage 4):** 3242 track segments (F.Cu 744, In2.Cu 678, In3.Cu 446, B.Cu 1374), 714 vias (514 of 0.6/0.3 mm, 200 of
+  0.45/0.2 mm), 50 zones (four are rule areas round the PACK+ and BAT sense taps); no track on In1 or In4. KiCad's DRC
+  (`--severity-all`): 10 unconnected items; 0 errors; warnings: 102 silk overlap, 55 silk over copper, 2 silk to edge, 1 dangling track
+  and 9 dangling vias (stubs of connections still open), 2 footprints that differ from their library copy. Narrowest track 0.1 mm
+  (signals).
   The copper checks of `layout_main.py check` (IPC-2221 rise of every power path, rail necks, Kelvin pair, switch-node areas) are in
   `NOTES.md`.
 
@@ -76,16 +88,19 @@ From `pcb/board`, with atopile on the path (`export PATH="$HOME/.local/bin:$PATH
 
 The routes are stored (`layout_escape.json`: the pins' escapes; `layout_preroute.json`: motor outputs and regulator rails;
 `layout_routed.json`: everything the autorouter and the finishing router drew), so a rebuild needs no autorouter. After a change of
-placement or of the drawn copper: `escape`, `preroute`, `autoroute <scratch dir>` (Freerouting, 10 passes, about 30 minutes), `finish`
-(half an hour to an hour; `FINISH_RIP_PASSES=0` for a quick pass), `route` (see `NOTES.md`, "Layout, stage 3").
+placement or of the drawn copper: `escape`, `preroute`, `autoroute <scratch dir>` (Freerouting, 10 passes by default; stage 4 used 20,
+about an hour), `finish` (half an hour to an hour; `FINISH_RIP_PASSES=0` for a quick pass; stage 4's settings
+`FINISH_RIP_PASSES=6 FINISH_RIP_NETS=3 FINISH_R_LOCAL=4`), `route` (see `NOTES.md`, "Layout, stage 4").
 
 ### How to order (JLCPCB)
 
 Only once `fab/` exists (it is written by `layout_main.py fab`, which refuses while the DRC shows an unconnected item or an error); until
 then the board must not be ordered. The steps below describe the files that `fab` writes.
 
-1. PCB: upload `fab/main-gerber.zip`. 4 layers, 1.6 mm, FR-4, ENIG, impedance/stack "JLC04161H-7628" (their default), layer order from the
-   file names: F_Cu (1), In1_Cu (2, ground), In2_Cu (3), B_Cu (4). The drill files and the coordinates use the robot's origin (X = 0, Y = 0),
+1. PCB: upload `fab/main-gerber.zip`. 6 layers, 1.6 mm, FR-4, ENIG, 1 oz outer / 0.5 oz inner, no stackup chosen (JLCPCB's
+   "No requirement" build, `NOTES.md` "Layout, stage 4"; check that the order form shows those layer thicknesses), layer order from
+   the file names: F_Cu (1), In1_Cu (2, ground), In2_Cu (3), In3_Cu (4), In4_Cu (5, ground with the VMOT and VBUS strips), B_Cu (6).
+   The drill files and the coordinates use the robot's origin (X = 0, Y = 0),
    which lies outside the board; the Gerbers and the placement file use the same origin.
 2. Assembly: "Standard PCBA", both sides. BOM `fab/main-bom.csv`, placement `fab/main-cpl.csv` (both sides, KiCad's rotations unchanged).
    In the placement preview check the rotation of every part listed in `fab/rotation-check.txt` (polarised parts and parts with more than

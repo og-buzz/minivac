@@ -2,7 +2,7 @@
 
 The MAIN board of three (SPEC.md "Three boards"; the pack protector went to `pcb/pack/`, the vision processor and camera light to `pcb/camera/`), built with atopile 0.15.9 into a KiCad 9 board: the power side (XT30 pack input, pack monitor, charger and power path, USB-C charge input, the always-on 3.3 V regulator)
 and the control side (supervisor, motor drive, sensing, fan connections and the 5-pin camera lead, the switched 5 V regulator), 272 footprints with the four holes and 23 test pads, plus the board outline (drawn into the same board by `../outline.py`).
-Since stage 1 of the layout (2026-12-03) every footprint is placed, on both sides of a 4-layer board, by `layout_main.py`; since stage 2 (2026-12-04) the board is routed by script (`layout_route.py`, `layout_finish.py`, Freerouting); stage 3 (2026-12-04) drew the power copper and the pins' escapes before routing and stopped the manufacturing files until the board is finished (see "Layout", the last three sections, and `README.md`).
+Since stage 1 of the layout (2026-12-03) every footprint is placed, on both sides of the board (4 copper layers in stages 1 to 3, 6 since stage 4), by `layout_main.py`; since stage 2 (2026-12-04) the board is routed by script (`layout_route.py`, `layout_finish.py`, Freerouting); stage 3 (2026-12-04) drew the power copper and the pins' escapes before routing and stopped the manufacturing files until the board is finished; stage 4 (2026-12-04) went to six copper layers and routed again (see "Layout", the last four sections, and `README.md`).
 The text below was written for the power side first, then grew block by block; where it says "regulator", "two regulators", "130 footprints" or "287 footprints" it describes that stage, and the protector, XIAO module and camera light it mentions are no longer on this board.
 Read the "Traps" and "Unknown" sections before you start.
 
@@ -425,7 +425,7 @@ The three soldered 5 A fuses (Littelfuse 0451005.MRL: charge input `chg_in.f1`, 
 
 ### Stackup and sides
 
-- 4 layers, JLCPCB's standard 1.6 mm build JLC04161H-7628 (their "no requirement" default, https://jlcpcb.com/impedance): 1 oz outer copper (35 um), 0.5 oz inner (15.2 um),
+- (Stage 4 changed this to six layers: see "Layout, stage 4". Stages 1 to 3:) 4 layers, JLCPCB's standard 1.6 mm build JLC04161H-7628 (their "no requirement" default, https://jlcpcb.com/impedance): 1 oz outer copper (35 um), 0.5 oz inner (15.2 um),
   7628 prepreg 0.2104 mm (Er 4.4) between each outer layer and its inner neighbour, core 1.065 mm (Er 4.6). ENIG finish (flat pads for the 0.4 mm-pitch QFN of the charger and the LGA gyro and barometer).
   Layers: F.Cu parts and signals; In1.Cu solid ground plane (type "power"), 0.21 mm under the top; In2.Cu power pours (VSYS, VMOT, BAT) and signals; B.Cu parts and signals.
   Why 4: two sides of parts at about 48 % and 36 % of the board's area (boxes), a 750 kHz buck-boost charger with 0.4 mm pins, two bucks and three H-bridges beside a gyro, two barometers and a 5 mohm current shunt;
@@ -496,7 +496,7 @@ Robot frame (X forward, Y left; `kicad_x = 150 - Y`, `kicad_y = 150 - X`). The b
 
 `layout_main.py` (run from `pcb/board`):
 
-- `place` loads the board, sets 4 copper layers and the layer types, then places every footprint except the four holes (outline.py owns them):
+- `place` loads the board, sets the copper layers (4 until stage 3, 6 since stage 4) and the layer types, then places every footprint except the four holes (outline.py owns them):
   1. `FIXED` (about 55 entries): connectors at their leads, fuse holders, ICs, inductors, bulk and key power-stage capacitors, shunt, sounder, gyro, barometer, each with side, rotation and KiCad position. The comment beside each says why, with the data-sheet section where a layout rule decides it.
   2. `AUTO` (about 135 entries), in order: a deterministic greedy search puts each part on the free spot (0.25 mm grid, rotation 0/90/180/270, the sides it may use in order of preference) where a cost is smallest.
      Rule `pins`: the weighted distance from named pads of the part to named pins (the decoupling capacitor's supply pad to the IC's supply pin, the ESD array's channels to the connector's pins, the filter's resistor to the shunt's pad, and so on).
@@ -1058,3 +1058,261 @@ board.
 4. Add aon.u1 (U1) to the escape list (BST and SS are open).
 5. Then one more fresh autorouter run (the notes above: about 30 minutes for 10 passes) and `finish` with 4 rip-up passes.
 6. Q1: trim pads 3 and 4 of the NexFET footprint to 0.49 mm (gap 0.15 mm, JLCPCB's figure) or take TI's land pattern.
+
+## Layout, stage 4: six copper layers (2026-12-04)
+
+Two routing passes on four layers stalled at 53 and 62 open items; the owner decided on six layers. Stage 4 converts the board,
+moves the long power strips out of the signal layers, makes the small fixes left from stage 3 and routes again.
+
+### Stackup (source and figures)
+
+JLCPCB's impedance page (https://jlcpcb.com/impedance, read 2026-12-04) lists the 6-layer stackups; the one named "No requirement"
+is the build for an order that names no stackup (as JLC04161H-7628 was for four layers, see stage 1). Layer by layer, as the page gives it:
+
+| Layer | Material | Thickness (mm) |
+|---|---|---|
+| F.Cu | copper, 1 oz | 0.035 |
+| dielectric 1 | prepreg 3313 x 1 (Er 4.1) | 0.0994 |
+| In1.Cu | copper, 0.5 oz | 0.0152 |
+| dielectric 2 | core (Er 4.6) | 0.55 |
+| In2.Cu | copper, 0.5 oz | 0.0152 |
+| dielectric 3 | prepreg 2116 x 1 (Er 4.16) | 0.1164 |
+| In3.Cu | copper, 0.5 oz | 0.0152 |
+| dielectric 4 | core (Er 4.6) | 0.55 |
+| In4.Cu | copper, 0.5 oz | 0.0152 |
+| dielectric 5 | prepreg 3313 x 1 (Er 4.1) | 0.0994 |
+| B.Cu | copper, 1 oz | 0.035 |
+
+About 1.55 mm of copper and dielectric, 1.57 mm with the masks: JLCPCB's 1.6 mm. The named stackup JLC06161H-3313 has the same layers
+with a 0.1088 mm middle prepreg. Not checked: whether JLCPCB's order form, with no stackup chosen, prints this name; the page only
+says "The PCB will be strictly produced in accordance with the following stackup". ENIG, green mask, no extra-cost option chosen.
+JLCPCB's 6-layer page (https://jlcpcb.com/6-layer-pcb) says via-in-pad is free on 6-layer boards and the capabilities page says
+filled and capped vias are "the default for 6-layer and above multilayer boards"; the board does not use via-in-pad (its rules
+still keep vias off pads), so nothing depends on it.
+
+Limits on 6 layers (https://jlcpcb.com/capabilities/pcb-capabilities, read 2026-12-04; the multilayer rows are the same as for four):
+
+| Row on JLCPCB's page | Figure | In this board |
+|---|---|---|
+| Min. track width and spacing (1 oz), multilayer | 0.09 / 0.09 mm | 0.10 / 0.10 board minimum, classes 0.15 or more |
+| Min. via hole size / diameter | 0.15 / 0.25 mm; 0.2 or 0.25 mm holes with a diameter under 0.45 mm cost more | 0.45/0.2 and 0.6/0.3 vias |
+| Via hole to track | 0.2 mm | 0.2 (board rule) |
+| Via to via (hole to hole) | 0.2 mm | 0.25 |
+| PTH to track | 0.28 mm (0.35 recommended) | 0.28 (.kicad_dru) |
+| Inner layer via hole to copper clearance | 0.2 mm | 0.2 (board rule) |
+| Inner layer PTH pad hole to copper clearance | 0.3 mm | NEW in stage 4: .kicad_dru rule on the inner layers |
+| SMD pad to pad clearance (different nets) | 0.15 mm | classes 0.15 / 0.2 |
+| Annular ring, multilayer | 0.15 mm minimum, 0.20 recommended | 0.15 (.kicad_dru) |
+| Copper to routed board edge | 0.2 mm | 0.3 |
+| Hole plating | 18 um average | used for the via estimates |
+
+The inner-layer PTH rule was not in the rules before stage 4; it only tightens (its DRC found nothing on this board).
+
+### Layer plan
+
+| Layer | Use (stage 4) | Stage 3 (four layers) |
+|---|---|---|
+| F.Cu | top parts, signals, the VSYS, VBUS, VMOT and regulator pours | the same |
+| In1.Cu | solid ground plane, no track (0.0994 mm under the top) | the same (0.21 mm under the top) |
+| In2.Cu | signals; the charger's two switch-node pours (SW1, SW2) and the short inner links of the tables (SDRV, the sense pair to the INA228, the bootstrap links); the VSYS strip along the front edge to the 3.3 V regulator | signals and every inner power strip (VMOT across the centre under U12, VBUS down the right side, VSYS along the front, the switch nodes) |
+| In3.Cu | signals only | (did not exist) |
+| In4.Cu | second ground plane (0.0994 mm over the bottom side), with two islands of power copper: the VMOT strip to the west drivers and the VBUS strip down the right side | (did not exist) |
+| B.Cu | bottom parts, signals, the charger's and the drivers' pours | the same |
+
+Why so:
+- The VMOT strip was the wall of stage 3: 2.9 mm of VMOT on In2 straight across the board under U12's lower pin row, so U12's lower
+  escape vias had no way out on In2. In4 is not a routing layer, so a strip there costs the router nothing but the via spots inside
+  it. In4 is kept solid ground (no strip) under U12, the charger with L2 and every power-stage capacitor (the BAT capacitors
+  included) and the two regulators with their inductors and capacitors: `check` measures it (the courtyards of `IN4_SOLID` in
+  `layout_route.py` against the strips' fill) and says whether the In4 ground is one piece.
+- That leaves no straight way for VMOT: U12 sits between the charger (rear) and the regulators (front), and its escape vias stand
+  just outside its pin rows on all layers. The VMOT strip therefore runs from four new vias north of XF2's VMOT pad west under the
+  shunt and the ship FET, turns at U12's bottom-right corner (between the corner, the last right-hand escapes and the XT30's left
+  locating peg, about 3.1 mm wide there), runs 1.5 mm behind U12's lower pin row (beyond its escape vias), past the fan fuse holder
+  and behind J19's pins to the vias of U5, C44 and U6. It ends at both sides, so the In4 ground stays one piece round it.
+- VBUS down the right side (6.2 mm, under J7) is the same rectangle as before, on In4 instead of In2.
+- The VSYS strip along the front edge stays on In2: on In4 it would pass under L1's front edge and the 5 V regulator's input
+  capacitors (In4 is to stay solid ground under both regulators), and at the front edge it costs the signals little: In3 is free
+  over it.
+- The rails (RAIL_2A) prefer the outer layers now (inner steps cost 1.3 in `finish_rails`; stage 3 made In2 cheaper): +3V3_AON
+  has 41.5 mm on inner layers (6.3 mm on In2, 35.2 mm on In3), stage 3 had 110 mm on In2.
+
+### Q1 land pattern (CSD17575Q3)
+
+- TI's recommended PCB pattern (data sheet SLPS489A, 7.2; the figure read from the PDF): eight pads 0.50 x 0.63 mm at 0.65 mm pitch,
+  outer pad edges 3.50 mm apart, the drain pad 1.90 mm deep plus 0.41 mm fingers (2.31 mm) by 2.45 mm with three 0.15 mm notches,
+  0.56 mm between the drain pad and the source/gate row. The leads (b) are 0.28 to 0.40 mm wide (7.1).
+- The draft of TI's pattern matched KiCad's stock `VSON-8_3.3x3.3mm_P0.65mm_NexFET` to within 0.02 mm (stock: pads 1-4 at x -1.44
+  and 0.64/0.66 mm pitch, drain pad 0.005 mm further out, notches 0.16 mm), and its paste pads are the stock ones.
+- Pads 1-4 narrowed to 0.45 mm (their paste with them, paste = pad): gate-to-source gap 0.20 mm (stock 0.14, under JLCPCB's
+  0.15 mm for SMD pads of different nets; the PWR_5A class asks 0.2 of CHG_BAT_IC, which is the source). A 0.45 mm pad still covers
+  the widest lead (0.40 mm) with 0.025 mm on each side.
+- The file keeps its name (`parts/Texas_Instruments_CSD17575Q3/VSON-8_3.3x3.3mm_P0.65mm_NexFET.kicad_mod`), so the part file is
+  unchanged (its comment still describes the 0.5 mm stock pads: .ato files were not to be changed in this stage).
+- Swapped as stage 2 did (trap: a footprint changed at an existing address): Q1 removed with pcbnew (`RemoveNative`), `ato build
+  --no-keep-net-names`, a plain `ato build`, `outline.py`, `place`. Designator kept (Q1), pads 1-3 CHG_BAT_IC, 4 CHG_SDRV, 5 BAT;
+  `readback.py` wrote `netlist.md` byte-identical to the committed one (equal to commit 3180807's).
+- DRC: the clearance error of stages 2 and 3 is gone.
+
+### Placement changes
+
+- R109 (vis5.rbst) has a FIXED place underneath at (168.9, 83.6), its pad 1 0.54 mm from U15 pin 6 instead of exactly under it;
+  `place` now skips an AUTO entry whose part is in FIXED.
+- C12 (chg.cbtst2) moved from the left of U2's top-left corner (where it stood beside pins 14 and 15) to above that corner,
+  (160.7, 106.47), turned 180 degrees: BTST2 pad toward pin 19, the SW2 pad and its via to the west.
+- C17 (REGN) and C27 (VBUS 0.1 uF) were looked at and left in place: C17 stands below pins 5 to 8, of which 6 and 7 (D+/D-) are not
+  connected and 5 is its own pin; C27's ground via was what boxed in STAT (pin 1), and moving that via 0.5 mm (with a hand-drawn STAT
+  escape, as CHG_INT) was enough.
+- C12's place is 0.21 mm lower than first tried (106.68): at 106.47 the check found its box 0.00 and 0.02 mm from the BAT
+  capacitors' boxes (C9, C8), under the 0.2 mm gap; moving it moved only C10 (0.25 mm).
+- The greedy placer then moved about 40 small parts that are placed after those (by the "net" rule); the straight-line ratsnest
+  of the signals grew from 2921 to 2953 mm (1 %). No part listed in FIXED moved (beyond the two above).
+- No part was moved out of the centre (step 2 of stage 3's list): not needed so far, see below.
+
+### Escapes
+
+- U1 (aon) added; leadless packages (U2) may escape inward under their own body after every outward spot failed; an escape via may
+  pass through another net's pour if the pour stays 3 mm wide both ways through the via (the VSYS pour over the charger).
+- Result: U12 47 of 51 (no room: 24 MOT_R_ISNS, 27 MOT_R_IN1, 32 MON_ALERT, 47 ENC_R_A), U2 10 of 13 (17 ILIM, 19 BTST2, 4 BTST1;
+  STAT by the tables), U9 19 of 23, U10 8 of 9, U15 1 of 5, U1 1 of 4, U5, U6, U7 5 of 5 each: 101 pins.
+
+### Routing (stage 4)
+
+- `preroute`: the six motor outputs (0 open) and all 50 rail connections in one round; 37 necked runs, two over 1 mm (1.52 mm at
+  U10 pins 8/10, 1.40 mm at R3), as in stage 3.
+- Freerouting 2.6.0, fresh from the pre-routed board, 20 passes, routable layers F.Cu, In2.Cu, In3.Cu, B.Cu, the options of stage 3
+  (`layout_route.autoroute`, `passes=20, threads=4`). "Unrouted" after passes 1 to 20: 95, 91, 76, 73, 67, 61, 62, 48, 46, 52, 48,
+  46, 47, 43, 43, 42, 49, 52, 44, 41 (58 minutes; 2.2 to 4 minutes a pass). It was still finding a new best at pass 20, so more
+  passes might have paid a little; the run was not repeated. For comparison: four layers in stage 3, 10 passes: 149 ... 112; the
+  trial with In3 simply added and VMOT still on In2 (scratch, 13 passes): 136, 113, 105, 93, 106, 97, 86, 86, 79, 72, 74, 72, 74.
+- KiCad after the import (with the tables, escapes, pre-routes, stitching): 20 unconnected items (all signals), 5 copper-to-edge
+  errors (router tracks 0.2 to 0.3 mm from the boss holes and cut-outs), no other error.
+- `finish` (stage 3's finisher, now on F.Cu, In2.Cu, In3.Cu and B.Cu; its vias may not pass another net's strip on In1 or In4):
+  first run with the defaults (two free passes, then eight rip-up passes with at most one victim net within 2.5 mm of the ends):
+  24 open before the free pass (the import's 20 plus the repair's), 15, then 14; the rip-up passes gained nothing (14, 13, 14 ...).
+  CHG_BTST1 then went into the tables (below): 13 open, 0 errors (commit 5338a17).
+- Second run, `FINISH_RIP_PASSES=6 FINISH_RIP_NETS=3 FINISH_R_LOCAL=4` (a rip-up may take out up to three nets within 4 mm of the
+  ends): 13, 12, 11 after the free passes, then 9 to 10 after each rip-up pass, the next pass's repair reopening 2 to 5 of them
+  each time (11, 12, 13, 15, 11, 12 open before passes 3 to 8); kept 10.
+- Third run after C12's 0.21 mm move (`FINISH_RIP_PASSES=2`, the same settings otherwise): its repair took out the routed copper
+  now too close to C12 and C10; 12 open before the free passes, 9, 10 after them, 9 after the rip-ups (10 and 11 before each);
+  kept 10. That is the state committed.
+
+### Hand-drawn in the tables (stage 4)
+
+- CHG_STAT: pin 1 to a via between the VBUS and PMID copper (C27's ground via moved 0.5 mm for it).
+- CHG_BTST1: pin 4 down between REGN and the VBUS copper (0.15 mm), left above C17, down to C11's BTST pad. The grid router treats
+  a pour's drawn outline as fixed copper; KiCad's fill gives way to the track, and the DRC finds no clearance error.
+- Tried on scratch copies and NOT used (the probe adds copper, refills and runs the DRC):
+  - AON_BST through a via under U1's body (between its pin rows): the bottom side has the sounder's pad right under it.
+  - V5_BST through a via under U15's body, with VIS_EN moved to a second via there: clear of every pad and pour, but it takes the
+    place of routed copper of five nets (VIS_EN's own way out under the body, which the second via replaces, and ENC_R_A on B.Cu,
+    SPI_MOSI, +3V3_SNS and CAM_LED on In3, which would then have to find other ways); not tried in full.
+  - AON_FB along the bottom from its via to R3: crosses SUP_BUZZ_PZ, and the VSYS vias of the 3.3 V regulator's input stand between.
+
+### Order of use (since stage 4)
+
+As in stage 3; the commands are the same, the scripts handle six layers:
+
+    python3 ../outline.py                    # after every ato build
+    python3 layout_main.py place             # 6-layer stackup, rules (.kicad_pro, .kicad_dru), every footprint
+    python3 layout_main.py escape            # ONLY if the placement or the tables changed -> layout_escape.json
+    python3 layout_main.py preroute          # ONLY then: motor outputs and the regulator rails -> layout_preroute.json
+    python3 layout_main.py autoroute <dir>   # ONLY then: Freerouting (10 passes by default; stage 4 used
+                                             #   R.autoroute(board, dir, passes=20, threads=4), about an hour) -> layout_routed.json
+    python3 layout_main.py finish            # the finisher (signals and ground only); FINISH_RIP_PASSES, FINISH_RIP_NETS and
+                                             #   FINISH_R_LOCAL set its rip-up passes (stage 4: 6, 3, 4 mm worked best)
+    python3 layout_main.py route             # all copper: tables, escapes, pre-routes, stored routes, stitching, fill
+    python3 layout_main.py check             # placement and copper checks (now with the In4 plane), kicad-cli DRC
+    python3 layout_main.py pictures          # six copper pictures (copper_1_top ... copper_6_bottom)
+    python3 layout_main.py fab               # refused while the DRC shows an unconnected item or an error
+
+Trap (stage 4): `pgrep -f "layout_main.py finish"` in a waiting shell loop matches the loop's own command line, as `pkill -f`
+does (stage 2): wait on the log file instead.
+
+### Power paths that moved (IPC-2221, inner layers 0.5 oz, k = 0.024; the limit stays 20 C at the design current)
+
+| Path | Layer | Drawn width | Current | Rise | Vias |
+|---|---|---|---|---|---|
+| VMOT west (XF2 to U5 and U6) | In4 | 3.1 mm at the turn by U12's corner; 3.75 to 5 mm elsewhere | 2 A (two drivers, 1 A limit each) | 20 C at 3.1 mm | four 0.6/0.3 north of XF2's VMOT pad (0.5 A each, under 1 C by the barrel estimate of stage 3); two at U5's bottom pour, two at C44, two at U6 (0.5 A each) |
+| VBUS down the right side | In4 | 6.2 mm | 3 A | 16 C | unchanged (four at the fuse, four at the rear strip) |
+
+- Vias of other nets stand in the VMOT strip: 30, of which 11 are locked copper (the tables' sense and BAT-tap vias under the
+  shunt, escapes, pre-routes, ground) and 19 routed (the strip was widened twice after the routing, under the shunt and behind
+  J19, so it now also covers vias placed when it was narrower). Measured across the strip's fill, the copper left is 3.35 mm or more along the shunt (x 159..173), 3.75 mm behind U12,
+  2.6 mm at the turn (x 157.2), 2.4 to 2.7 mm at three vias west of J19 (x 124..137). For 2 A, 2.4 mm is about 30 C by IPC-2221;
+  these are necks of about one via's width, where IPC-2221 (a long-track model) says little, as with stage 3's switch-node necks
+  beside U2. Reported, not hidden. The finisher's own vias may no longer pass through the strips (`layout_finish.PLANE_LAYERS`);
+  the autorouter's may (its DSN sees the In4 copper only as a plane).
+- The VBUS strip has seven vias of other nets in it (all routed); 4.45 mm or more of copper is left across it (about 27 C at 3 A
+  at 4.45 mm, again a neck one via wide).
+- Nothing else of the power copper moved: the charger's switch-node pours (In2, 20 C at 3 A), the outer pours and tracks, and the
+  VSYS strip along the front (In2) are as in stage 3; `check` prints the full table.
+
+### The state committed (stage 4)
+
+`python3 layout_main.py check` (2026-12-04):
+
+- Placement: 0 overlaps, 0 outline or keep-out problems, 0 heights over the limits; 16 decoupling and power-stage capacitors over
+  3 mm (largest C3, 6.56 mm, the 3.3 V regulator's second input capacitor underneath); top 84 footprints (51.0 % of 4582 mm2),
+  bottom 184 (37.9 %).
+- Copper: 3242 track segments (F.Cu 744, In2.Cu 678, In3.Cu 446, B.Cu 1374; none on In1 or In4), 714 vias (200 of 0.45/0.2, 514 of
+  0.6/0.3), 50 zones (4 of them the sense-tap rule areas); narrowest track 0.10 mm (signals: the autorouter's necked retries).
+- In4: the ground plane is one piece of 3518 mm2 plus seven rings of 0.2 to 0.5 mm2 round ground vias that stand inside the strips
+  (each on its via); no strip under U12, the charger's power stage or the regulators.
+- Rail necks: 29 runs, two over 1 mm (1.52 mm between U10's pins 8 and 10, 1.40 mm at R3), as in stage 3.
+- Ground-pour islands with no room for a via (listed by `route`; none is an open item): U2 pin 27, R114 pin 2, C69/C70 pin 2.
+- KiCad's DRC (`--severity-all`): **10 unconnected items, all signal connections; 0 errors.** Warnings: 102 silk overlap, 55 silk
+  over copper, 2 silk to edge, 1 dangling track and 9 dangling vias (escapes and stubs of connections still open), 2 footprints that
+  differ from their library copy (J1, J16, known).
+- `netlist.md` read back from the board: identical to the committed one (equal to commit 3180807's).
+- Not done, because the board is not at zero: `fab` (it would refuse anyway), the pictures (the `*.png` in this folder are still
+  stage 3's four-layer pictures; `pictures` now writes six copper pictures, `copper_1_top` to `copper_6_bottom`), the rebuild test.
+
+### Open connections (stage 4)
+
+From KiCad's DRC on a copy with unique UUIDs; board millimetres, KiCad's Y down; "track" is the end of a route or escape stub
+already drawn.
+
+```
+AON_BST: R1.1 (146.1,82.5) - U1.6 (146.3,80.2)
+AON_FB: R3.2 (142.4,79.2) - track (146.3,79.2)
+CHG_BTST2: C12.1 (161.1,106.7) - U2.19 (164.6,107.1)
+CHG_ILIM: track (154.0,109.9) - U2.17 (163.8,107.2)
+CHG_INT: track (149.5,105.3) - track (144.6,108.8)
+ENC_R_B: U12.57 (148.2,86.8) - R61.2 (169.6,88.6)
+MUX7_SCL: TP16.1 (117.9,77.5) - U9.20 (139.9,85.0)
+MUX_RST: U12.33 (154.2,96.2) - track (141.4,82.3)
+SWDIO: J16.2 (121.1,79.5) - U12.45 (154.2,90.2)
+V5_BST: U15.6 (167.9,84.0) - R109.1 (168.2,83.6)
+```
+
+Why each is open:
+
+- At the two regulators (AON_BST, AON_FB at U1; V5_BST at U15): the TPS62933's BST, SS and FB pins sit on the same side as SW, and
+  the switch-node copper (the SW pour to the inductor, the inductor's big pad) and, below them, the rail pre-routes leave no spot for
+  a via within reach on that side; R1, R3 and R109 are on the other side of the board or behind the SW copper. A via under the
+  SOT-583's body fits between the pin rows only for U15 (under U1 the sounder's pad is right below). See "What I would try next".
+- At the charger (CHG_BTST2 pin 19, CHG_ILIM pin 17): both pins stand between neighbours whose escapes took the only spots above
+  the top pin row (vias at 163.4, 164.2 and 165.0, between the row and the BAT capacitor C8); inward, under the package, the In2
+  link from the SW2 via to C12's SW2 via (0.5 mm, a table track) and the SW2 and INT vias leave no room.
+- CHG_INT: two routed pieces 6 mm west of the charger are not joined; it was routed after the second run and opened in the
+  third (after C12's move), whose two rip-up passes did not get it back.
+- The long ones (ENC_R_B, MUX7_SCL, MUX_RST, SWDIO): across or round U12, where every layer is full; the rip-up passes routed them
+  at times but their repair reopened as many as they closed (9 to 15 open from pass to pass).
+
+### What I would try next (stage 4)
+
+1. U15 (V5_BST): the probe above: a via under U15's body for V5_BST and a second one for VIS_EN, as tables, then `finish`; the
+   four routed nets that pass there must find other ways.
+2. U1 (AON_BST, AON_FB): place R1 (aon.rbst) and C1 (aon.cbst) as TI's own layout does, on top right at pins 5 and 6 (the bootstrap
+   pair between SW and BST), and R3 beside pin 8 on top; or allow via-in-pad for those two resistors' pads (JLCPCB says via-in-pad is
+   free on 6-layer boards and fills and caps every via there by default; the rules here forbid vias in pads, so that is the owner's
+   decision).
+3. U2 (BTST2, ILIM): give BTST2 and ILIM their escapes before the others in the escape order (or forbid the escape of pin 18
+   upward), or run C12's SW2 link on In3 round the corner instead of under it, which frees a spot under the package for pin 19.
+4. The long ones round U12: a fresh autorouter run from this board with more passes (stage 4's run was still finding a new best at
+   pass 20: 43, 43, 42, 49, 52, 44, 41) and then `finish` with the stage-4 settings; or move U9's pull-ups and test pads (MUX7_SCL's
+   TP16, J16's position) out of the front-left corner (stage 3's step 2, not done).
+5. Then `fab`, the pictures, the rebuild test, and the documents (README's order list and bring-up notes are already written for six
+   layers).
