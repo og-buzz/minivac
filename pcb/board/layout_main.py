@@ -1,0 +1,1099 @@
+#!/usr/bin/env python3
+"""Stage 1 of the main board's layout: stackup, design rules and the placement of every footprint.
+
+    python3 layout_main.py place    set the 4-layer stackup, write the net classes and rules into the project
+                                    (layouts/default/default.kicad_pro and default.kicad_dru), and place all
+                                    272 footprints on both sides from the tables below; saves the board
+    python3 layout_main.py check    read the board and print the checks (overlaps, outline, keep-outs,
+                                    heights, decoupling distances, ratsnest, area per side), then run
+                                    `kicad-cli pcb drc` and print what it found
+
+Order of use:  ato build  ->  python3 ../outline.py  ->  python3 layout_main.py place  ->  python3 layout_main.py check
+`place` gives the same board however often it is run and from whatever arrangement the footprints are in
+(it sets side, rotation and position of every footprint absolutely). It needs the outline (outline.py).
+
+How placement works
+  1. FIXED: the parts whose place decides whether the circuit or the robot works (connectors at their leads,
+     fuses, ICs, inductors, bulk capacitors, shunt) have an absolute place, side and rotation in the table
+     FIXED below, in KiCad millimetres (kicad_x = 150 - Y_robot, kicad_y = 150 - X_robot: front at the top).
+  2. AUTO: every other footprint is placed by a deterministic greedy search, in the order of the table AUTO:
+     each one goes to the free spot (0.25 mm grid, rotations 0/90/180/270, the sides it may use) where the
+     weighted length of its connections to already placed pads is smallest. For a decoupling or power-stage
+     part the connections that count are named in the table (its pad -> an IC pin), so it lands at that pin.
+     A spot is free when the part's box clears every placed box on that side by GAP, stays EDGE_MARGIN inside
+     the outline and clears the keep-outs (mounting bosses, the wire slots, the plug zones of the connectors).
+Boxes: the courtyard where the footprint has one, else the footprint's own box (pads and drawings, no text)
+grown by NO_COURTYARD_GROW. Through-hole pads block the other side as well.
+"""
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+
+import numpy as np
+import pcbnew
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LAYOUT_DIR = os.path.join(HERE, "layouts", "default")
+BOARD_FILE = os.path.join(LAYOUT_DIR, "default.kicad_pcb")
+PRO_FILE = os.path.join(LAYOUT_DIR, "default.kicad_pro")
+DRU_FILE = os.path.join(LAYOUT_DIR, "default.kicad_dru")
+sys.path.insert(0, os.path.join(HERE, "..", "..", "cad"))
+import layout as L  # noqa: E402  (cad/layout.py: bosses, wire slots, heights)
+
+# ------------------------------------------------------------------------------------------------ numbers
+EDGE_MARGIN = 1.0        # mm, part box to board edge (JLCPCB asks 0.3 for parts and 0.2 for copper; 1.0 leaves room for the edge copper rule)
+GAP = 0.2                # mm, smallest gap between two part boxes on the same side
+NO_COURTYARD_GROW = 0.1  # mm added round the box of a footprint without courtyard
+BOSS_KEEP_R = L.INSERT_BOSS_D / 2 + 0.5     # 4.7 mm underneath: the boss under each mounting hole (dia 8.4) touches the board
+SCREW_KEEP_R = 3.75                          # on top: an M3 pan or cap head (dia 5.5..6) plus 0.75 mm
+WING_BOSS = [(46.0, 62.0), (46.0, -62.0)]   # outline.py marks "needs a boss here" on each wing: kept free for that boss
+SLOT_MARGIN = 1.0        # mm round the deck's wire slots (the leads come up there)
+BOARD_TOP_Z = L.PCB_BOSS_Z1 + 1.6            # 61.2
+TOP_ROOM = L.Z_FANTOP - BOARD_TOP_Z          # 12.3 mm board top to lid underside
+BOTTOM_ROOM = L.PCB_BOSS_Z1 - L.Z_INLET      # 6.0 mm board underside to deck top
+TOP_MAX_H = TOP_ROOM - 0.5                   # tallest allowed on top, mated plug included
+BOTTOM_MAX_H = 3.5                           # tallest allowed underneath: leaves 2.5 mm of air above the deck
+DECAP_MAX = 3.0          # mm, decoupling capacitor pad to IC supply pin: listed when over this
+RES = 0.1                # mm, occupancy grid of the auto placement
+GX0, GY0, GX1, GY1 = 74.0, 64.0, 226.0, 120.0   # grid extent (KiCad mm): the board is x 77.4..222.6, y 67.6..117
+
+
+def K(X, Y):
+    """Robot (X forward, Y left) -> KiCad (x, y), as outline.py."""
+    return 150.0 - Y, 150.0 - X
+
+
+HOLES = [K(x, y) for x, y in L.PCB_BOSS]                      # (118,110) (182,110) (128,78) (172,78)
+WING_RES = [K(x, y) for x, y in WING_BOSS]                    # (88,104) (212,104)
+SLOTS = []
+for s_ in (1, -1):
+    xa, ya = K(L.WIRE_X1, s_ * L.WIRE_Y0)
+    xb, yb = K(L.WIRE_X0, s_ * L.WIRE_Y1)
+    SLOTS.append((min(xa, xb), min(ya, yb), max(xa, xb), max(ya, yb)))   # left (114,89,128,95), right (172,89,186,95)
+
+# Plug and lead zones on the TOP side: where a mated plug lies over the board or something stands in front of the board. Rectangles (KiCad mm).
+TOP_ZONES = {
+    "XT30 plug and pack lead": (158.75, 105.6, 168.65, 117.0),    # the plug lies on the board from the receptacle face to the rear edge
+    "left drive-motor plug": (98.5, 106.5, 105.3, 111.0),        # J6 opens toward +Y over the left wing
+    "right drive-motor plug": (194.7, 106.5, 201.5, 111.0),      # J7 mirrored
+    "forward-sensor carrier behind its window (Y = -20)": (164.0, 66.0, 176.0, 74.5),
+}
+
+# Height when mated (connectors) or of the body, where the 3D model is missing or a mated plug adds height (mm).
+# Sources: JST catalogues (VH "mounting height of 16.5 mm" for top entry; XH "assembled board height of 9.8 mm";
+# PH side entry: body 5.05 from the model); SH vertical: header 4.25 from the model plus the plug, estimated 6.0.
+HEIGHT_BY_PART = {
+    "JST B2P-VH(LF)(SN)": 16.5, "JST B3B-XH-A(LF)(SN)": 9.8, "JST S2B-PH-K-S(LF)(SN)": 5.1,
+    "JST BM03B-SRSS-TB(LF)(SN)": 6.0, "JST BM04B-SRSS-TB(LF)(SN)": 6.0, "JST BM05B-SRSS-TB(LF)(SN)": 6.0,
+    "JST BM06B-SRSS-TB(LF)(SN)": 6.0, "JST BM07B-SRSS-TB(LF)(SN)": 6.0, "JST SM06B-SRSS-TB(LF)(SN)": 2.9,
+    "AMASS XT30PW-M": 5.5, "Korean Hroparts Elec TYPE-C-31-M-12": 3.3, "Tag-Connect TC2030-IDC-NL": 0.0,
+}
+HEIGHT_BY_FP = {  # footprints whose model file is missing here: package height from the package name / data sheet class
+    "SOT-583-8": 0.6, "LQFP-64_10x10mm_P0.5mm": 1.6, "Texas_RQM0029A_VQFN-29_4x4mm_P0.4mm": 1.0,
+    "VSSOP-10_3x3mm_P0.5mm": 1.1, "TSSOP-24_4.4x7.8mm_P0.65mm": 1.2, "SOT-23": 1.1,
+    "TestPoint_Pad_1.5x1.5mm": 0.0, "MountingHole_3.2mm_M3": 0.0,
+}
+
+# ------------------------------------------------------------------------------------------------ placement tables
+# FIXED: (atopile address, side, kicad x, kicad y, rotation in degrees). Comments say why.
+FIXED = [
+    # --- leads that leave at the board's edges (robot frame in brackets)
+    # USB-C at the shell wall on the jack axis (325 deg): opening (footprint +y) turned to point radially out, front face on the edge.
+    ("chg_in.j1", "F", 195.16, 85.49, 145),
+    # XT30 for the pack lead: mating face toward the rear. It cannot sit at the rear edge (the H1/H2 bosses leave 6.6 of the 14.4 mm
+    # it needs at |Y| > 27; nearer the centre the fan scroll is 2.2..6 mm behind the edge), so the plug lies on the board (TOP_ZONES)
+    # and the lead leaves over the rear edge at Y = -14 (about 5 mm to the scroll). Pins: GND at kicad x 161.2, PACK+ at 166.2.
+    ("pk.cn_pwr", "F", 161.28, 91.9, 180),
+    # drive-motor connectors (side entry) at the steps of the outline, opening outward: the leads come forward between scroll and trays
+    ("mot.port_l.j", "F", 108.44, 111.35, 270),
+    ("mot.port_r.j", "F", 191.56, 111.35, 90),
+    # thermistor and second-button leads (side entry, opening at the rear edge; 8.3 and 4.6..6.2 mm to the scroll behind)
+    ("chg.j_ntc", "F", 125.6, 109.58, 180),
+    ("vf.j_btn", "F", 132.3, 109.58, 180),
+    # fan speed controller: signal (XH) and power (VH) at the rear edge, near the fan's wire notch (Y = 0)
+    ("vf.j_fansig", "F", 141.8, 111.5, 0),
+    ("vf.j_fanpwr", "F", 152.4, 110.88, 0),
+    ("vf.f1", "F", 150.6, 103.2, 180),              # fan fuse holder (VSYS -> VFAN), on top for a hand change; VFAN end toward J18
+    ("sup.j_dbg", "F", 137.4, 102.3, 0),            # Tag-Connect, on top (reachable with the lid off), beside the test pads
+    # leads through the left deck slot: brush motor (side entry, opening over the slot) with its bulk capacitor and driver beside it
+    ("mot.j_brush", "F", 117.03, 102.55, 0),
+    ("mot.ch_b.cbulk", "F", 125.02, 99.75, 0),
+    ("mot.ch_l.cbulk", "F", 110.0, 100.6, 90),      # left drive motor's bulk capacitor, between the slot and J6
+    # sensor leads through the left slot (vertical SH): drop sensors left and centre above it, bumpers and duct barometer at its end
+    ("sns.j_dl", "F", 110.55, 85.05, 0),
+    ("sns.j_dc", "F", 118.75, 85.05, 0),
+    ("sns.j_bl", "F", 133.0, 91.25, 0),
+    ("sns.j_br", "F", 133.0, 96.7, 0),
+    ("sns.j_bd", "F", 133.95, 85.55, 0),
+    # sensor leads through the right slot: drop sensor right and flow sensor, above it
+    ("sns.j_dr", "F", 181.0, 80.25, 0),
+    ("sns.j_flow", "F", 181.1, 85.65, 0),
+    # front: forward distance sensor (lead under 8 cm) and camera lead, either side of the notch
+    ("sns.j_tof", "F", 138.4, 76.6, 0),
+    ("vf.j_cam", "F", 161.45, 77.35, 0),
+    # charge-input fuse holder beside the right slot, VBUS_RAW end (pad 1) up toward the receptacle
+    ("chg_in.f1", "F", 190.8, 98.6, 270),
+    # motor fuse holder in the strip between the XT30 and H2; right drive motor's bulk capacitor beside it
+    ("mot.f1", "F", 174.3, 101.75, 90),
+    ("mot.ch_r.cbulk", "F", 181.9, 99.8, 0),
+    # supervisor at the centre of the four bosses
+    ("sup.u1", "F", 148.5, 92.5, 0),
+    # always-on 3.3 V regulator in front of the supervisor (TPS62933 12.1: input capacitor at VIN/GND, inductor at SW, same layer)
+    ("aon.u1", "F", 145.6, 80.0, 0),
+    ("aon.l1", "F", 151.7, 79.1, 0),
+    ("aon.cin_hf", "F", 143.0, 80.75, 270),          # 0.1 uF right at VIN/GND (pins 3, 4)
+    ("aon.cin1", "F", 140.5, 82.0, 270),            # 10 uF beside it
+    ("aon.cout1", "F", 151.25, 84.1, 180),          # 22 uF under the inductor, on the output side
+    # switched 5 V regulator beside it, under the camera connector it feeds
+    ("vis5.l1", "F", 162.6, 84.3, 180),
+    ("vis5.u1", "F", 168.6, 84.3, 180),
+    ("vis5.cin_hf", "F", 171.25, 83.8, 90),         # 0.1 uF right at VIN/GND
+    ("vis5.cin1", "F", 173.85, 84.75, 90),          # 10 uF beside it
+    ("vis5.cout1", "F", 156.8, 85.75, 90),          # 22 uF at the inductor's output end
+    # --- underneath
+    # charger power stage (BQ25798 8.4.1 and Figure 8-21): IC, inductor and every capacitor on one side; SW1/SW2 reach the inductor
+    # through vias under the IC; power pins (PMID, SW1, GND, SW2, SYS) face the inductor, VBUS pins face the rear, BAT pins face the
+    # ship FET and the shunt
+    ("chg.u1", "B", 165.0, 105.0, 90),
+    ("chg.l1", "B", 173.0, 107.2, 90),
+    ("chg.q1", "B", 164.5, 99.7, 180),
+    ("chg.csys_hf", "B", 168.45, 104.0, 270),       # 0.1 uF between SYS and GND pins and the inductor (8.4.1 item 1)
+    ("chg.cpmid_hf", "B", 168.45, 106.3, 90),       # 0.1 uF between PMID and GND pins
+    ("chg.csys1", "B", 171.6, 99.6, 90),            # SYS 10 uF above the inductor, right of the XT30 peg
+    ("chg.csys2", "B", 174.4, 99.6, 90),
+    ("chg.csys3", "B", 177.2, 99.6, 90),
+    ("chg.cpmid1", "B", 169.35, 112.85, 0),         # PMID 10 uF below the inductor
+    ("chg.cpmid2", "B", 175.05, 113.55, 0),             # ship FET between the shunt and the charger's BAT pins
+    # pack monitor: shunt right under the XT30's PACK+ pin; INA228 beside it, its sense pins toward the shunt (Kelvin)
+    ("mon.rs", "B", 164.7, 95.5, 180),
+    ("mon.u1", "B", 158.5, 96.5, 0),
+    # motor drivers under their bulk capacitors (DRV8231A 8.5.1: bulk and bypass close; thermal pad to the ground planes)
+    ("mot.ch_l.u", "B", 110.0, 100.6, 0),
+    ("mot.ch_b.u", "B", 125.0, 99.75, 0),
+    ("mot.ch_r.u", "B", 190.45, 110.5, 0),          # under J7, beside the boss
+    # sounder under the front of the board (3.0 mm tall), I2C switch near the sensor connectors, gyro at the centre
+    ("sup.bz1", "B", 150.0, 81.9, 0),
+    ("sns.u2", "B", 137.0, 84.0, 0),
+    ("sns.u3", "B", 150.0, 95.5, 0),
+    # bay barometer on top at the left end of the left slot, far from the charger, regulators and drivers
+    ("sns.u4", "F", 108.5, 91.5, 0),
+]
+
+# AUTO: (atopile address, sides in order of preference, rule). Rules:
+#   ("pins", [(own pad, other address, other pad, weight), ...])   cost = weighted distance between those pads
+#   ("net",)                                                        cost = weighted distance to the nearest placed pad of each net
+# Footprints in neither table are placed last by ("net",), bottom first, in address order.
+def _pins(*t):
+    return ("pins", list(t))
+
+
+def _reg(p):
+    """A TPS62933 stage (data sheet 12.1): input capacitors at VIN/GND and output capacitor at the inductor on the IC's side; the
+    second input and output capacitors, bootstrap parts, soft start and the feedback divider (near FB, away from SW) on either side."""
+    u = p + ".u1"
+    return [   # cin_hf, cin1 and cout1 are in FIXED
+        (p + ".rbst", ["F", "B"], _pins(("1", u, "6", 2.0))),
+        (p + ".cbst", ["F", "B"], _pins(("2", u, "5", 2.0), ("1", p + ".rbst", "2", 2.0))),
+        (p + ".rfbb", ["F", "B"], _pins(("1", u, "8", 2.0))),
+        (p + ".rfbt", ["F", "B"], _pins(("2", u, "8", 2.0), ("1", p + ".l1", "2", 0.3))),
+        (p + ".css", ["F", "B"], _pins(("1", u, "7", 2.0))),
+        (p + ".cin2", ["F", "B"], _pins(("1", u, "3", 1.0), ("2", u, "4", 1.0))),
+        (p + ".cout2", ["F", "B"], _pins(("1", p + ".l1", "2", 1.0))),
+    ]
+
+
+def _esd(a, conns):
+    """An ESD array at its connector (TPD4E001 / ESD2CAN24 / TVS2200 layout guidelines: as close to the connector as possible)."""
+    return (a, ["B", "F"], _pins(*[(own, ca, cp, 1.0) for own, ca, cp in conns]))
+
+
+AUTO = (
+    _reg("aon") + _reg("vis5") + [
+    # charger (BQ25798 8.4.1, in its order of priority): 0.1 uF PMID and SYS capacitors on the IC's side right at the pins, one 10 uF
+    # beside each; REGN capacitor close; 0.1 uF at VBUS; BAT capacitors at BAT; the BTST capacitors may sit on the other side
+    ("chg.creg", ["B"], _pins(("1", "chg.u1", "5", 3.0))),
+    ("chg.cvbus_hf", ["B"], _pins(("1", "chg.u1", "8", 3.0))),
+    ("chg.cbat1", ["B"], _pins(("1", "chg.u1", "22", 2.0), ("1", "chg.q1", "2", 1.0))),
+    ("chg.cbat2", ["B"], _pins(("1", "chg.u1", "23", 2.0), ("1", "chg.q1", "2", 1.0))),
+    ("chg.cbatp", ["B"], _pins(("1", "chg.u1", "18", 3.0))),
+    ("chg.rbatp", ["B"], _pins(("1", "chg.cbatp", "1", 1.0), ("2", "chg.q1", "6", 0.5))),
+    ("chg.cbtst1", ["F", "B"], _pins(("1", "chg.u1", "4", 2.0), ("2", "chg.u1", "28", 1.0))),
+    ("chg.cbtst2", ["F", "B"], _pins(("1", "chg.u1", "19", 2.0), ("2", "chg.u1", "26", 1.0))),
+    ("chg.cpmid3", ["B"], _pins(("1", "chg.u1", "29", 1.0))),
+    ("chg.csys4", ["B"], _pins(("1", "chg.u1", "25", 1.0))),
+    ("chg.csys5", ["B"], _pins(("1", "chg.u1", "25", 1.0))),
+    ("chg.cvbus1", ["B"], _pins(("1", "chg.u1", "8", 1.0))),
+    ("chg.cvbus2", ["B"], _pins(("1", "chg.u1", "8", 1.0))),
+    ("chg.rsnub", ["B"], _pins(("1", "chg.u1", "8", 1.0))),
+    ("chg.csnub", ["B"], _pins(("1", "chg.rsnub", "2", 1.0))),
+    ("chg.rilim_bot", ["B"], _pins(("1", "chg.u1", "17", 2.0))),      # ILIM, PROG, TS dividers at their pins, away from SW1/SW2
+    ("chg.rilim_top", ["B"], _pins(("2", "chg.u1", "17", 2.0))),
+    ("chg.rprog", ["B"], _pins(("1", "chg.u1", "20", 2.0))),
+    ("chg.rt2", ["B"], _pins(("1", "chg.u1", "16", 2.0))),
+    ("chg.rt1", ["B"], _pins(("2", "chg.u1", "16", 2.0))),
+    # pack monitor: supply capacitor at VS; filter resistors from the shunt's own pads to IN+/IN-, capacitor across IN+/IN- (INA228 10.1)
+    ("mon.cvs", ["B"], _pins(("1", "mon.u1", "6", 3.0), ("2", "mon.u1", "7", 1.0))),
+    ("mon.rfp", ["B"], _pins(("1", "mon.rs", "1", 1.0), ("2", "mon.u1", "10", 1.0))),
+    ("mon.rfn", ["B"], _pins(("1", "mon.rs", "2", 1.0), ("2", "mon.u1", "9", 1.0))),
+    ("mon.cf", ["B"], _pins(("1", "mon.u1", "10", 1.0), ("2", "mon.u1", "9", 1.0))),
+    # supervisor decoupling at pins 6..9 (DS13560 Figure 15: as close as possible, "or below the pins on the underside")
+    ("sup.c_vdd_a", ["B", "F"], _pins(("1", "sup.u1", "8", 3.0), ("2", "sup.u1", "9", 3.0))),
+    ("sup.c_vref", ["B", "F"], _pins(("1", "sup.u1", "7", 3.0), ("2", "sup.u1", "9", 1.0))),
+    ("sup.c_vdd_b", ["B", "F"], _pins(("1", "sup.u1", "8", 2.0), ("2", "sup.u1", "9", 1.0))),
+    ("sup.c_nrst", ["B", "F"], _pins(("1", "sup.u1", "12", 2.0))),
+    ("sup.c_cc1", ["B", "F"], _pins(("1", "sup.u1", "18", 2.0))),      # ADC filter capacitors at their pins
+    ("sup.c_cc2", ["B", "F"], _pins(("1", "sup.u1", "29", 2.0))),
+    ("c_vs", ["B", "F"], _pins(("1", "sup.u1", "23", 2.0))),
+    ("r_vs_b", ["B", "F"], _pins(("1", "c_vs", "1", 1.0))),
+    ("r_vs_t", ["B", "F"], _pins(("2", "c_vs", "1", 1.0))),
+    # sensing ICs' decoupling
+    ("sns.c_mux", ["B"], _pins(("1", "sns.u2", "24", 3.0), ("2", "sns.u2", "21", 1.0))),
+    ("sns.c_imu1", ["B"], _pins(("1", "sns.u3", "8", 3.0), ("2", "sns.u3", "6", 1.0))),
+    ("sns.c_imu2", ["B"], _pins(("1", "sns.u3", "5", 3.0), ("2", "sns.u3", "6", 1.0))),
+    ("sns.c_bar1", ["F", "B"], _pins(("1", "sns.u4", "1", 3.0), ("2", "sns.u4", "3", 1.0))),
+    ("sns.c_bar2", ["F", "B"], _pins(("1", "sns.u4", "6", 3.0), ("2", "sns.u4", "5", 1.0))),
+    # motor drivers (DRV8231A 8.5.1): VM capacitors as close as possible; IPROPI resistor and VREF capacitor at their pins
+    ] + [x for ch in ("l", "r", "b") for x in (
+        (f"mot.ch_{ch}.cvm1", ["B"], _pins(("1", f"mot.ch_{ch}.u", "5", 3.0), ("2", f"mot.ch_{ch}.u", "7", 2.0))),
+        (f"mot.ch_{ch}.cvm2", ["B"], _pins(("1", f"mot.ch_{ch}.u", "5", 2.0), ("2", f"mot.ch_{ch}.u", "7", 1.0))),
+        (f"mot.ch_{ch}.cvref", ["B"], _pins(("1", f"mot.ch_{ch}.u", "4", 2.0))),
+        (f"mot.ch_{ch}.ripropi", ["B"], _pins(("1", f"mot.ch_{ch}.u", "1", 2.0))),
+        (f"mot.ch_{ch}.rpd1", ["B"], _pins(("1", f"mot.ch_{ch}.u", "3", 1.0))),
+        (f"mot.ch_{ch}.rpd2", ["B"], _pins(("1", f"mot.ch_{ch}.u", "2", 1.0))),
+    )] + [
+    # motor current readings: RC filter at the supervisor's ADC pins (17 left, 24 right, 31 brush)
+    ("mot.ch_l.cf", ["B", "F"], _pins(("1", "sup.u1", "17", 2.0))),
+    ("mot.ch_r.cf", ["B", "F"], _pins(("1", "sup.u1", "24", 2.0))),
+    ("mot.ch_b.cf", ["B", "F"], _pins(("1", "sup.u1", "31", 2.0))),
+    ("mot.ch_l.rf", ["B", "F"], _pins(("2", "mot.ch_l.cf", "1", 1.0))),
+    ("mot.ch_r.rf", ["B", "F"], _pins(("2", "mot.ch_r.cf", "1", 1.0))),
+    ("mot.ch_b.rf", ["B", "F"], _pins(("2", "mot.ch_b.cf", "1", 1.0))),
+    # ESD arrays and clamps at their connectors
+    _esd("chg_in.desd", [("1", "chg_in.j1", "A5"), ("2", "chg_in.j1", "B5")]),
+    ("chg_in.d1", ["F", "B"], _pins(("4", "chg_in.f1", "2", 1.0))),     # TVS2200 on VBUS, after the fuse (charger side)
+    _esd("sns.u6", [("1", "sns.j_tof", "3"), ("3", "sns.j_tof", "4"), ("4", "sns.j_tof", "6"), ("6", "sns.j_tof", "5")]),
+    _esd("sns.u7", [("1", "sns.j_dl", "3"), ("3", "sns.j_dl", "4"), ("4", "sns.j_dc", "4"), ("6", "sns.j_dc", "3")]),
+    _esd("sns.u8", [("1", "sns.j_dr", "3"), ("3", "sns.j_dr", "4"), ("4", "sns.j_flow", "4"), ("6", "sns.j_flow", "3")]),
+    _esd("sns.u9", [("1", "sns.j_flow", "5"), ("3", "sns.j_flow", "6"), ("6", "sns.j_flow", "7")]),
+    _esd("sns.u5", [("1", "sns.j_bl", "3"), ("3", "sns.j_br", "3"), ("4", "sns.j_bd", "4"), ("6", "sns.j_bd", "3")]),
+    _esd("vf.u_esd", [("1", "vf.j_cam", "1"), ("3", "vf.j_cam", "3"), ("4", "vf.j_cam", "5"), ("6", "vf.j_cam", "4")]),
+    _esd("vf.d2", [("1", "vf.j_fansig", "2"), ("2", "vf.j_fansig", "3")]),
+    _esd("vf.d3", [("1", "vf.j_btn", "1")]),
+    ("sns.c_esd", ["B", "F"], _pins(("1", "sns.u5", "5", 2.0))),
+    ("sns.c_esd6", ["B", "F"], _pins(("1", "sns.u6", "5", 2.0))),
+    ("sns.c_esd7", ["B", "F"], _pins(("1", "sns.u7", "5", 2.0))),
+    ("sns.c_esd8", ["B", "F"], _pins(("1", "sns.u8", "5", 2.0))),
+    ("sns.c_esd9", ["B", "F"], _pins(("1", "sns.u9", "5", 2.0))),
+    ("vf.cesd", ["B", "F"], _pins(("1", "vf.u_esd", "5", 2.0))),
+    # charge input: CC resistors at the receptacle
+    ("chg_in.rcc1", ["B", "F"], _pins(("1", "chg_in.j1", "A5", 1.0))),
+    ("chg_in.rcc2", ["B", "F"], _pins(("1", "chg_in.j1", "B5", 1.0))),
+    ("chg_in.rsns1", ["B", "F"], _pins(("1", "chg_in.j1", "A5", 1.0))),
+    ("chg_in.rsns2", ["B", "F"], _pins(("1", "chg_in.j1", "B5", 1.0))),
+    # fan: VFAN capacitor at the fan connector, telemetry buffer and its supply capacitor
+    ("vf.cvf", ["F", "B"], _pins(("1", "vf.j_fanpwr", "1", 2.0))),
+    ("vf.u_tlm", ["B", "F"], ("net",)),
+    ("vf.cbuf", ["B", "F"], _pins(("1", "vf.u_tlm", "5", 3.0))),
+    # sensor-rail switch (TPS2553) and encoder-supply switches with their input capacitors
+    ("sns.u1", ["B", "F"], ("net",)),
+    ("sns.cin1", ["B", "F"], _pins(("1", "sns.u1", "1", 3.0))),
+    ("sns.cout2", ["B", "F"], _pins(("1", "sns.u1", "6", 3.0))),
+    ("sns.cout1", ["B", "F"], _pins(("1", "sns.u1", "6", 2.0))),
+    ("sns.rilim", ["B", "F"], _pins(("1", "sns.u1", "5", 2.0))),
+    ("mot.port_l.u_sw", ["B", "F"], _pins(("6", "mot.port_l.j", "4", 1.0))),
+    ("mot.port_r.u_sw", ["B", "F"], _pins(("6", "mot.port_r.j", "4", 1.0))),
+    ("mot.port_l.cin_sw", ["B", "F"], _pins(("1", "mot.port_l.u_sw", "1", 3.0))),
+    ("mot.port_r.cin_sw", ["B", "F"], _pins(("1", "mot.port_r.u_sw", "1", 3.0))),
+    # test pads, debug pads, status lights and the button: on top (reachable from one side with the lid off)
+    ] + [(a, ["F"], ("net",)) for a in (
+        "sup.tp_dbg_tx", "sup.tp_dbg_rx", "sup.tp_dbg_gnd", "sup.tp_nrst", "sup.tp_nrst_gnd",
+        "tp_pack_pos", "tp_bat", "tp_vsys", "tp_vbus", "tp_3v3_aon", "tp_5v_vis", "tp_gnd1", "tp_gnd2",
+        "tp_sda", "tp_scl", "tp_ntc", "tp_chg_int", "tp_mon_alert", "sns.tp_sns",
+        "sns.tp_s6_sda", "sns.tp_s6_scl", "sns.tp_s7_sda", "sns.tp_s7_scl",
+        "sup.led1", "chg.led1", "chg.s_qon")]
+)
+
+# ------------------------------------------------------------------------------------------------ helpers
+def mm(v):
+    return pcbnew.ToMM(v)
+
+
+def nm(v):
+    return pcbnew.FromMM(v)
+
+
+def addr(fp):
+    return fp.GetFieldByName("atopile_address").GetText() if fp.HasFieldByName("atopile_address") else ""
+
+
+def field(fp, name):
+    return fp.GetFieldByName(name).GetText() if fp.HasFieldByName(name) else ""
+
+
+def rot_pt(x, y, deg):
+    t = math.radians(deg)
+    c, s = math.cos(t), math.sin(t)
+    return x * c + y * s, -x * s + y * c
+
+
+def set_side(fp, side, board):
+    want_flip = side == "B"
+    if fp.IsFlipped() != want_flip:
+        fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_TOP_BOTTOM)
+
+
+def local_geometry(fp):
+    """Box and pads of the footprint in its own frame at rotation 0 on its current side.
+    Returns (box (x0,y0,x1,y1), [(pad number, net, dx, dy, is_tht, half-size x, half-size y)])."""
+    pos = fp.GetPosition()
+    o = fp.GetOrientationDegrees()
+    fp.SetOrientationDegrees(0)
+    p0 = fp.GetPosition()
+    lay = pcbnew.B_CrtYd if fp.IsFlipped() else pcbnew.F_CrtYd
+    c = fp.GetCourtyard(lay)
+    if c.OutlineCount():
+        b = c.BBox()
+        box = (mm(b.GetLeft() - p0.x), mm(b.GetTop() - p0.y), mm(b.GetRight() - p0.x), mm(b.GetBottom() - p0.y))
+    else:
+        b = fp.GetBoundingBox(False)
+        g = NO_COURTYARD_GROW
+        box = (mm(b.GetLeft() - p0.x) - g, mm(b.GetTop() - p0.y) - g, mm(b.GetRight() - p0.x) + g, mm(b.GetBottom() - p0.y) + g)
+    pads = []
+    for p in fp.Pads():
+        q = p.GetPosition()
+        bb = p.GetBoundingBox()
+        pads.append((p.GetNumber(), p.GetNetname(), mm(q.x - p0.x), mm(q.y - p0.y),
+                     p.GetAttribute() in (pcbnew.PAD_ATTRIB_PTH, pcbnew.PAD_ATTRIB_NPTH),
+                     mm(bb.GetWidth()) / 2, mm(bb.GetHeight()) / 2))
+    fp.SetOrientationDegrees(o)
+    fp.SetPosition(pos)
+    return box, pads
+
+
+def rect_poly(box, x, y, deg):
+    """World corners of a local box placed at (x, y) turned by deg."""
+    x0, y0, x1, y1 = box
+    return [(x + px, y + py) for px, py in (rot_pt(a, b, deg) for a, b in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)))]
+
+
+def poly_aabb(pts):
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def sat_gap(pa, pb):
+    """Separation between two convex polygons (positive: gap along the best axis; negative: overlap depth)."""
+    best = -1e9
+    for poly in (pa, pb):
+        n = len(poly)
+        for i in range(n):
+            ex, ey = poly[(i + 1) % n][0] - poly[i][0], poly[(i + 1) % n][1] - poly[i][1]
+            ln = math.hypot(ex, ey)
+            if ln < 1e-12:
+                continue
+            ax, ay = -ey / ln, ex / ln
+            a = [p[0] * ax + p[1] * ay for p in pa]
+            b = [p[0] * ax + p[1] * ay for p in pb]
+            best = max(best, max(min(b) - max(a), min(a) - max(b)))
+    return best
+
+
+# ------------------------------------------------------------------------------------------------ outline raster
+def outline_polys(board, shrink):
+    """The board outline (with its holes) shrunk by `shrink` mm, as a list of (outer, [holes]) point lists."""
+    ps = pcbnew.SHAPE_POLY_SET()
+    board.GetBoardPolygonOutlines(ps)
+    if shrink:
+        ps.Deflate(nm(shrink), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.01))
+    out = []
+    for i in range(ps.OutlineCount()):
+        o = ps.Outline(i)
+        outer = [(mm(o.CPoint(k).x), mm(o.CPoint(k).y)) for k in range(o.PointCount())]
+        holes = []
+        for h in range(ps.HoleCount(i)):
+            hh = ps.Hole(i, h)
+            holes.append([(mm(hh.CPoint(k).x), mm(hh.CPoint(k).y)) for k in range(hh.PointCount())])
+        out.append((outer, holes))
+    return out, ps
+
+
+def raster_polys(polys, shape):
+    """Boolean grid (True inside) by scanline, even-odd over all rings."""
+    ny, nx = shape
+    g = np.zeros(shape, dtype=bool)
+    rings = []
+    for outer, holes in polys:
+        rings.append(outer)
+        rings.extend(holes)
+    edges = []
+    for r in rings:
+        for i in range(len(r)):
+            edges.append((r[i], r[(i + 1) % len(r)]))
+    xs_grid = GX0 + (np.arange(nx) + 0.5) * RES
+    for j in range(ny):
+        y = GY0 + (j + 0.5) * RES
+        xi = []
+        for (x0, y0), (x1, y1) in edges:
+            if (y0 <= y < y1) or (y1 <= y < y0):
+                xi.append(x0 + (y - y0) * (x1 - x0) / (y1 - y0))
+        xi.sort()
+        for a, b in zip(xi[0::2], xi[1::2]):
+            g[j] |= (xs_grid >= a) & (xs_grid <= b)
+    return g
+
+
+def fill_poly(grid, pts, value=True):
+    """Mark a convex polygon (world mm) on the grid."""
+    ny, nx = grid.shape
+    x0, y0, x1, y1 = poly_aabb(pts)
+    j0, j1 = max(0, int((y0 - GY0) / RES)), min(ny, int(math.ceil((y1 - GY0) / RES)) + 1)
+    i0, i1 = max(0, int((x0 - GX0) / RES)), min(nx, int(math.ceil((x1 - GX0) / RES)) + 1)
+    if j0 >= j1 or i0 >= i1:
+        return
+    yy, xx = np.mgrid[j0:j1, i0:i1]
+    px = GX0 + (xx + 0.5) * RES
+    py = GY0 + (yy + 0.5) * RES
+    inside = np.ones(px.shape, dtype=bool)
+    n = len(pts)
+    area = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
+    sgn = 1 if area > 0 else -1
+    for i in range(n):
+        ax, ay = pts[i]
+        bx, by = pts[(i + 1) % n]
+        inside &= sgn * ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) >= -1e-9
+    grid[j0:j1, i0:i1][inside] = value
+
+
+def fill_rect(grid, x0, y0, x1, y1, value=True):
+    ny, nx = grid.shape
+    j0, j1 = max(0, int(math.floor((y0 - GY0) / RES))), min(ny, int(math.ceil((y1 - GY0) / RES)))
+    i0, i1 = max(0, int(math.floor((x0 - GX0) / RES))), min(nx, int(math.ceil((x1 - GX0) / RES)))
+    if j0 < j1 and i0 < i1:
+        grid[j0:j1, i0:i1] = value
+
+
+def fill_circle(grid, cx, cy, r):
+    ny, nx = grid.shape
+    j0, j1 = max(0, int((cy - r - GY0) / RES)), min(ny, int((cy + r - GY0) / RES) + 2)
+    i0, i1 = max(0, int((cx - r - GX0) / RES)), min(nx, int((cx + r - GX0) / RES) + 2)
+    yy, xx = np.mgrid[j0:j1, i0:i1]
+    px = GX0 + (xx + 0.5) * RES
+    py = GY0 + (yy + 0.5) * RES
+    grid[j0:j1, i0:i1][(px - cx) ** 2 + (py - cy) ** 2 <= r * r] = True
+
+
+def rect_free(grid, x0, y0, x1, y1):
+    ny, nx = grid.shape
+    j0, j1 = int(math.floor((y0 - GY0) / RES)), int(math.ceil((y1 - GY0) / RES))
+    i0, i1 = int(math.floor((x0 - GX0) / RES)), int(math.ceil((x1 - GX0) / RES))
+    if j0 < 0 or i0 < 0 or j1 > ny or i1 > nx:
+        return False
+    return not grid[j0:j1, i0:i1].any()
+
+
+# ------------------------------------------------------------------------------------------------ heights
+_step_cache = {}
+
+
+def model_height(fp):
+    """Height above the board in mm: a mated or catalogue figure from HEIGHT_BY_PART, else the top of the STEP model
+    (largest z of its solid's vertices), else HEIGHT_BY_FP, else 0. Rough, as in place_new.py."""
+    part = (field(fp, "Manufacturer") + " " + field(fp, "Partnumber")).strip()
+    for k, v in HEIGHT_BY_PART.items():
+        if part.endswith(k.split(" ", 1)[1]) and part.startswith(k.split(" ", 1)[0]):
+            return v
+    models = fp.Models()
+    if models.size():
+        path = models[0].m_Filename.replace("${KIPRJMOD}", LAYOUT_DIR).replace("${KICAD9_3DMODEL_DIR}", "/usr/share/kicad/3dmodels")
+        if path not in _step_cache:
+            h = None
+            if os.path.exists(path) and path.lower().endswith((".step", ".stp")):
+                txt = open(path, errors="ignore").read().replace("\n", "")
+                pts = {m.group(1): float(m.group(2)) for m in re.finditer(
+                    r"#(\d+)\s*=\s*CARTESIAN_POINT\s*\(\s*'[^']*'\s*,\s*\(\s*[-+0-9.eE]+\s*,\s*[-+0-9.eE]+\s*,\s*([-+0-9.eE]+)\s*\)", txt)}
+                verts = {m.group(1) for m in re.finditer(r"VERTEX_POINT\s*\(\s*'[^']*'\s*,\s*#(\d+)\s*\)", txt)}
+                zs = [z for i, z in pts.items() if i in verts]
+                if zs:
+                    h = max(zs) + models[0].m_Offset.z
+            _step_cache[path] = h
+        if _step_cache[path] is not None:
+            return _step_cache[path]
+    return HEIGHT_BY_FP.get(str(fp.GetFPID().GetLibItemName()), 0.0)
+
+
+# ------------------------------------------------------------------------------------------------ placement engine
+class Placer:
+    def __init__(self, board):
+        self.board = board
+        self.fps = {}
+        for fp in board.GetFootprints():
+            self.fps[addr(fp)] = fp
+        self.shape = (int(round((GY1 - GY0) / RES)), int(round((GX1 - GX0) / RES)))
+        inside = raster_polys(outline_polys(board, EDGE_MARGIN + RES)[0], self.shape)
+        base = ~inside
+        for x0, y0, x1, y1 in SLOTS:
+            fill_rect(base, x0 - SLOT_MARGIN, y0 - SLOT_MARGIN, x1 + SLOT_MARGIN, y1 + SLOT_MARGIN)
+        self.grid = {"F": base.copy(), "B": base.copy()}
+        for hx, hy in HOLES + WING_RES:
+            fill_circle(self.grid["F"], hx, hy, SCREW_KEEP_R + RES)
+            fill_circle(self.grid["B"], hx, hy, BOSS_KEEP_R + RES)
+        for z in TOP_ZONES.values():
+            fill_rect(self.grid["F"], *z)
+        self.sat = {}
+        self.netpads = {}      # net -> list of (x, y) of placed pads
+        self.padpos = {}       # address -> {pad number: [(x, y), ...]}
+        self.done = {}         # address -> (side, x, y, rot)
+        self._geom = {}
+
+    def geom(self, a, side):
+        key = (a, side)
+        if key not in self._geom:
+            fp = self.fps[a]
+            set_side(fp, side, self.board)
+            self._geom[key] = local_geometry(fp)
+        return self._geom[key]
+
+    def _sat(self, side):
+        if side not in self.sat:
+            g = self.grid[side].astype(np.int32)
+            s = np.zeros((g.shape[0] + 1, g.shape[1] + 1), dtype=np.int32)
+            s[1:, 1:] = g.cumsum(0).cumsum(1)
+            self.sat[side] = s
+        return self.sat[side]
+
+    def put(self, a, side, x, y, rot):
+        fp = self.fps[a]
+        set_side(fp, side, self.board)
+        fp.SetOrientationDegrees(rot)
+        fp.SetPosition(pcbnew.VECTOR2I(nm(x), nm(y)))
+        box, pads = self.geom(a, side)
+        g = GAP + RES   # one grid cell more, so that a box placed against it keeps GAP after rounding to the grid
+        gb = (box[0] - g, box[1] - g, box[2] + g, box[3] + g)
+        fill_poly(self.grid[side], rect_poly(gb, x, y, rot))
+        other = "B" if side == "F" else "F"
+        pp = {}
+        for num, net, dx, dy, tht, hx, hy in pads:
+            wx, wy = rot_pt(dx, dy, rot)
+            wx, wy = x + wx, y + wy
+            pp.setdefault(num, []).append((wx, wy))
+            if net:
+                self.netpads.setdefault(net, []).append((wx, wy))
+            if tht:   # a through-hole pad (or a hole) blocks the other side too
+                r = max(hx, hy) + GAP + 0.2
+                fill_rect(self.grid[other], wx - r, wy - r, wx + r, wy + r)
+        self.padpos[a] = pp
+        self.sat.pop(side, None)
+        self.sat.pop(other, None)
+        self.done[a] = (side, x, y, rot)
+
+    def auto(self, a, sides, rule, rmax=16.0):
+        fp = self.fps[a]
+        h = model_height(fp)
+        sides = [s for s in sides if not (s == "B" and h > BOTTOM_MAX_H)]
+        # targets
+        terms = []      # (own pad number or None, target x, target y, weight)
+        if rule[0] == "pins":
+            for own, ica, icp, w in rule[1]:
+                if ica not in self.padpos:
+                    raise SystemExit(f"table order: {a} refers to {ica}, which is not placed yet")
+                for tx, ty in self.padpos[ica][icp][:1]:
+                    terms.append((own, tx, ty, w))
+            tgt = (sum(t[1] * t[3] for t in terms) / sum(t[3] for t in terms),
+                   sum(t[2] * t[3] for t in terms) / sum(t[3] for t in terms))
+        else:
+            pts = []
+            box, pads = self.geom(a, sides[0])
+            for num, net, *_ in pads:
+                if net and net != "GND" and net in self.netpads:
+                    arr = self.netpads[net]
+                    pts.append((sum(p[0] for p in arr) / len(arr), sum(p[1] for p in arr) / len(arr)))
+            tgt = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)) if pts else (150.0, 95.0)
+            if len(rule) > 1 and rule[1]:
+                tgt = rule[1]
+        best = None
+        for radius in (rmax, 2.5 * rmax, 120.0):
+            n = int(radius / 0.25)
+            off = np.arange(-n, n + 1) * 0.25
+            ox, oy = np.meshgrid(off, off)
+            keep = ox ** 2 + oy ** 2 <= radius ** 2
+            cx = tgt[0] + ox[keep]
+            cy = tgt[1] + oy[keep]
+            for si, side in enumerate(sides):
+                box, pads = self.geom(a, side)
+                s = self._sat(side)
+                for rot in (0, 90, 180, 270):
+                    pr = rect_poly(box, 0.0, 0.0, rot)
+                    bx0, by0, bx1, by1 = poly_aabb(pr)
+                    i0 = np.floor((cx + bx0 - GX0) / RES).astype(int)
+                    i1 = np.ceil((cx + bx1 - GX0) / RES).astype(int)
+                    j0 = np.floor((cy + by0 - GY0) / RES).astype(int)
+                    j1 = np.ceil((cy + by1 - GY0) / RES).astype(int)
+                    ok = (i0 >= 0) & (j0 >= 0) & (i1 < s.shape[1]) & (j1 < s.shape[0])
+                    i0c, i1c, j0c, j1c = [np.clip(v, 0, s.shape[1 if k < 2 else 0] - 1) for k, v in enumerate((i0, i1, j0, j1))]
+                    tot = s[j1c, i1c] - s[j0c, i1c] - s[j1c, i0c] + s[j0c, i0c]
+                    ok &= tot == 0
+                    if not ok.any():
+                        continue
+                    px, py = cx[ok], cy[ok]
+                    cost = np.zeros(px.shape)
+                    padoff = {}
+                    for num, net, dx, dy, *_ in pads:
+                        padoff.setdefault(num, []).append(rot_pt(dx, dy, rot) + (net,))
+                    if rule[0] == "pins":
+                        for own, tx, ty, w in terms:
+                            dx, dy, _n = padoff[own][0]
+                            cost += w * np.hypot(px + dx - tx, py + dy - ty)
+                    else:
+                        for num, lst in padoff.items():
+                            for dx, dy, net in lst[:1]:
+                                if not net or net not in self.netpads:
+                                    continue
+                                arr = np.array(self.netpads[net])
+                                w = 0.2 if net == "GND" else 1.0
+                                d = np.sqrt(((px[:, None] + dx - arr[None, :, 0]) ** 2 + (py[:, None] + dy - arr[None, :, 1]) ** 2).min(1))
+                                cost += w * d
+                    cost += 2.0 * si + 0.01 * np.hypot(px - tgt[0], py - tgt[1]) + 0.001 * (rot / 90)
+                    k = int(np.argmin(cost))
+                    if best is None or cost[k] < best[0] - 1e-9:
+                        best = (float(cost[k]), side, float(px[k]), float(py[k]), rot)
+            if best is not None:
+                break
+        if best is None:
+            raise SystemExit(f"no room for {a} ({fp.GetReference()}) near {tgt}")
+        _, side, x, y, rot = best
+        x, y = round(x, 3), round(y, 3)
+        self.put(a, side, x, y, rot)
+        return best
+
+
+# ------------------------------------------------------------------------------------------------ stackup and rules
+# JLCPCB JLC04161H-7628 (their default 4-layer 1.6 mm build, https://jlcpcb.com/impedance): 1 oz outer (0.035), 0.5 oz inner (0.0152),
+# 7628 prepreg 0.2104 (Er 4.4), core 1.065 (Er 4.6). In1.Cu is the solid ground plane next to the top (component) side; In2.Cu carries
+# power pours and signals; the bottom side is the second component side.
+STACKUP = """(stackup
+			(layer "F.SilkS" (type "Top Silk Screen"))
+			(layer "F.Paste" (type "Top Solder Paste"))
+			(layer "F.Mask" (type "Top Solder Mask") (color "Green") (thickness 0.01) (material "Solder mask") (epsilon_r 3.8) (loss_tangent 0))
+			(layer "F.Cu" (type "copper") (thickness 0.035))
+			(layer "dielectric 1" (type "prepreg") (thickness 0.2104) (material "7628") (epsilon_r 4.4) (loss_tangent 0.02))
+			(layer "In1.Cu" (type "copper") (thickness 0.0152))
+			(layer "dielectric 2" (type "core") (thickness 1.065) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
+			(layer "In2.Cu" (type "copper") (thickness 0.0152))
+			(layer "dielectric 3" (type "prepreg") (thickness 0.2104) (material "7628") (epsilon_r 4.4) (loss_tangent 0.02))
+			(layer "B.Cu" (type "copper") (thickness 0.035))
+			(layer "B.Mask" (type "Bottom Solder Mask") (color "Green") (thickness 0.01) (material "Solder mask") (epsilon_r 3.8) (loss_tangent 0))
+			(layer "B.Paste" (type "Bottom Solder Paste"))
+			(layer "B.SilkS" (type "Bottom Silk Screen"))
+			(copper_finish "ENIG")
+			(dielectric_constraints no)
+		)"""
+
+# Net classes. Widths: IPC-2221 external-layer chart, 1 oz (35 um), 10 C rise at the continuous current; SPEC.md currents.
+#   3 A continuous (system rail, fan; 5 A for a second) -> 1.4 mm; 2.0 mm used (5 A steady would rise about 20 C).
+#   USB input 3 A, inductor and PMID of the charger -> 1.4 mm; 1.5 used.  Motor rail 3 x 1 A limit -> 1.5.
+#   motor outputs 1 A -> 0.3 mm; 0.5 used.  Regulator outputs and switch nodes (loads under 2 A) -> 0.8.
+# Clearances: JLCPCB multilayer minimum 0.09 mm (1 oz); 0.15 default and 0.2 on the power classes leave margin.
+NETCLASSES = [
+    # name, track, clearance, via diameter, via drill, nets
+    ("PWR_5A", 2.0, 0.2, 0.6, 0.3, ["PACK+", "BAT", "CHG_BAT_IC", "VSYS", "VFAN"]),
+    ("PWR_3A", 1.5, 0.2, 0.6, 0.3, ["VBUS_RAW", "VBUS", "CHG_PMID", "CHG_SW1", "CHG_SW2", "VMOT"]),
+    ("RAIL_2A", 0.8, 0.2, 0.6, 0.3, ["AON_SW", "V5_SW", "+3V3_AON", "+5V_VIS"]),
+    ("MOTOR_1A", 0.5, 0.2, 0.6, 0.3, ["MOT_L_A", "MOT_L_B", "MOT_R_A", "MOT_R_B", "MOT_B_A", "MOT_B_B"]),
+    ("SENSE", 0.2, 0.15, 0.45, 0.2, ["SENSE_P", "SENSE_N", "MOT_L_IPROPI", "MOT_R_IPROPI", "MOT_B_IPROPI",
+                                    "MOT_L_ISNS", "MOT_R_ISNS", "MOT_B_ISNS", "VSYS_SNS", "NTC", "CHG_BATP"]),
+]
+DEFAULT_CLASS = (0.2, 0.15, 0.6, 0.3)
+RULES = {   # board-wide minimums (JLCPCB capabilities page, multilayer, 1 oz outer, 1.6 mm board)
+    "min_clearance": 0.1,             # pad to track 0.1 mm (0.09 track to track)
+    "min_track_width": 0.1,           # 0.09 mm multilayer
+    "min_via_diameter": 0.45,         # 0.2 mm hole with a pad under 0.45 mm costs more
+    "min_through_hole_diameter": 0.2, # preferred minimum via hole 0.2 mm (0.15 possible at extra cost)
+    "min_via_annular_width": 0.1,     # via pad >= hole + 0.1 mm
+    "min_hole_to_hole": 0.25,         # via hole to hole 0.2 mm
+    "min_hole_clearance": 0.2,        # via hole to track 0.2 mm
+    "min_copper_edge_clearance": 0.3, # 0.2 mm routed edge; 0.3 mm asked for assembly
+    "min_silk_clearance": 0.15,       # pad to silkscreen 0.15 mm
+    "min_text_height": 1.0,           # silkscreen text 1.0 mm
+    "min_text_thickness": 0.15,       # silkscreen line 0.15 mm
+}
+DRU_TEXT = """(version 1)
+# Rules written by layout_main.py (stage 1). Sources: JLCPCB PCB capabilities page (multilayer, 1 oz outer copper);
+# widths from SPEC.md currents, see NETCLASSES in layout_main.py.
+(rule "JLCPCB: PTH annular ring 0.15 mm minimum (0.20 recommended)"
+	(condition "A.Type == 'Pad' && A.isPlated()")
+	(constraint annular_width (min 0.15mm)))
+(rule "JLCPCB: plated hole to track 0.28 mm"
+	(condition "A.Type == 'Pad' && A.isPlated() && B.Type == 'Track'")
+	(constraint hole_clearance (min 0.28mm)))
+(rule "JLCPCB: pad hole to pad hole 0.45 mm"
+	(condition "A.Type == 'Pad' && B.Type == 'Pad'")
+	(constraint hole_to_hole (min 0.45mm)))
+(rule "Power 5 A tracks at least 2.0 mm outside the IC fan-out"
+	(condition "A.NetClass == 'PWR_5A' && !A.intersectsCourtyard('{ics}')")
+	(constraint track_width (min 2.0mm)))
+(rule "Power 3 A tracks at least 1.5 mm outside the IC fan-out"
+	(condition "A.NetClass == 'PWR_3A' && !A.intersectsCourtyard('{ics}')")
+	(constraint track_width (min 1.5mm)))
+(rule "Motor outputs at least 0.5 mm"
+	(condition "A.NetClass == 'MOTOR_1A' && !A.intersectsCourtyard('{ics}')")
+	(constraint track_width (min 0.5mm)))
+"""
+
+
+def setup_board(board):
+    board.SetCopperLayerCount(4)
+    board.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
+    board.SetLayerType(pcbnew.In2_Cu, pcbnew.LT_MIXED)
+
+
+def patch_stackup_text():
+    txt = open(BOARD_FILE).read()
+    i = txt.index("(stackup")
+    depth = 0
+    for k in range(i, len(txt)):
+        if txt[k] == "(":
+            depth += 1
+        elif txt[k] == ")":
+            depth -= 1
+            if depth == 0:
+                break
+    txt = txt[:i] + STACKUP + txt[k + 1:]
+    open(BOARD_FILE, "w").write(txt)
+
+
+def write_project_rules(ics):
+    d = json.load(open(PRO_FILE))
+    ns = d.setdefault("net_settings", {})
+    base = None
+    for c in ns.get("classes", []):
+        if c.get("name") == "Default":
+            base = dict(c)
+    if base is None:
+        base = {"bus_width": 12, "diff_pair_gap": 0.25, "diff_pair_via_gap": 0.25, "diff_pair_width": 0.2, "line_style": 0,
+                "microvia_diameter": 0.3, "microvia_drill": 0.1, "name": "Default", "pcb_color": "rgba(0, 0, 0, 0.000)",
+                "priority": 2147483647, "schematic_color": "rgba(0, 0, 0, 0.000)", "wire_width": 6}
+    classes = []
+    dflt = dict(base)
+    dflt.update({"name": "Default", "track_width": DEFAULT_CLASS[0], "clearance": DEFAULT_CLASS[1],
+                 "via_diameter": DEFAULT_CLASS[2], "via_drill": DEFAULT_CLASS[3], "priority": 2147483647})
+    classes.append(dflt)
+    patterns = []
+    for prio, (name, tw, cl, vd, vdr, nets) in enumerate(NETCLASSES):
+        c = dict(base)
+        c.update({"name": name, "track_width": tw, "clearance": cl, "via_diameter": vd, "via_drill": vdr, "priority": prio})
+        classes.append(c)
+        patterns += [{"netclass": name, "pattern": n} for n in nets]
+    ns["classes"] = classes
+    ns["netclass_patterns"] = patterns
+    ds = d["board"]["design_settings"]
+    ds["rules"].update(RULES)
+    ds["track_widths"] = [0.0, 0.15, 0.2, 0.3, 0.5, 0.8, 1.0, 1.5, 2.0]
+    ds["via_dimensions"] = [{"diameter": 0.0, "drill": 0.0}, {"diameter": 0.45, "drill": 0.2},
+                            {"diameter": 0.6, "drill": 0.3}, {"diameter": 0.8, "drill": 0.4}]
+    json.dump(d, open(PRO_FILE, "w"), indent=2, sort_keys=True)
+    open(PRO_FILE, "a").write("\n")
+    open(DRU_FILE, "w").write(DRU_TEXT.replace("{ics}", "|".join(ics)) if False else DRU_TEXT.replace(" && !A.intersectsCourtyard('{ics}')",
+                              "".join(f" && !A.intersectsCourtyard('{r}')" for r in ics)))
+
+
+def tidy_reference(fp):
+    """Reference text at the middle of the part, 1.0 mm high (JLCPCB minimum), upright along the part's long side."""
+    box, _ = local_geometry(fp)
+    o = fp.GetOrientationDegrees()
+    cx, cy = rot_pt((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, o)
+    p = fp.GetPosition()
+    t = fp.Reference()
+    t.SetPosition(pcbnew.VECTOR2I(p.x + nm(cx), p.y + nm(cy)))
+    t.SetTextSize(pcbnew.VECTOR2I(nm(1.0), nm(1.0)))
+    t.SetTextThickness(nm(0.15))
+    w, h = box[2] - box[0], box[3] - box[1]
+    vertical = (h > w) != (round(o) % 180 == 90)
+    t.SetTextAngleDegrees(90 if vertical else 0)
+    t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    t.SetVertJustify(pcbnew.GR_TEXT_V_ALIGN_CENTER)
+
+
+# ------------------------------------------------------------------------------------------------ checks
+# decoupling and power-stage capacitors: (capacitor, IC, IC pin) -- distance from the capacitor's pad on that pin's net to the pin
+DECAPS = [
+    ("aon.cin_hf", "aon.u1", "3"), ("aon.cin1", "aon.u1", "3"), ("aon.cin2", "aon.u1", "3"), ("aon.cbst", "aon.u1", "5"), ("aon.css", "aon.u1", "7"),
+    ("vis5.cin_hf", "vis5.u1", "3"), ("vis5.cin1", "vis5.u1", "3"), ("vis5.cin2", "vis5.u1", "3"), ("vis5.cbst", "vis5.u1", "5"), ("vis5.css", "vis5.u1", "7"),
+    ("chg.cpmid_hf", "chg.u1", "29"), ("chg.csys_hf", "chg.u1", "25"), ("chg.cvbus_hf", "chg.u1", "2"), ("chg.creg", "chg.u1", "5"),
+    ("chg.cbtst1", "chg.u1", "4"), ("chg.cbtst2", "chg.u1", "19"), ("chg.cbatp", "chg.u1", "18"), ("chg.cbat1", "chg.u1", "22"), ("chg.cbat2", "chg.u1", "23"),
+    ("chg.cpmid1", "chg.u1", "29"), ("chg.csys1", "chg.u1", "25"), ("chg.cvbus1", "chg.u1", "8"),
+    ("mon.cvs", "mon.u1", "6"), ("mon.cf", "mon.u1", "10"),
+    ("sup.c_vdd_a", "sup.u1", "8"), ("sup.c_vdd_b", "sup.u1", "8"), ("sup.c_vref", "sup.u1", "7"), ("sup.c_nrst", "sup.u1", "12"),
+    ("sup.c_cc1", "sup.u1", "18"), ("sup.c_cc2", "sup.u1", "29"), ("c_vs", "sup.u1", "23"),
+    ("sns.c_mux", "sns.u2", "24"), ("sns.c_imu1", "sns.u3", "8"), ("sns.c_imu2", "sns.u3", "5"),
+    ("sns.c_bar1", "sns.u4", "1"), ("sns.c_bar2", "sns.u4", "6"), ("sns.cin1", "sns.u1", "1"), ("sns.cout2", "sns.u1", "6"),
+    ("sns.c_esd", "sns.u5", "5"), ("sns.c_esd6", "sns.u6", "5"), ("sns.c_esd7", "sns.u7", "5"), ("sns.c_esd8", "sns.u8", "5"), ("sns.c_esd9", "sns.u9", "5"),
+    ("mot.ch_l.cvm1", "mot.ch_l.u", "5"), ("mot.ch_l.cvm2", "mot.ch_l.u", "5"), ("mot.ch_l.cvref", "mot.ch_l.u", "4"),
+    ("mot.ch_r.cvm1", "mot.ch_r.u", "5"), ("mot.ch_r.cvm2", "mot.ch_r.u", "5"), ("mot.ch_r.cvref", "mot.ch_r.u", "4"),
+    ("mot.ch_b.cvm1", "mot.ch_b.u", "5"), ("mot.ch_b.cvm2", "mot.ch_b.u", "5"), ("mot.ch_b.cvref", "mot.ch_b.u", "4"),
+    ("mot.port_l.cin_sw", "mot.port_l.u_sw", "1"), ("mot.port_r.cin_sw", "mot.port_r.u_sw", "1"),
+    ("vf.cbuf", "vf.u_tlm", "5"), ("vf.cesd", "vf.u_esd", "5"),
+]
+# where a part may sit at the edge (its plug enters there): allowed distance from the box to the edge instead of EDGE_MARGIN
+EDGE_EXEMPT = {"chg_in.j1": -0.8, "mot.port_l.j": 0.15, "mot.port_r.j": 0.15, "chg.j_ntc": 0.15, "vf.j_btn": 0.15}
+
+
+def footprint_records(board):
+    recs = []
+    for fp in board.GetFootprints():
+        box, pads = local_geometry(fp)
+        o = fp.GetOrientationDegrees()
+        p = fp.GetPosition()
+        x, y = mm(p.x), mm(p.y)
+        poly = rect_poly(box, x, y, o)
+        tht = []
+        for num, net, dx, dy, is_tht, hx, hy in pads:
+            if is_tht:
+                wx, wy = rot_pt(dx, dy, o)
+                r = max(hx, hy)
+                tht.append([(x + wx - r, y + wy - r), (x + wx + r, y + wy - r), (x + wx + r, y + wy + r), (x + wx - r, y + wy + r)])
+        recs.append({"fp": fp, "ref": fp.GetReference(), "addr": addr(fp), "side": "B" if fp.IsFlipped() else "F",
+                     "poly": poly, "aabb": poly_aabb(poly), "tht": tht, "h": model_height(fp),
+                     "area": (box[2] - box[0]) * (box[3] - box[1])})
+    return recs
+
+
+def mst_edges(pts):
+    """Prim's minimum spanning tree over points: list of (length, i, j)."""
+    n = len(pts)
+    if n < 2:
+        return []
+    a = np.array(pts)
+    inside = np.zeros(n, bool)
+    inside[0] = True
+    d = np.hypot(a[:, 0] - a[0, 0], a[:, 1] - a[0, 1])
+    par = np.zeros(n, int)
+    out = []
+    for _ in range(n - 1):
+        dd = np.where(inside, np.inf, d)
+        j = int(np.argmin(dd))
+        out.append((float(dd[j]), int(par[j]), j))
+        inside[j] = True
+        nd = np.hypot(a[:, 0] - a[j, 0], a[:, 1] - a[j, 1])
+        upd = nd < d
+        d = np.where(upd, nd, d)
+        par = np.where(upd, j, par)
+    return out
+
+
+def check(board, run_drc=True):
+    allrecs = footprint_records(board)
+    by_addr = {r["addr"]: r for r in allrecs}
+    recs = [r for r in allrecs if r["addr"] not in ("h1", "h2", "h3", "h4")]   # the holes are checked through the boss keep-outs
+    ps = pcbnew.SHAPE_POLY_SET()
+    board.GetBoardPolygonOutlines(ps)
+    board_area = ps.Area() / 1e12
+    problems = 0
+    print(f"Board: {board_area:.0f} mm2 per side; {len(recs)} footprints")
+    print(f"Rules of this check: box gap >= {GAP} mm on the same side (boxes: courtyard, else the footprint box + {NO_COURTYARD_GROW} mm); "
+          f"box >= {EDGE_MARGIN} mm inside the outline; clear of the mounting bosses and the wing boss places (r {BOSS_KEEP_R:.1f} mm underneath, "
+          f"r {SCREW_KEEP_R} mm on top for the screw head), "
+          f"the wire slots + {SLOT_MARGIN} mm and, on top, the plug zones; top <= {TOP_MAX_H:.1f} mm (mated), bottom <= {BOTTOM_MAX_H} mm")
+    # 1 overlaps
+    over = []
+    for i in range(len(recs)):
+        a = recs[i]
+        for j in range(i + 1, len(recs)):
+            b = recs[j]
+            ax0, ay0, ax1, ay1 = a["aabb"]
+            bx0, by0, bx1, by1 = b["aabb"]
+            if a["side"] == b["side"]:
+                if ax0 - GAP > bx1 or bx0 - GAP > ax1 or ay0 - GAP > by1 or by0 - GAP > ay1:
+                    continue
+                g = sat_gap(a["poly"], b["poly"])
+                if g < GAP - 1e-6:
+                    over.append((g, a["ref"], b["ref"], a["side"]))
+            else:   # through-hole pads of one against the box of a part on the other side
+                for p1, p2 in ((a, b), (b, a)):
+                    for t in p1["tht"]:
+                        g = sat_gap(t, p2["poly"])
+                        if g < GAP - 1e-6:
+                            over.append((g, p1["ref"] + " (through-hole pad)", p2["ref"], p2["side"]))
+    print(f"\n1. Overlaps (gap under {GAP} mm, same side; through-hole pads against the other side): {len(over)}")
+    for g, ra, rb, s in sorted(over)[:40]:
+        print(f"   {ra} - {rb} ({s}): {g:+.2f} mm")
+    problems += len(over)
+    # 2 outline and keep-outs
+    shr = {}
+    def shrunk(m):
+        if m not in shr:
+            q = pcbnew.SHAPE_POLY_SET()
+            board.GetBoardPolygonOutlines(q)
+            if m > 0:
+                q.Deflate(nm(m), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.01))
+            elif m < 0:
+                q.Inflate(nm(-m), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.01))
+            shr[m] = q
+        return shr[m]
+    outl = []
+    keep = []
+    for r in recs:
+        m = EDGE_EXEMPT.get(r["addr"], EDGE_MARGIN)
+        q = shrunk(m)
+        pts = []
+        poly = r["poly"]
+        for k in range(4):
+            (x0, y0), (x1, y1) = poly[k], poly[(k + 1) % 4]
+            n = max(1, int(math.hypot(x1 - x0, y1 - y0) / 0.25))
+            pts += [(x0 + (x1 - x0) * t / n, y0 + (y1 - y0) * t / n) for t in range(n)]
+        bad = [p for p in pts if not q.Contains(pcbnew.VECTOR2I(nm(p[0]), nm(p[1])))]
+        if bad:
+            outl.append((r["ref"], m, len(bad)))
+        # keep-outs
+        kr = SCREW_KEEP_R if r["side"] == "F" else BOSS_KEEP_R
+        for (hx, hy) in HOLES + WING_RES:
+            # distance from the circle's centre to the box (a point in the box counts 0)
+            x0, y0, x1, y1 = r["aabb"]
+            if abs(r["fp"].GetOrientationDegrees() % 90) < 1e-6:
+                d = math.hypot(max(x0 - hx, 0, hx - x1), max(y0 - hy, 0, hy - y1))
+            else:
+                d = min(math.hypot(px - hx, py - hy) for px, py in pts)
+            if d < kr - 1e-6:
+                keep.append((r["ref"], f"{'screw head' if r['side'] == 'F' else 'boss'} keep-out at ({hx:.0f},{hy:.0f}) r {kr}", d - kr))
+        for sx0, sy0, sx1, sy1 in SLOTS:
+            sq = [(sx0 - SLOT_MARGIN, sy0 - SLOT_MARGIN), (sx1 + SLOT_MARGIN, sy0 - SLOT_MARGIN), (sx1 + SLOT_MARGIN, sy1 + SLOT_MARGIN), (sx0 - SLOT_MARGIN, sy1 + SLOT_MARGIN)]
+            g = sat_gap(sq, poly)
+            if g < 0:
+                keep.append((r["ref"], "wire slot", g))
+        if r["side"] == "F":
+            for name, (zx0, zy0, zx1, zy1) in TOP_ZONES.items():
+                g = sat_gap([(zx0, zy0), (zx1, zy0), (zx1, zy1), (zx0, zy1)], poly)
+                if g < 0:
+                    keep.append((r["ref"], name, g))
+    print(f"\n2. Outside the outline shrunk by {EDGE_MARGIN} mm (edge connectors: {', '.join(f'{k} {v:+.1f}' for k, v in EDGE_EXEMPT.items())}): {len(outl)}")
+    for ref, m, n in outl:
+        print(f"   {ref}: {n} border points outside (margin {m} mm)")
+    print(f"   keep-out violations (bosses r {BOSS_KEEP_R:.1f}, wing boss places, slots + {SLOT_MARGIN}, top plug zones): {len(keep)}")
+    for ref, what, g in keep:
+        print(f"   {ref}: {what} ({g:+.2f} mm)")
+    problems += len(outl) + len(keep)
+    # 3 heights
+    hp = [(r["ref"], r["side"], r["h"]) for r in recs if (r["side"] == "F" and r["h"] > TOP_MAX_H) or (r["side"] == "B" and r["h"] > BOTTOM_MAX_H)]
+    tallb = max((r["h"], r["ref"]) for r in recs if r["side"] == "B") if any(r["side"] == "B" for r in recs) else (0, "-")
+    print(f"\n3. Heights: room {TOP_ROOM:.1f} mm above the board, {BOTTOM_ROOM:.1f} mm below; limits top {TOP_MAX_H:.1f}, bottom {BOTTOM_MAX_H}. "
+          f"Tallest underneath: {tallb[1]} {tallb[0]:.1f} mm. Over the limit: {len(hp)}")
+    for ref, s, h in hp:
+        print(f"   {ref} on {'top' if s == 'F' else 'bottom'}: {h:.1f} mm")
+    problems += len(hp)
+    # 4 decoupling
+    print(f"\n4. Decoupling / power-stage capacitors: distance from the capacitor's pad to the IC pin (listed when over {DECAP_MAX} mm)")
+    far = []
+    dl = []
+    for ca, ia, pin in DECAPS:
+        if ca not in by_addr or ia not in by_addr:
+            print(f"   missing {ca} or {ia}")
+            continue
+        cfp, ifp = by_addr[ca]["fp"], by_addr[ia]["fp"]
+        ipads = [p for p in ifp.Pads() if p.GetNumber() == pin]
+        net = ipads[0].GetNetname()
+        best = 1e9
+        for ip in ipads:
+            for cp in cfp.Pads():
+                if cp.GetNetname() == net:
+                    best = min(best, math.hypot(mm(cp.GetPosition().x - ip.GetPosition().x), mm(cp.GetPosition().y - ip.GetPosition().y)))
+        dl.append(best)
+        tag = f"{by_addr[ca]['ref']} ({ca}) -> {by_addr[ia]['ref']} pin {pin} {net}: {best:.2f} mm ({'same side' if by_addr[ca]['side'] == by_addr[ia]['side'] else 'other side'})"
+        if best > DECAP_MAX:
+            far.append(tag)
+    print(f"   {len(dl)} pairs, median {np.median(dl):.2f} mm, largest {max(dl):.2f} mm; over {DECAP_MAX} mm: {len(far)}")
+    for t in far:
+        print("   " + t)
+    # 5 ratsnest
+    nets = {}
+    for fp in board.GetFootprints():
+        for p in fp.Pads():
+            n = p.GetNetname()
+            if n:
+                q = p.GetPosition()
+                nets.setdefault(n, []).append((mm(q.x), mm(q.y), fp.GetReference() + "." + p.GetNumber()))
+    edges = []
+    total = total_ng = 0.0
+    for n, pts in nets.items():
+        e = mst_edges([(a, b) for a, b, _ in pts])
+        for ln, i, j in e:
+            edges.append((ln, n, pts[i][2], pts[j][2]))
+            total += ln
+            if n != "GND":
+                total_ng += ln
+    edges.sort(reverse=True)
+    print(f"\n5. Ratsnest (minimum spanning tree per net, straight lines): total {total / 1000:.2f} m, without GND (the inner plane) {total_ng / 1000:.2f} m, "
+          f"{len(edges)} connections. The 20 longest:")
+    for ln, n, a, b in [e for e in edges if e[1] != "GND"][:20]:
+        print(f"   {ln:6.1f} mm  {n:14s} {a} - {b}")
+    # 6 sides
+    print("\n6. Footprints and area per side (box areas; board area per side {:.0f} mm2)".format(board_area))
+    for s, name in (("F", "top"), ("B", "bottom")):
+        rs = [r for r in recs if r["side"] == s]
+        a = sum(r["area"] for r in rs)
+        print(f"   {name:6s}: {len(rs):3d} footprints, {a:6.0f} mm2 = {100 * a / board_area:4.1f} %")
+    print(f"\nPlacement problems found: {problems}")
+    if run_drc:
+        drc(board)
+    return problems
+
+
+def drc(board):
+    out = os.path.join(HERE, "build", "layout_drc.json")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--severity-all", "--units", "mm", "-o", out, BOARD_FILE],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    d = json.load(open(out))
+    cnt = {}
+    for v in d.get("violations", []):
+        cnt[(v["severity"], v["type"])] = cnt.get((v["severity"], v["type"]), 0) + 1
+    un = len(d.get("unconnected_items", []))
+    print(f"\nkicad-cli pcb drc: {un} unconnected items (nothing is routed); violations by kind:")
+    for (sev, t), n in sorted(cnt.items()):
+        print(f"   {sev:8s} {t:28s} {n}")
+    other = [v for v in d.get("violations", []) if v["severity"] == "error" and not v["type"].startswith("silk")]
+    print(f"   errors other than unconnected items and silk: {len(other)}")
+    for v in other[:30]:
+        print("     ", v["type"], "|", v["description"], "|", "; ".join(i.get("description", "") for i in v.get("items", [])))
+    for v in d.get("schematic_parity", [])[:3]:
+        pass
+
+
+# ------------------------------------------------------------------------------------------------ main
+def place():
+    board = pcbnew.LoadBoard(BOARD_FILE)
+    setup_board(board)
+    pl = Placer(board)
+    missing = [a for a, *_ in FIXED if a not in pl.fps] + [a for a, *_ in AUTO if a not in pl.fps]
+    if missing:
+        raise SystemExit("not in the board: " + ", ".join(missing))
+    for a, side, x, y, rot in FIXED:
+        pl.put(a, side, x, y, rot)
+    listed = {a for a, *_ in FIXED}
+    for a, sides, rule, *rest in AUTO:
+        pl.auto(a, sides, rule, *rest)
+        listed.add(a)
+    # every footprint not in the two tables (small passives): by connections, bottom first, in a fixed order (block, then address)
+    rest = sorted(a for a in pl.fps if a not in listed and a not in ("h1", "h2", "h3", "h4"))
+    for a in rest:
+        pl.auto(a, ["B", "F"], ("net",))
+    for fp in board.GetFootprints():
+        if addr(fp) not in ("h1", "h2", "h3", "h4"):
+            tidy_reference(fp)
+    ics = sorted(pl.fps[a].GetReference() for a in ("chg.u1", "chg.q1", "aon.u1", "vis5.u1", "mot.ch_l.u", "mot.ch_r.u", "mot.ch_b.u", "mon.u1"))
+    board.Save(BOARD_FILE)
+    patch_stackup_text()
+    write_project_rules(ics)
+    print(f"placed {len(pl.done)} footprints ({len(FIXED)} from FIXED, {len(AUTO)} from AUTO, {len(rest)} by connections); holes h1..h4 left to outline.py")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1] not in ("place", "check"):
+        raise SystemExit("usage: layout_main.py place | check")
+    if sys.argv[1] == "place":
+        place()
+    else:
+        b = pcbnew.LoadBoard(BOARD_FILE)
+        check(b)
