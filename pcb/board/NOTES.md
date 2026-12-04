@@ -726,7 +726,8 @@ Parts keep 1.0 mm from the slot itself (0.7 mm from the cut-out; JLCPCB asks 0.3
 - Tested 2026-12-04 on a scratch copy of this folder with the routed board of commit c790a9b: offline `ato build` kept every track
   (2666), via (621), zone (43: outlines and fills) and footprint (272), compared by net, layer and coordinates to 1 um. Then
   `outline.py` and `place` changed none of them, and `route` drew the same tracks, vias and zone outlines again (the filled area
-  differed by 0.1 mm2 in 10251 mm2: the filler's rounding). So after an `ato build` the order stays `outline.py`, `place`, `route`.
+  differed by 0.1 mm2 in 10251 mm2: the filler's rounding). Repeated on commit f946fcc (2702 tracks, 630 vias): the same, and the
+  filled area identical. So after an `ato build` the order stays `outline.py`, `place`, `route`.
 
 ### Open connections (the state committed)
 
