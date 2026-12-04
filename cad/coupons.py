@@ -3,7 +3,7 @@
 
   python3 cad/coupons.py [--only name[,name]] [--work DIR] [--no-check]
 
-Writes cad/out/coupons/<name>.3mf, .step and .png (iso; also _top and _bottom views) for
+Writes prints/fit-tests/<name>.3mf and cad/out/coupons/<name>.step and .png (iso; also _top and _bottom views) for
   coupon_fits, coupon_bores, coupon_roll_end, coupon_motor_pocket, coupon_cradle
 and cad/out/coupons/readback.txt (what the checks below found). Needs solidcraft-cli on the path.
 
@@ -23,6 +23,7 @@ import fits, bores, cuts                  # noqa: E402  (cad/coupon_parts)
 import base as base_part, roll as roll_part   # noqa: E402  (cad/parts)
 
 OUT = os.path.join(CAD, "out", "coupons")
+PRINTS = os.path.join(os.path.dirname(CAD), "prints", "fit-tests")
 CLI = "solidcraft-cli"
 NAMES = ["coupon_fits", "coupon_bores", "coupon_roll_end", "coupon_motor_pocket", "coupon_cradle"]
 REPORT = []
@@ -207,7 +208,7 @@ def build_one(work, name, steps, base=None):
     if os.path.exists(sc):
         os.remove(sc)
     run_steps(work, name, steps, base=base, save=sc,
-              outs=[os.path.join(OUT, name + ".step"), os.path.join(OUT, name + ".3mf")])
+              outs=[os.path.join(OUT, name + ".step"), os.path.join(PRINTS, name + ".3mf")])
     pictures(work, sc, name)
     return sc
 
@@ -226,7 +227,7 @@ def report_body(work, sc, name):
 
 def report_overhangs(name):
     say("  facets facing down steeper than 45 degrees above the bed (3MF):")
-    items = overhangs(os.path.join(OUT, name + ".3mf"))
+    items = overhangs(os.path.join(PRINTS, name + ".3mf"))
     if not items:
         say("    none")
     big = [t for t in items if t[1] >= 0.5]
@@ -236,7 +237,7 @@ def report_overhangs(name):
     if small:
         say(f"    plus {len(small)} patches under 0.5 mm2 each (largest {max(t[1] for t in small):.2f} mm2, "
             f"{min(str(t[0]) for t in small)} ...): tessellation slivers of 45 degree cones and arches, not flat ceilings")
-    bed = [t for t in mesh_3mf(os.path.join(OUT, name + ".3mf"))]
+    bed = [t for t in mesh_3mf(os.path.join(PRINTS, name + ".3mf"))]
     zmin = min(p[2] for v, _ in bed for p in v)
     say(f"  lowest vertex in the 3MF: Z {zmin:.4f}")
 
@@ -497,6 +498,7 @@ def main():
     work = a.work or tempfile.mkdtemp(prefix="coupons_")
     os.makedirs(work, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
+    os.makedirs(PRINTS, exist_ok=True)
     want = [n.strip() for n in a.only.split(",")] if a.only else NAMES
     bad = [n for n in want if n not in NAMES]
     if bad:

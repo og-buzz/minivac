@@ -37,7 +37,7 @@ A "countersunk hole" is dia `SCREW_D` (3.4) with a 90° countersink of dia `CS_D
    one exception), no wall under 1.2 mm (the roll's TPU fins, 1.0 mm, are the one
    exception), no fillets needed.
 6. Build and check with the command line only, from `cad/`:
-   `solidcraft-cli run build/<name>.json --save build/<name>.sc --out out/<name>.step --out out/<name>.3mf`,
+   `solidcraft-cli run build/<name>.json --save build/<name>.sc --out out/<name>.step --out ../prints/<name>.3mf`,
    `solidcraft-cli eval build/<name>.sc` for volume and bounding box, and
    `solidcraft-cli snapshot build/<name>.sc --out out/<name>_iso.png --view iso` (also a
    top view and one `--section z=N`). Open the pictures and look at them.
