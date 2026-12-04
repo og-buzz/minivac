@@ -146,8 +146,8 @@ numbers are behind a membership. Details below are therefore thinner for RTINGS 
 | RTINGS | Test | Three runs, score from the worst run (search summary of RTINGS pages: https://www.rtings.com/robot-vacuum/learn/how-we-test and https://www.rtings.com/robot-vacuum/tests/changelogs/1-0). Metrics include "Always Avoided Pet Waste" and carpet intervention rate. Numbers are behind a membership. |
 | Notebookcheck | Review with own objects | Small LEGO-type brick, socks, cables, shoelace (as quoted below). |
 
-The repo already has a note `/home/buzz/dev/minivac/docs/vacuumwars-scoring.md`; I did not read it or
-change it, so I did not compare it with the above.
+The repository already has a note, `vacuumwars-scoring.md` in this folder. It was not read for this
+research, so it has not been compared with the above.
 
 ### 2.2 Vacuum Wars 24-point scores found (all Test, 2026)
 
