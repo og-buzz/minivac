@@ -229,7 +229,12 @@ track("CHG_SW1", "In2", 1.5, (164.85, 109.7), P("chg.cbtst1", 2, 1.55, -1.6))
 track("CHG_SW1", "In2", 1.5, P("chg.cbtst1", 2, 1.55, -1.6), P("chg.cbtst1", 2, 1.55, 0.0))
 via("CHG_SW2", P("chg.cbtst2", 2, 0.3, 1.12), 0.6, 0.3)
 track("CHG_SW2", "B", 1.5, P("chg.cbtst2", 2, 0.3, 1.12), P("chg.cbtst2", 2, 0.0, 0.5))
-track("CHG_SW2", "In2", 0.8, (164.85, 108.3), (163.4, 108.3), P("chg.cbtst2", 2, 0.3, 1.12), tap="bootstrap-capacitor link under the IC")
+track("CHG_SW2", "In2", 0.5, (164.85, 108.3), (163.4, 108.3), P("chg.cbtst2", 2, 0.3, 1.12), tap="bootstrap-capacitor link under the IC")
+# CHG_INT (pin 21) has no way out on B.Cu: BAT_IC's band to pins 22/23 is on its right, PROG on its left, the BAT_IC pour above.
+# It leaves inward, under the package, to a via between the pin rows (0.45/0.2, tented); the bootstrap link above is 0.5 mm (was
+# 0.8) so that the via clears it on In2. The rest is routed from the via.
+track("CHG_INT", "B", 0.15, P(U2, 21, 0.0, 0.2), P(U2, 21, 0.0, 0.7))
+via("CHG_INT", P(U2, 21, 0.0, 0.7), 0.45, 0.2)
 # VSYS from the bottom SYS pour up to the top VSYS pour (and In2): six vias above the first SYS capacitor, clear of the XT30 peg
 vias_near("VSYS", (168.6, 103.5), 6, 1.6)
 
@@ -473,7 +478,7 @@ class Obstacles:
         for tr in b.GetTracks():
             if tr.GetClass() == "PCB_VIA":
                 self.vias.append((mm(tr.GetPosition().x), mm(tr.GetPosition().y), mm(tr.GetWidth(pcbnew.F_Cu)), tr.GetNetCode(),
-                                  mm(tr.GetDrill())))
+                                  mm(tr.GetDrillValue())))
             else:
                 self.segs.append((mm(tr.GetStart().x), mm(tr.GetStart().y), mm(tr.GetEnd().x), mm(tr.GetEnd().y), mm(tr.GetWidth()),
                                   tr.GetNetCode()))
@@ -606,8 +611,20 @@ def build(board, routed=True, stitching=True):
     nt, nv = draw_routed(bd) if routed else (0, 0)
     ns = stitch(bd) if routed and nt and stitching else 0
     fill(board)
+    ni = nties = 0
+    lonely = []
+    if routed and nt and stitching:
+        for _ in range(3):
+            k, lonely = island_vias(bd)
+            if not k:
+                break
+            ni += k
+            fill(board)
+        nties = pad_ties(bd)
+        if nties:
+            fill(board)
     return dict(zones=len(ZONES), pre_vias=len(VIAS), pre_tracks=sum(len(p) - 1 for *_, p in TRACKS), routed_tracks=nt, routed_vias=nv,
-                stitch=ns)
+                stitch=ns, island_vias=ni, pad_ties=nties, islands_without_via=lonely)
 
 
 # ---------------------------------------------------------------------------------------------- autorouter
@@ -696,7 +713,7 @@ def autoroute(board_file, out, passes=20, threads=3, extra=(), store=True, resum
             if (t.GetNetname(), round(mm(t.GetPosition().x), 3), round(mm(t.GetPosition().y), 3)) in pre_v:
                 continue
             vias.append([t.GetNetname(), round(mm(t.GetPosition().x), 4), round(mm(t.GetPosition().y), 4),
-                         round(mm(t.GetWidth(pcbnew.F_Cu)), 4), round(mm(t.GetDrill()), 4)])
+                         round(mm(t.GetWidth(pcbnew.F_Cu)), 4), round(mm(t.GetDrillValue()), 4)])
         else:
             key = (round(mm(t.GetStart().x), 3), round(mm(t.GetStart().y), 3), round(mm(t.GetEnd().x), 3), round(mm(t.GetEnd().y), 3))
             if key in pre or (key[2], key[3], key[0], key[1]) in pre:
@@ -757,7 +774,7 @@ def check_copper(board, classes):
     res["tracks_in1"] = len(on_in1)
     sizes = {}
     for v in vias:
-        k = (round(mm(v.GetWidth(pcbnew.F_Cu)), 2), round(mm(v.GetDrill()), 2))
+        k = (round(mm(v.GetWidth(pcbnew.F_Cu)), 2), round(mm(v.GetDrillValue()), 2))
         sizes[k] = sizes.get(k, 0) + 1
     print("   vias by size (pad / drill mm): " + ", ".join(f"{a}/{b}: {n}" for (a, b), n in sorted(sizes.items())))
     res["vias"] = len(vias)
@@ -901,4 +918,210 @@ def stitch(bd):
             add_via(bd, "GND", (x, y), 0.6, 0.3)
             obs.place(x, y, 0.6, code, 0.3)
             n += 1
+    return n
+
+
+def island_vias(bd, rad=3.0):
+    """After a fill: every island of an outer-layer ground pour that holds a ground pad but no ground via is joined to the In1 plane
+    by a via inside the island (0.6/0.3 where it fits, else 0.45/0.2), clear of other nets' copper on every layer; it may pass
+    through another net's pour only where that pour is at least 4 mm wide each way. Without it such an island and its pads hang on the pads alone (KiCad keeps islands that touch a pad). Returns the
+    number placed; the caller fills again."""
+    import numpy as np
+    b = bd.b
+    obs = Obstacles(bd)
+    shr = pcbnew.SHAPE_POLY_SET(bd.edge)
+    shr.Deflate(nm(0.3 + 0.3), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.01))
+    code = bd.net("GND").GetNetCode()
+    vias = [v for v in b.GetTracks() if v.GetClass() == "PCB_VIA" and v.GetNetCode() == code]
+    pads = [p for p in b.GetPads() if p.GetNetCode() == code]
+    foreign = []        # other nets' fills, every copper layer
+    for z in b.Zones():
+        if z.GetIsRuleArea() or z.GetNetCode() == code:
+            continue
+        for L in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+            if z.IsOnLayer(L):
+                foreign.append(z.GetFilledPolysList(L))
+    placed = 0
+    lonely = []
+
+    def wide(fp, x, y, half=2.0):
+        """The pour covers a 4 x 4 mm square round the point: a via there leaves it more than 3 mm wide (above every class width)."""
+        return all(fp.Contains(pcbnew.VECTOR2I(nm(float(x) + dx), nm(float(y) + dy)))
+                   for dx in (-half, 0.0, half) for dy in (-half, 0.0, half))
+
+    for z in b.Zones():
+        if z.GetNetCode() != code:
+            continue
+        for L in (pcbnew.F_Cu, pcbnew.B_Cu):
+            if not z.IsOnLayer(L):
+                continue
+            f = z.GetFilledPolysList(L)
+            for i in range(f.OutlineCount()):
+                isl = pcbnew.SHAPE_POLY_SET()
+                isl.AddOutline(f.Outline(i))
+                for h in range(f.HoleCount(i)):
+                    isl.AddHole(f.Hole(i, h))
+                def near(pt, r):
+                    return isl.Contains(pt) or isl.SquaredDistance(pt) <= (r + nm(0.01)) ** 2
+                if any(near(v.GetPosition(), v.GetWidth(L) // 2) for v in vias):
+                    continue
+                mine = [p for p in pads if p.IsOnLayer(L) and near(p.GetPosition(), min(p.GetSize(L).x, p.GetSize(L).y) // 2)]
+                if not mine:
+                    continue        # no pad: a sliver that overlaps another ground pour
+                tx, ty = mm(mine[0].GetPosition().x), mm(mine[0].GetPosition().y)
+                k = int(rad / 0.05)
+                off = np.arange(-k, k + 1) * 0.05
+                ox, oy = np.meshgrid(off, off)
+                dist = np.hypot(ox, oy).ravel()
+                order = np.argsort(dist, kind="stable")
+                cx, cy = (tx + ox.ravel())[order], (ty + oy.ravel())[order]
+                keep = dist[order] <= rad
+                cx, cy = cx[keep], cy[keep]
+                done = False
+                for dia, drill in ((0.6, 0.3), (0.45, 0.2)):
+                    okm = obs.ok(cx, cy, dia, drill, code)
+                    for j in np.nonzero(okm)[0]:
+                        p = pcbnew.VECTOR2I(nm(float(cx[j])), nm(float(cy[j])))
+                        if not isl.Contains(p) or not shr.Contains(p):
+                            continue
+                        lim = (nm(dia / 2 + Obstacles.CL)) ** 2
+                        if any((fp.Contains(p) or fp.SquaredDistance(p) < lim) and not wide(fp, cx[j], cy[j]) for fp in foreign):
+                            continue      # it would cut a power pour where the pour is narrow
+                        vias.append(add_via(bd, "GND", (float(cx[j]), float(cy[j])), dia, drill))
+                        obs.place(float(cx[j]), float(cy[j]), dia, code, drill)
+                        placed += 1
+                        done = True
+                        break
+                    if done:
+                        break
+                if not done and not any(p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH for p in mine):
+                    lonely.append(f"{b.GetLayerName(L)} at {tx:.2f},{ty:.2f} "
+                                  f"({' '.join(p.GetParentFootprint().GetReference() + '.' + p.GetNumber() for p in mine)})")
+    return placed, lonely
+
+
+TIE_W = 0.4     # mm, ground ties from through-hole pads
+
+
+def pad_ties(bd, rad=2.5):
+    """Every through-hole ground pad gets, on each outer layer, a short straight 0.4 mm track to the nearest ground via within
+    `rad` that it reaches clear of other nets' copper (failing that, to a new 0.45/0.2 ground via put on the nearest free spot). Routed tracks that pass close to such a pad can cut its thermal spokes into
+    the outer pours (KiCad's DRC then reports a starved thermal); the tie is a real connection besides the spokes, and KiCad counts
+    it as one. Returns the number of ties drawn."""
+    import numpy as np
+    b = bd.b
+    code = bd.net("GND").GetNetCode()
+    vias = [(mm(v.GetPosition().x), mm(v.GetPosition().y), mm(v.GetWidth(pcbnew.F_Cu)))
+            for v in b.GetTracks() if v.GetClass() == "PCB_VIA" and v.GetNetCode() == code]
+    n = 0
+    obs = Obstacles(bd)
+    shr = pcbnew.SHAPE_POLY_SET(bd.edge)
+    shr.Deflate(nm(0.3 + 0.3), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.01))
+    every = []        # other nets' fills, every copper layer (a new via must not cut a power pour)
+    for z in b.Zones():
+        if not z.GetIsRuleArea() and z.GetNetCode() != code:
+            for L2 in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+                if z.IsOnLayer(L2):
+                    every.append(z.GetFilledPolysList(L2))
+
+    def new_spots(px, py, pr):
+        k = int(rad / 0.05)
+        off = np.arange(-k, k + 1) * 0.05
+        ox, oy = np.meshgrid(off, off)
+        dist = np.hypot(ox, oy).ravel()
+        order = np.argsort(dist, kind="stable")
+        cx, cy, dd = (px + ox.ravel())[order], (py + oy.ravel())[order], dist[order]
+        keep = (dd <= rad) & (dd >= pr + 0.3)
+        cx, cy, dd = cx[keep], cy[keep], dd[keep]
+        okm = obs.ok(cx, cy, 0.45, 0.2, code)
+        out = []
+        for j in np.nonzero(okm)[0]:
+            p = pcbnew.VECTOR2I(nm(float(cx[j])), nm(float(cy[j])))
+            if not shr.Contains(p):
+                continue
+            lim = (nm(0.225 + Obstacles.CL)) ** 2
+            if any(fp.Contains(p) or fp.SquaredDistance(p) < lim for fp in every):
+                continue
+            out.append((float(dd[j]), float(cx[j]), float(cy[j]), 0.225, True))
+            if len(out) >= 60:
+                break
+        return out
+
+    for L in (pcbnew.F_Cu, pcbnew.B_Cu):
+        # other nets' copper on this layer: pads (boxes), tracks, vias
+        boxes, segs, circ = [], [], []
+        for f in b.GetFootprints():
+            for p in f.Pads():
+                if p.GetNetCode() != code and p.IsOnLayer(L):
+                    bb = p.GetBoundingBox()
+                    boxes.append((mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom())))
+        for tr in b.GetTracks():
+            if tr.GetNetCode() == code:
+                continue
+            if tr.GetClass() == "PCB_VIA":
+                circ.append((mm(tr.GetPosition().x), mm(tr.GetPosition().y), mm(tr.GetWidth(pcbnew.F_Cu)) / 2))
+            elif tr.GetLayer() == L:
+                segs.append((mm(tr.GetStart().x), mm(tr.GetStart().y), mm(tr.GetEnd().x), mm(tr.GetEnd().y), mm(tr.GetWidth()) / 2))
+        fills = [z.GetFilledPolysList(L) for z in b.Zones()
+                 if not z.GetIsRuleArea() and z.GetNetCode() != code and z.IsOnLayer(L)]
+        gap = TIE_W / 2 + 0.2 + 0.01
+        for f in b.GetFootprints():
+            for p in f.Pads():
+                if p.GetNetCode() != code or p.GetAttribute() != pcbnew.PAD_ATTRIB_PTH or not p.IsOnLayer(L):
+                    continue
+                px, py = mm(p.GetPosition().x), mm(p.GetPosition().y)
+                pr = min(mm(p.GetSize(L).x), mm(p.GetSize(L).y)) / 2
+                cands = sorted(((math.hypot(vx - px, vy - py), vx, vy, vr, False) for vx, vy, vr in vias), key=lambda c: c[0])
+                cands = [c for c in cands if c[0] <= rad + pr]
+                tried_new = False
+                k = 0
+                while True:
+                    if k >= len(cands):
+                        if tried_new:
+                            break
+                        tried_new = True
+                        cands += new_spots(px, py, pr)
+                        if k >= len(cands):
+                            break
+                    dist, vx, vy, vr, is_new = cands[k]
+                    k += 1
+                    if dist < pr + vr:
+                        continue            # the via touches the pad already
+                    ts = np.linspace(0, 1, max(4, int(dist / 0.05)))
+                    xs, ys = px + (vx - px) * ts, py + (vy - py) * ts
+                    good = True
+                    for x0, y0, x1, y1 in boxes:
+                        dx = np.maximum(np.maximum(x0 - xs, 0), xs - x1)
+                        dy = np.maximum(np.maximum(y0 - ys, 0), ys - y1)
+                        if (np.hypot(dx, dy) < gap).any():
+                            good = False
+                            break
+                    if good:
+                        for x0, y0, x1, y1, w2 in segs:
+                            vx_, vy_ = x1 - x0, y1 - y0
+                            ln2 = vx_ * vx_ + vy_ * vy_
+                            tt = np.clip(((xs - x0) * vx_ + (ys - y0) * vy_) / ln2, 0, 1) if ln2 > 0 else np.zeros(xs.shape)
+                            if (np.hypot(xs - x0 - tt * vx_, ys - y0 - tt * vy_) < gap + w2).any():
+                                good = False
+                                break
+                    if good:
+                        for cx, cy, cr in circ:
+                            if (np.hypot(xs - cx, ys - cy) < gap + cr).any():
+                                good = False
+                                break
+                    if good:
+                        for fp in fills:
+                            lim = nm(gap) ** 2
+                            if any(fp.Contains(pcbnew.VECTOR2I(nm(float(x)), nm(float(y)))) or
+                                   fp.SquaredDistance(pcbnew.VECTOR2I(nm(float(x)), nm(float(y)))) < lim for x, y in zip(xs, ys)):
+                                good = False
+                                break
+                    if good:
+                        if is_new:
+                            add_via(bd, "GND", (vx, vy), 0.45, 0.2)
+                            obs.place(vx, vy, 0.45, code, 0.2)
+                            vias.append((vx, vy, 0.45))
+                        add_track(bd, "GND", L, TIE_W, (px, py), (vx, vy))
+                        n += 1
+                        break
     return n

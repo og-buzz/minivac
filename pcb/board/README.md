@@ -8,15 +8,18 @@ and `REVIEW-control.md`; `netlist.md` lists every part, pad and net.
 
 ## The board as laid out
 
-**What I am not sure of.** This is a first prototype spin, and several things in it are judgement or estimate, not
+**What is uncertain.** This is a first prototype spin, and several things in it are judgement or estimate, not
 checked against hardware. The charger's power stage follows TI's Figure 8-21 in its order, but the first 10 uF on SYS and PMID sit about
 3.2 mm from their pins and the switch nodes run 10 to 15 mm on the inner layer In2 (0.5 oz copper, 2 mm wide) to the inductor, about twice
 TI's example; by IPC-2221 that copper would rise far too much at a 3 A input and is fine at 1.5 A, so the input-current limit in firmware
 matters, and the switching noise has not been seen. In2 carries the motor rail across the board (2.9 mm, 0.5 oz: about 22 C at 2 A by
 IPC-2221). The mated height of the fan plug (about 11 mm) and the way its two wires run past J17 and J19 are estimates from JST's catalogue,
-not a real plug. KiCad's DRC still reports @DRCERR@: 12 of them are the Kelvin and sense taps of PACK+ and BAT, which the power class's
-2 mm width rule catches, and 1 is the stock NexFET land pattern of Q1 against the power class's clearance; no rule was waived for them, so the
-owner decides. @OPENTXT@ Two test pads (PACK+, BAT) are underneath. The long list of hand-fitted parts follows `../BOM.md`'s stock
+not a real plug. KiCad's DRC still reports 14 errors besides the open connections: 12 of them are the Kelvin and sense taps of PACK+ and BAT, which the power class's
+2 mm width rule catches, 1 is the stock NexFET land pattern of Q1 against the power class's clearance, and 1 is a starved thermal on J19's
+ground pin underneath; no rule was waived for them, so the owner decides. **The board is not finished: 53 connections are still open (51
+signal connections on 38 nets, most of them at the supervisor U12, and 2 ground islands in the charger), so it must not be ordered as it
+is.** The list and the fixes are in `NOTES.md` ("Open connections"). Several RAIL_2A tracks were necked to 0.1 mm by the autorouter,
+among them a piece of the 5 V regulator's switch node V5_SW on B.Cu; they need widening by hand. Two test pads (PACK+, BAT) are underneath. CHG_INT leaves the charger by a tented via under the package. Several decoupling and power-stage capacitors sit 3 to 6.6 mm from their pins (the check lists 16 over 3 mm, among them C9 6.4 mm and C10 4.6 mm at the charger). The long list of hand-fitted parts follows `../BOM.md`'s stock
 check, which may be out of date. Rotations in the placement file are KiCad's and must be checked in JLCPCB's preview. The thermal paths of
 the charger and the three motor drivers (underneath, into In1 through vias) were not calculated.
 
@@ -37,7 +40,11 @@ from below), `copper_1_top.png`, `copper_2_in1.png`, `copper_3_in2.png`, `copper
 - **Rules** (JLCPCB multilayer capabilities, in `layouts/default/default.kicad_pro` and `.kicad_dru`, written by `layout_main.py place`):
   tracks 0.1 mm minimum (signals 0.2, power classes 0.5 to 2.0 mm outside the power ICs' courtyards), clearance 0.1 mm board minimum,
   0.15 mm signals, 0.2 mm power classes; vias 0.45/0.2, 0.6/0.3 mm; copper 0.3 mm from every edge; silkscreen text 1.0 mm.
-- **Result:** @RESULT@
+- **Result:** 2702 track segments, 630 vias (470 of 0.6/0.3 mm, 160 of 0.45/0.2 mm), 43 zones; no track on In1. KiCad's DRC
+  (`--severity-all`, rules unchanged): 53 unconnected items; errors: 12 track width (the PACK+ and BAT sense taps), 1 clearance (Q1's own
+  pads), 1 starved thermal (J19 pin 1); warnings: 103 silk overlap, 55 silk over copper, 2 silk to edge, 8 dangling tracks and 1 dangling
+  via (pieces of the open connections), 2 footprints that differ from their library copy. Narrowest track 0.1 mm (JLCPCB 0.09 mm).
+  The copper checks of `layout_main.py check` (IPC-2221 rise of every power path, Kelvin pair, switch-node areas) are in `NOTES.md`.
 
 ### How to rebuild
 
@@ -53,7 +60,8 @@ From `pcb/board`, with atopile on the path (`export PATH="$HOME/.local/bin:$PATH
 
 The routes are stored (`layout_preroute.json`: motor outputs; `layout_routed.json`: everything the autorouter and the finishing router
 drew), so a rebuild needs no autorouter. After a change of placement or of the drawn copper: `preroute`, `route`, `autoroute <scratch dir>`
-(Freerouting, about an hour), `finish`, `route` (see `NOTES.md`, "Layout, stage 2").
+(Freerouting, about an hour), `finish` (half an hour to an hour; `FINISH_RIP_PASSES=0` for a quick pass), `route` (see `NOTES.md`,
+"Layout, stage 2").
 
 ### How to order (JLCPCB)
 

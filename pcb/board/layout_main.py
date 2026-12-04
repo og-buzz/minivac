@@ -1326,7 +1326,9 @@ def route():
     board.Save(BOARD_FILE)
     print("route: {zones} zones, {pre_vias} pre-routed vias, {pre_tracks} pre-routed track segments, "
           "{routed_tracks} routed track segments and {routed_vias} routed vias from layout_routed.json, "
-          "{stitch} ground stitching vias; filled".format(**n))
+          "{stitch} ground stitching vias, {island_vias} island vias, {pad_ties} ground ties; filled".format(**n))
+    for s in n["islands_without_via"]:
+        print(f"   ground-pour island with no room for a via: {s}")
 
 
 def unique_uuids(path):
@@ -1378,6 +1380,34 @@ def preroute():
     print(f"preroute: {ok} motor-output connections routed, {len(bad)} open: {bad}")
 
 
+def _drop_reported(data, items):
+    """Remove from the stored routes (data) the tracks and vias that DRC items describe: a via by net and position, a track by
+    net, layer, an end at the reported position and its length (KiCad reports a track at one end; its neighbours share that point).
+    Returns the number removed."""
+    vias, tracks = set(), []
+    for it in items:
+        d = it["description"]
+        m = re.match(r"(Via|Track) \[([^\]]+)\] on (\S+)(?: - \S+)?(?:, length ([\d.]+) mm)?", d)
+        if not m:
+            continue
+        x, y = it["pos"]["x"], it["pos"]["y"]
+        if m.group(1) == "Via":
+            vias.add((m.group(2), round(x, 2), round(y, 2)))
+        else:
+            tracks.append((m.group(2), m.group(3), x, y, float(m.group(4) or 0)))
+    n0 = len(data["tracks"]) + len(data["vias"])
+    def hit(tr):
+        ln = math.hypot(tr[5] - tr[3], tr[6] - tr[4])
+        for net, lay, x, y, l in tracks:
+            if tr[0] == net and tr[1] == lay and abs(ln - l) < 0.002 and (
+                    math.hypot(tr[3] - x, tr[4] - y) < 0.006 or math.hypot(tr[5] - x, tr[6] - y) < 0.006):
+                return True
+        return False
+    data["tracks"] = [tr for tr in data["tracks"] if not hit(tr)]
+    data["vias"] = [v for v in data["vias"] if (v[0], round(v[1], 2), round(v[2], 2)) not in vias]
+    return n0 - len(data["tracks"]) - len(data["vias"])
+
+
 def finish():
     """Close what the autorouter left open: route the board (layout_route.build with the stored autorouter result), list the open
     connections with KiCad's DRC, route each with the grid router of layout_finish.py (signals 0.2 mm; RAIL_2A nets at their class
@@ -1389,45 +1419,13 @@ def finish():
     import layout_finish as F
     power = {n for c in NETCLASSES if c[0] in ("PWR_5A", "PWR_3A", "RAIL_2A", "MOTOR_1A") for n in c[5]}
     rail = {n for c in NETCLASSES if c[0] == "RAIL_2A" for n in c[5]}
-    widths = [(0.8, 6.0), (0.4, 12.0), (0.2, 20.0)]      # (RAIL_2A width, search margin): later passes look further afield
-    # repair first: routed (stored) tracks and vias that DRC finds too close to other copper are taken out of layout_routed.json,
-    # so that the grid router can route their connections again (after a change of the drawn copper, for example)
-    for rep in range(3):
+    widths = [(0.8, 6.0)]      # (RAIL_2A width, search margin) of the free pass; the rip-up passes use 0.4 mm
+    # repair: routed (stored) tracks and vias that DRC finds too close to other copper are taken out of layout_routed.json, so that
+    # the grid router routes their connections again (after a change of the drawn copper, for example). Done before the passes and
+    # inside each, so that every state measured (and the one kept) is free of such conflicts.
+    def drc_of(stitching):
         board = pcbnew.LoadBoard(BOARD_FILE)
-        R.build(board)
-        board.Save(BOARD_FILE)
-        tmpd = tempfile.mkdtemp(prefix="repair-")
-        base = os.path.join(tmpd, "rep")
-        shutil.copy(BOARD_FILE, base + ".kicad_pcb")
-        unique_uuids(base + ".kicad_pcb")
-        for ext in (".kicad_pro", ".kicad_dru"):
-            shutil.copy(os.path.splitext(BOARD_FILE)[0] + ext, base + ext)
-        js = base + "_drc.json"
-        subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--units", "mm", "-o", js, base + ".kicad_pcb"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        viol = [v for v in json.load(open(js))["violations"] if v["type"] in ("clearance", "shorting_items", "tracks_crossing",
-                                                                                "hole_clearance", "copper_edge_clearance", "hole_to_hole")]
-        shutil.rmtree(tmpd)
-        data = json.load(open(R.ROUTED_FILE))
-        drop_t, drop_v = set(), set()
-        for v in viol:
-            for it in v["items"]:
-                x, y = round(it["pos"]["x"], 2), round(it["pos"]["y"], 2)
-                if it["description"].startswith("Via"):
-                    drop_v.add((x, y))
-                elif it["description"].startswith("Track"):
-                    drop_t.add((x, y))
-        nt = [tr for tr in data["tracks"] if (round(tr[3], 2), round(tr[4], 2)) not in drop_t and (round(tr[5], 2), round(tr[6], 2)) not in drop_t]
-        nv = [vv for vv in data["vias"] if (round(vv[1], 2), round(vv[2], 2)) not in drop_v]
-        removed = len(data["tracks"]) - len(nt) + len(data["vias"]) - len(nv)
-        if not removed:
-            break
-        data["tracks"], data["vias"] = nt, nv
-        json.dump(data, open(R.ROUTED_FILE, "w"), indent=0)
-        print(f"repair: {removed} stored tracks and vias in conflict with other copper taken out")
-    for attempt, (wr, F.MARGIN) in enumerate(widths):
-        board = pcbnew.LoadBoard(BOARD_FILE)
-        R.build(board)
+        R.build(board, stitching=stitching)
         board.Save(BOARD_FILE)
         tmpd = tempfile.mkdtemp(prefix="finish-")
         base = os.path.join(tmpd, "fin")
@@ -1438,16 +1436,108 @@ def finish():
         js = base + "_drc.json"
         subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--units", "mm", "-o", js, base + ".kicad_pcb"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        n_open = len(json.load(open(js))["unconnected_items"])
+        return board, tmpd, base, js
+
+    def repair(stitching=True):
+        total = 0
+        for rep in range(4):
+            board, tmpd, base, js = drc_of(stitching)
+            viol = [v for v in json.load(open(js))["violations"] if v["type"] in ("clearance", "shorting_items", "tracks_crossing",
+                                                                                    "hole_clearance", "copper_edge_clearance", "hole_to_hole")]
+            data = json.load(open(R.ROUTED_FILE))
+            removed = _drop_reported(data, [it for v in viol for it in v["items"]])
+            if not removed:
+                return board, tmpd, base, js, total
+            shutil.rmtree(tmpd)
+            json.dump(data, open(R.ROUTED_FILE, "w"), indent=0)
+            total += removed
+        board, tmpd, base, js = drc_of(stitching)
+        return board, tmpd, base, js, total
+
+    board, tmpd, base, js, removed = repair()
+    shutil.rmtree(tmpd)
+    if removed:
+        print(f"repair: {removed} stored tracks and vias in conflict with other copper taken out")
+    # signals first, on the board without the ground stitching vias (they are placed after routing, in the free spots; with them in
+    # place the grid router finds the escape room taken); then ground, on the complete board.
+    # Passes: free routing at the RAIL_2A widths, then up to eight rip-up passes (a connection with no free way goes through other
+    # nets' routed copper near the connection's two ends, which is taken out and routed again in the next pass; cells ripped through
+    # before cost more each time, so the routes spread out: negotiated congestion); the state with the fewest open connections is kept.
+    def open_connections(stitching):
+        board, tmpd, base, js, removed = repair(stitching)
+        dd = json.load(open(js))
+        gnd = [u for u in dd["unconnected_items"] if "[GND]" in u["items"][0]["description"]]
+        if removed:
+            print(f"   repair: {removed} routed tracks and vias in conflict taken out")
+        return board, tmpd, base, js, len(dd["unconnected_items"]) - len(gnd), len(gnd)
+
+    allnets = None
+    n_rip = int(os.environ.get("FINISH_RIP_PASSES", "8"))       # FINISH_RIP_PASSES=0: repair, one free pass, ground, tidy
+    passes = [(wr, m, False) for wr, m in widths] + [(0.4, 8.0, True)] * n_rip
+    best, best_n, stale = None, None, 0
+    for attempt, (wr, F.MARGIN, rip) in enumerate(passes):
+        board, tmpd, base, js, n_open, _ = open_connections(False)
+        if best_n is None or n_open < best_n:
+            best, best_n, stale = json.load(open(R.ROUTED_FILE)), n_open, 0
+        else:
+            stale += 1
         if not n_open:
             shutil.rmtree(tmpd)
             break
+        allnets = allnets or {str(k) for k in board.GetNetsByName().keys()}
         ok, bad = F.finish(base + ".kicad_pcb", js, lambda n: wr if n in rail else 0.2, R.ROUTED_FILE, power=power,
-                           log=lambda s: None)
-        print(f"finish pass {attempt + 1} (RAIL_2A at {wr} mm): {n_open} open before, {ok} routed, {len(bad)} still open")
+                           log=lambda s: None, only_nets=allnets - {"GND"}, ripup=rip)
+        what = (f"rip-up, search margin {F.MARGIN} mm" if rip else f"RAIL_2A at {wr} mm, search margin {F.MARGIN} mm")
+        print(f"finish pass {attempt + 1} (signals, {what}): {n_open} open before, {ok} routed, {len(bad)} still open")
         shutil.rmtree(tmpd)
-        if not ok:
+    else:
+        board, tmpd, base, js, n_open, _ = open_connections(False)      # the state after the last pass
+        shutil.rmtree(tmpd)
+        print(f"after the last pass: {n_open} open")
+        if n_open < best_n:
+            best, best_n = json.load(open(R.ROUTED_FILE)), n_open
+    if best is not None:
+        json.dump(best, open(R.ROUTED_FILE, "w"), indent=0)
+        print(f"kept the state with {best_n} open signal connections")
+    # ground: on the complete board (stitching, island vias, ties)
+    board, tmpd, base, js, _, n_gnd = open_connections(True)
+    if n_gnd:
+        F.MARGIN = 6.0
+        ok, bad = F.finish(base + ".kicad_pcb", js, lambda n: 0.2, R.ROUTED_FILE, power=power, log=lambda s: None, only_nets={"GND"})
+        print(f"finish, ground: {n_gnd} open before, {ok} routed, {len(bad)} still open")
+    shutil.rmtree(tmpd)
+    # tidy the stored routes: zero-length tracks, repeated vias (same net, centres within 0.1 mm), and routed tracks and vias that
+    # KiCad's DRC reports as dangling (a stub that leads nowhere), until there are none
+    data = json.load(open(R.ROUTED_FILE))
+    n0 = len(data["tracks"]) + len(data["vias"])
+    data["tracks"] = [tr for tr in data["tracks"] if (tr[3], tr[4]) != (tr[5], tr[6])]
+    kept = []
+    for v in data["vias"]:
+        if not any(k[0] == v[0] and math.hypot(k[1] - v[1], k[2] - v[2]) < 0.1 for k in kept):
+            kept.append(v)
+    data["vias"] = kept
+    json.dump(data, open(R.ROUTED_FILE, "w"), indent=0)
+    for rep in range(4):
+        board = pcbnew.LoadBoard(BOARD_FILE)
+        R.build(board)
+        board.Save(BOARD_FILE)
+        tmpd = tempfile.mkdtemp(prefix="tidy-")
+        base = os.path.join(tmpd, "tidy")
+        shutil.copy(BOARD_FILE, base + ".kicad_pcb")
+        unique_uuids(base + ".kicad_pcb")
+        for ext in (".kicad_pro", ".kicad_dru"):
+            shutil.copy(os.path.splitext(BOARD_FILE)[0] + ext, base + ext)
+        js = base + "_drc.json"
+        subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--units", "mm", "-o", js, base + ".kicad_pcb"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        dang = [v for v in json.load(open(js))["violations"] if v["type"] in ("track_dangling", "via_dangling")]
+        shutil.rmtree(tmpd)
+        data = json.load(open(R.ROUTED_FILE))
+        if not _drop_reported(data, [it for v in dang for it in v["items"]]):
             break
+        json.dump(data, open(R.ROUTED_FILE, "w"), indent=0)
+    data = json.load(open(R.ROUTED_FILE))
+    print(f"tidy: {n0 - len(data['tracks']) - len(data['vias'])} stored tracks and vias removed (zero length, repeated, dangling)")
     board = pcbnew.LoadBoard(BOARD_FILE)
     R.build(board)
     board.Save(BOARD_FILE)

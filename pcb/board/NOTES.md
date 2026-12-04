@@ -684,3 +684,125 @@ Parts keep 1.0 mm from the slot itself (0.7 mm from the cut-out; JLCPCB asks 0.3
   (`unique_uuids`) and the scratch tools run the DRC on a copy whose repeated UUIDs are replaced.
 - `pkill -f freerouting` kills the shell that runs it (its own command line matches); use `pkill -f "[f]reerouting-cli"`.
 - `ato build` on the routed board: see "Re-build behaviour" below.
+
+### Ground: stitching, islands, ties
+
+- Ground stitching (`stitch`): a 0.6/0.3 via on a 2.5 mm grid wherever one fits outside every power pour, placed after all routing.
+  The finishing router therefore routes the signals on the board WITHOUT the stitching vias (with them, the free spots it needs for its
+  own vias were taken); ground is finished last, on the complete board.
+- Island vias (`island_vias`): after a fill, an island of an outer ground pour that holds a ground pad but no ground via gets one
+  (0.6/0.3, else 0.45/0.2) inside the island, clear of other nets' copper on every layer, power pours included; then the zones are
+  filled again. KiCad keeps such islands (they touch a pad), so without the via the pad hangs on the island alone, and the DRC reports
+  the island as an open ground connection.
+- Ground ties (`pad_ties`): every through-hole ground pad gets, on each outer layer, a straight 0.4 mm track to the nearest ground via
+  within 2.5 mm that it reaches clear of other nets' copper. Routed tracks close to a connector's ground pad cut its thermal spokes
+  into the outer pours; KiCad then reports a starved thermal ("1 spokes connected to isolated island"). A track from the pad into
+  the pour is counted as a spoke (tested on a copy: the report for J2 went away with one tie). It is a real connection, not a waiver.
+- Vias drawn by the SES import have the default drill (stored as 0, read back by `GetDrillValue()` as the class's 0.3 mm). The stored
+  routes now carry the real drill (0.3), and the checks use `GetDrillValue()`.
+
+### Finishing what the autorouter left open
+
+- Freerouting stalled at 94 open connections after 12 passes (pass by pass: 152, 123, 124, 121, 116, 106, 99, 95, 97, 94, 111, 94); a
+  resumed run from the stored routes did not improve (61 to 66). Most of the rest were pads boxed in by routed copper of other nets.
+- `finish` (layout_finish.py, A* on a 0.05 mm grid): a repair (routed tracks and vias that DRC finds too close to other copper are
+  taken out), a free pass (RAIL_2A nets at 0.8 mm), then up to eight rip-up passes. In a rip-up pass a connection with no free way
+  may go through other nets' routed (unlocked) copper within 2.5 mm of its two ends, at a cost per cell, if that takes out the
+  copper of at most one other net; that net's connection is routed again in the next pass. Cells ripped through before cost more
+  each time (negotiated congestion). Every pass starts with the repair, so each state measured is free of conflicts; the state with
+  the fewest open connections is kept. Pads, pours and the script's locked copper are never moved.
+- What did not work: rip-up without limits (each pass took out 370 to 540 routed segments and the open count rose from 51 to 187);
+  rip-up limited to the ends but with any number of victims (the open count stayed between 70 and 100); rip-up limited to one victim
+  net (2 or 3 connections per pass, the count stayed at 48 to 51). The connections left open need two or more other nets moved, mostly
+  round the supervisor U12, whose fan-out ring the autorouter filled with passing tracks. `FINISH_RIP_PASSES=0` runs `finish` without
+  rip-up passes (repair, one free pass, ground, tidy).
+- Then ground, then a tidy step: zero-length tracks, repeated vias and dangling stubs are removed from `layout_routed.json`.
+- CHG_INT (U2 pin 21) had no way out at all on B.Cu: the BAT_IC band to pins 22/23 on one side, PROG on the other, the BAT_IC pour
+  above. It now leaves inward to a tented 0.45/0.2 via under the package (`layout_route.py`); for that via the bootstrap link of SW2 on
+  In2 under the IC is 0.5 mm wide (was 0.8; it carries the bootstrap charge only).
+
+### Re-build behaviour with copper (tested)
+
+- Tested 2026-12-04 on a scratch copy of this folder with the routed board of commit c790a9b: offline `ato build` kept every track
+  (2666), via (621), zone (43: outlines and fills) and footprint (272), compared by net, layer and coordinates to 1 um. Then
+  `outline.py` and `place` changed none of them, and `route` drew the same tracks, vias and zone outlines again (the filled area
+  differed by 0.1 mm2 in 10251 mm2: the filler's rounding). So after an `ato build` the order stays `outline.py`, `place`, `route`.
+
+### Open connections (the state committed)
+
+KiCad's DRC lists 53 unconnected items: 51 signal connections on 38 nets and 2 ground islands. Coordinates are board millimetres
+(KiCad's, Y down); "track" and "via" are the ends of routes already drawn. Each line: net, the two items that are not joined.
+
+```
++3V3_AON: R116.1 (115.4,79.6) - J16.1 (122.3,79.5)
++3V3_AON: TP1.1 (137.6,81.2) - U9.24 (139.9,87.6)
++3V3_AON: U8.5 (109.4,111.8) - track (110.3,114.5)
++3V3_AON: via (130.7,79.3) - J16.1 (122.3,79.5)
+AON_SW: C1.2 (142.2,81.7) - U1.5 (146.3,80.8)
+BUZZ: R119.1 (137.2,108.8) - U12.2 (142.8,89.2)
+CC2_SNS: track (150.7,97.3) - R45.2 (193.7,84.3)
+CHG_BTST1: C11.1 (163.0,114.5) - U2.4 (165.4,110.9)
+CHG_CE: U12.25 (148.8,98.2) - U2.13 (163.1,108.8)
+CHG_ILIM: track (153.7,109.3) - U2.17 (163.8,107.2)
+CHG_INT: U12.30 (151.2,98.2) - R10.2 (132.0,101.0)
+CHG_INT: U2.21 (165.4,107.1) - U12.30 (151.2,98.2)
+CHG_PROG: R12.1 (151.2,108.8) - U2.20 (165.0,107.1)
+CHG_QON: track (142.7,113.5) - U2.12 (163.1,109.2)
+CHG_STAT: R14.2 (162.1,87.3) - U12.1 (142.8,88.8)
+CHG_STAT: U2.1 (166.6,110.9) - LED1.1 (181.5,105.1)
+CHG_STAT: U2.1 (166.6,110.9) - R14.2 (162.1,87.3)
+DROP_R_SCL: track (163.5,81.8) - U9.11 (134.1,81.1)
+DROP_R_SDA: track (140.8,80.2) - track (136.1,81.4)
+FAN_THR: track (133.9,113.8) - U12.62 (145.8,86.8)
+FAN_TLM_BUF: U13.2 (139.3,92.0) - track (122.8,105.1)
+FLOW_INT: U12.4 (142.8,90.2) - R81.2 (174.9,86.8)
+GND: Zone 'GND pour bottom' (156.9,67.9) - Zone 'charger PGND' (169.7,108.4)
+GND: Zone 'GND pour top' (156.9,67.9) - Zone 'charger PGND' (169.7,108.4)
+IMU_INT: U12.21 (146.8,98.2) - U10.4 (148.7,94.8)
+LED_STAT: LED2.2 (139.7,98.2) - U12.34 (154.2,95.8)
+MOT_B_IN1: track (129.4,96.0) - U12.14 (142.8,95.2)
+MOT_B_IN2: U12.15 (142.8,95.8) - U5.2 (124.4,97.0)
+MOT_B_IN2: U5.2 (124.4,97.0) - R43.1 (120.6,100.5)
+MOT_L_IN1: U12.38 (154.2,93.8) - track (111.9,94.9)
+MOT_R_IN1: U12.27 (149.8,98.2) - U7.3 (185.3,97.5)
+MOT_R_IN2: U12.28 (150.2,98.2) - U7.2 (184.1,97.5)
+MUX6_SDA: TP15.1 (137.9,72.8) - U9.17 (139.9,83.0)
+MUX_RST: R86.1 (134.7,73.3) - U9.3 (134.1,86.3)
+MUX_RST: U9.3 (134.1,86.3) - U12.33 (154.2,96.2)
+SCL: U2.14 (163.1,108.4) - track (156.3,95.5)
+SDA: TP12.1 (128.4,86.7) - track (138.5,87.0)
+SDA: U3.4 (156.3,96.0) - R39.2 (144.7,107.5)
+SDA: track (157.0,96.0) - U2.15 (163.1,108.0)
+SPI_MOSI: U10.14 (149.5,96.5) - R83.1 (178.7,87.2)
+SPI_MOSI: U12.59 (147.2,86.8) - U10.14 (149.5,96.5)
+SPI_SCK: U10.13 (150.0,96.5) - R84.1 (167.3,79.5)
+SPI_SCK: U12.22 (147.2,98.2) - U10.13 (150.0,96.5)
+SUP_BUZZ_PZ: R119.2 (135.7,108.8) - BUZZER1.1 (144.5,81.9)
+SUP_QON_RD: D7.2 (139.1,110.8) - U12.3 (142.8,89.8)
+TOF_INT: R87.2 (128.8,73.2) - U12.20 (146.2,98.2)
+TOF_SCL: U9.5 (134.1,85.0) - track (135.5,76.0)
+V5_BST: R109.1 (167.9,84.0) - U15.6 (167.9,84.0)
+V5_SS: C86.1 (167.1,81.8) - U15.7 (167.9,84.5)
+VIS_EN: R112.1 (184.3,79.7) - U15.2 (169.3,84.5)
+VIS_EN: U15.2 (169.3,84.5) - U12.13 (142.8,94.8)
+VIS_RX: R102.1 (129.2,109.2) - U12.41 (154.2,92.2)
+VIS_TX: U12.40 (154.2,92.8) - R104.1 (184.8,83.7)
+```
+
+What would fix them:
+
+- 22 of them end at the supervisor U12 (LQFP-64 on top). The autorouter ran tracks along U12's four sides inside its
+  fan-out band, so the pins left over have no room for a via. Fix: route U12's fan-out first (a short stub and a via for every
+  signal pin, staggered in the 1.8 mm band, locked like the other pre-routes), then autoroute again, then `finish`.
+- The charger's signal pins (U2 1, 12 to 15, 17, 20, 21) are hemmed in by the power pours round U2 and by routes that pass close.
+  CHG_INT already has its via under the package; the others need the same (vias under U2 between the pin rows, where In2 allows)
+  or a hand route in KiCad.
+- The rest are long signals crossing the board (motor driver inputs U5, U7, SPI from the gyro U10 onward, the camera UART,
+  the 5 V regulator's BST and SS pins at U15, +3V3_AON at the Tag-Connect J16 and at U8, U9's I2C mux lines): each needs one or two
+  routed nets moved, which the grid router's rip-up passes did not manage without opening as many as they closed. By hand in KiCad
+  they are a few hours' work; the stored routes are then read back with a small script (or the whole board is routed by hand).
+- Ground: the ground pads of C21 (on top, among the PMID and VSYS pours over the switch-node tracks on In2) and C27 (0402 by U2)
+  sit in pour islands with no room for a via. They need a ground via or track drawn by hand (or the capacitors moved).
+- Also to widen by hand: the RAIL_2A tracks the autorouter necked to 0.1 mm (+3V3_AON, +5V_VIS at J4, and V5_SW on B.Cu, the 5 V
+  regulator's switch node, which carries the inductor current).
+- J19 pin 1 (fan signal ground, underneath): its spokes into the bottom pour are cut by routes close by; a tie to a via did not fit.

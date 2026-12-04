@@ -24,6 +24,43 @@ VIA_D, VIA_DRILL = 0.45, 0.2
 VIA_COST = 14.0
 NODE_LIMIT = 1500000
 MARGIN = 6.0        # mm round the two ends of a connection: the area searched
+PEN, PEN_VIA = 15.0, 120.0      # rip-up: cost of a cell (a via) taken by other nets' routed copper
+PEN_HIST = 10.0     # rip-up: extra cost per earlier rip-up through the cell (negotiated congestion, kept across passes)
+R_LOCAL = 2.5       # mm: routed copper may be ripped up only this close to the two ends of the connection (their escape)
+RIP_NETS = 1        # a rip-up may take out the routed copper of at most this many other nets (else the connection stays open)
+HIST = {}           # layer -> array over the board on the RES grid: how often a rip-up path went through the cell
+HIST_ORIGIN = [None]
+
+
+def _hist(board, l):
+    if l not in HIST:
+        bb = board.GetBoardEdgesBoundingBox()
+        HIST_ORIGIN[0] = (mm(bb.GetLeft()), mm(bb.GetTop()))
+        nx, ny = int(mm(bb.GetWidth()) / RES) + 2, int(mm(bb.GetHeight()) / RES) + 2
+        HIST[l] = np.zeros((ny, nx), np.float32)
+    return HIST[l]
+
+
+def hist_local(board, grid, l):
+    """The history of the cells of `grid` on layer l (cells outside the board: 0)."""
+    h = _hist(board, l)
+    gx0, gy0 = HIST_ORIGIN[0]
+    i0, j0 = int(round((grid.x0 - gx0) / RES)), int(round((grid.y0 - gy0) / RES))
+    out = np.zeros((grid.ny, grid.nx), np.float32)
+    a0, b0 = max(0, -i0), max(0, -j0)
+    a1, b1 = min(grid.nx, h.shape[1] - i0), min(grid.ny, h.shape[0] - j0)
+    if a0 < a1 and b0 < b1:
+        out[b0:b1, a0:a1] = h[j0 + b0:j0 + b1, i0 + a0:i0 + a1]
+    return out
+
+
+def hist_add(board, grid, cells):
+    gx0, gy0 = HIST_ORIGIN[0]
+    for i, j, li in cells:
+        h = _hist(board, LAYERS[li])
+        gi, gj = int(round((grid.X[i] - gx0) / RES)), int(round((grid.Y[j] - gy0) / RES))
+        if 0 <= gi < h.shape[1] and 0 <= gj < h.shape[0]:
+            h[max(0, gj - 2):gj + 3, max(0, gi - 2):gi + 3] += 1.0
 
 
 def mm(v):
@@ -90,9 +127,10 @@ class Grid:
                     g[j] |= (self.X >= a) & (self.X <= b)
 
 
-def obstacles(board, grid, netcode, w, own_power=False, via_d=VIA_D):
+def obstacles(board, grid, netcode, w, own_power=False, via_d=VIA_D, fixed_only=False):
     """Blocked cells per layer for a track of width w (centre line), and for a via centre, against copper of other nets
-    (clearance: the larger of the two nets' class clearances, plus 0.01 mm)."""
+    (clearance: the larger of the two nets' class clearances, plus 0.01 mm). fixed_only: leave out the routed (unlocked) tracks
+    and vias, so that only pads, pours and the script's locked copper block."""
     def cl(item_net):
         return (CL if (own_power or item_net in POWER) else CL_SIG) + 0.01
     rt0, rv0 = w / 2, via_d / 2
@@ -115,11 +153,17 @@ def obstacles(board, grid, netcode, w, own_power=False, via_d=VIA_D):
                 grid.mark_rect(via, x0, y0, x1, y1, rv)
     for t in board.GetTracks():
         same = t.GetNetCode() == netcode
+        if fixed_only and not t.IsLocked():
+            continue
         rt, rv = rt0 + cl(t.GetNetname()), rv0 + cl(t.GetNetname())
         if t.GetClass() == "PCB_VIA":
             x, y = mm(t.GetPosition().x), mm(t.GetPosition().y)
             d = mm(t.GetWidth(pcbnew.F_Cu))
-            if same:
+            if same:      # no new via of the net beside it (hole to hole 0.25 mm); its own spot stays free (cleared below)
+                grid.mark_seg(via, x, y, x, y, mm(t.GetDrillValue()) / 2 + VIA_DRILL / 2 + 0.25 + 0.05)
+                i, j = grid.idx(x, y)
+                if 0 <= i < grid.nx and 0 <= j < grid.ny:
+                    via[j, i] = False
                 continue
             for l in LAYERS:
                 grid.mark_seg(trk[l], x, y, x, y, rt + d / 2)
@@ -157,8 +201,12 @@ def obstacles(board, grid, netcode, w, own_power=False, via_d=VIA_D):
     return trk, via
 
 
-def astar(grid, trk, via, starts, goals):
-    """starts/goals: sets of (i, j, li). Returns the path as a list of (i, j, li) or None."""
+def astar(grid, trk, via, starts, goals, soft=None, soft_via=None, pen=None, pen_via=None, extra=None):
+    """starts/goals: sets of (i, j, li). Returns the path as a list of (i, j, li) or None. soft/soft_via: cells taken by routed
+    copper that may be ripped up; passing them costs `pen` per cell (`pen_via` for a via). extra: per-layer cost arrays added to
+    every step (the rip-up history)."""
+    pen = PEN if pen is None else pen
+    pen_via = PEN_VIA if pen_via is None else pen_via
     nl = len(LAYERS)
     goal = set(goals)
     gi = np.array([g[0] for g in goals])
@@ -193,6 +241,10 @@ def astar(grid, trk, via, starts, goals):
             if 0 <= ii < grid.nx and 0 <= jj < grid.ny and not trk[LAYERS[li]][jj, ii]:
                 ns = (ii, jj, li)
                 ng = g + c * lcost[li]
+                if soft is not None and soft[LAYERS[li]][jj, ii]:
+                    ng += pen
+                if extra is not None:
+                    ng += extra[li][jj, ii]
                 if ng < best.get(ns, 1e18) - 1e-9:
                     best[ns] = ng
                     prev[ns] = s
@@ -202,6 +254,8 @@ def astar(grid, trk, via, starts, goals):
                 if lj != li and not trk[LAYERS[lj]][j, i]:
                     ns = (i, j, lj)
                     ng = g + VIA_COST
+                    if soft_via is not None and soft_via[j, i]:
+                        ng += pen_via
                     if ng < best.get(ns, 1e18) - 1e-9:
                         best[ns] = ng
                         prev[ns] = s
@@ -285,8 +339,52 @@ def simplify(path):
     return out
 
 
-def finish(board_file, drc_json, width_of, routed_file, only_nets=None, log=print, power=(), via_of=lambda net: (VIA_D, VIA_DRILL)):
-    """Route each open connection of drc_json on board_file; append to routed_file. Returns (routed, failed)."""
+def _seg_dist(ax, ay, bx, by, px, py):
+    """Distance from points (arrays px, py) to the segment a-b."""
+    vx, vy = bx - ax, by - ay
+    ln2 = vx * vx + vy * vy
+    tt = np.clip(((px - ax) * vx + (py - ay) * vy) / ln2, 0, 1) if ln2 > 0 else np.zeros(np.shape(px))
+    return np.hypot(px - ax - tt * vx, py - ay - tt * vy)
+
+
+def conflicts(board, netcode, segs, vias, w, vd, own_power):
+    """Routed (unlocked) tracks and vias of other nets too close to the new copper: segs [(layer, x0, y0, x1, y1)], vias [(x, y)]."""
+    pts = {}
+    for l, x0, y0, x1, y1 in segs:
+        n = max(2, int(math.hypot(x1 - x0, y1 - y0) / 0.02) + 1)
+        ts = np.linspace(0, 1, n)
+        px, py = x0 + (x1 - x0) * ts, y0 + (y1 - y0) * ts
+        a, b = pts.get(l, (np.zeros(0), np.zeros(0)))
+        pts[l] = (np.concatenate([a, px]), np.concatenate([b, py]))
+    vx = np.array([v[0] for v in vias]) if vias else np.zeros(0)
+    vy = np.array([v[1] for v in vias]) if vias else np.zeros(0)
+    out = []
+    for t in board.GetTracks():
+        if t.IsLocked() or t.GetNetCode() == netcode:
+            continue
+        c = (CL if (own_power or t.GetNetname() in POWER) else CL_SIG) + 0.03
+        if t.GetClass() == "PCB_VIA":
+            x, y, d = mm(t.GetPosition().x), mm(t.GetPosition().y), mm(t.GetWidth(pcbnew.F_Cu))
+            hit = any(len(px) and (np.hypot(px - x, py - y) < d / 2 + w / 2 + c).any() for px, py in pts.values())
+            hit = hit or (len(vx) and (np.hypot(vx - x, vy - y) < d / 2 + vd / 2 + c).any())
+        else:
+            a, b = t.GetStart(), t.GetEnd()
+            ax, ay, bx, by, ww = mm(a.x), mm(a.y), mm(b.x), mm(b.y), mm(t.GetWidth())
+            hit = False
+            if t.GetLayer() in pts:
+                px, py = pts[t.GetLayer()]
+                hit = (_seg_dist(ax, ay, bx, by, px, py) < ww / 2 + w / 2 + c).any()
+            hit = hit or (len(vx) and (_seg_dist(ax, ay, bx, by, vx, vy) < ww / 2 + vd / 2 + c).any())
+        if hit:
+            out.append(t)
+    return out
+
+
+def finish(board_file, drc_json, width_of, routed_file, only_nets=None, log=print, power=(), via_of=lambda net: (VIA_D, VIA_DRILL),
+           ripup=False):
+    """Route each open connection of drc_json on board_file; append to routed_file. Returns (routed, failed). ripup: a connection
+    that finds no free way is routed through the routed copper of other nets where it must (as little as it can), and those tracks
+    and vias are taken out (their connections open again, for the next pass)."""
     POWER.update(power)
     board = pcbnew.LoadBoard(board_file)
     d = json.load(open(drc_json))
@@ -327,16 +425,64 @@ def finish(board_file, drc_json, width_of, routed_file, only_nets=None, log=prin
                 bad.append((net, (ax, ay), (bx, by)))
                 continue
         path = astar(grid, trk, via, s, g)
+        ripped = []
+        if not path and ripup and not gnd_fanout:
+            trk_h, via_h = obstacles(board, grid, nc, w, net in POWER, vd, fixed_only=True)
+            for c in s | g:
+                trk_h[LAYERS[c[2]]][c[1], c[0]] = False
+            near = np.zeros_like(via)
+            k = int(R_LOCAL / RES)
+            for cells in (s, g):
+                ii = [c[0] for c in cells]
+                jj = [c[1] for c in cells]
+                near[max(0, min(jj) - k):max(jj) + k + 1, max(0, min(ii) - k):max(ii) + k + 1] = True
+            soft = {l: trk[l] & ~trk_h[l] & near for l in LAYERS}
+            trk_r = {l: trk_h[l] | (trk[l] & ~near) for l in LAYERS}
+            via_r = via_h | (via & ~near)
+            extra = [PEN_HIST * hist_local(board, grid, l) for l in LAYERS]
+            path = astar(grid, trk_r, via_r, s, g, soft, via & ~via_h & near, extra=extra)
+            if path:
+                hist_add(board, grid, [c for c in path if soft[LAYERS[c[2]]][c[1], c[0]]])
+            if path:
+                pts = simplify(pull(path, trk))      # (straight lines only through free cells: no more ripped than the path needs)
+                segs = [(LAYERS[p0[2]], grid.X[p0[0]], grid.Y[p0[1]], grid.X[p1[0]], grid.Y[p1[1]])
+                        for p0, p1 in zip(pts, pts[1:]) if p0[2] == p1[2]]
+                vias_new = [(grid.X[p0[0]], grid.Y[p0[1]]) for p0, p1 in zip(pts, pts[1:]) if p0[2] != p1[2]]
+                ripped = conflicts(board, nc, segs, vias_new, w, vd, net in POWER)
+                if len({t.GetNetname() for t in ripped}) > RIP_NETS:
+                    path, ripped = None, []      # would open more than it closes
         if path and gnd_fanout:
             path = path + [(path[-1][0], path[-1][1], (path[-1][2] + 1) % len(LAYERS))]    # ends in a via
         if not path:
             bad.append((net, (ax, ay), (bx, by)))
             log(f"   open: {net} between ({ax:.2f},{ay:.2f}) and ({bx:.2f},{by:.2f})")
             continue
-        pts = simplify(pull(path, trk))
+        if ripped:
+            gone_t, gone_v = set(), set()
+            for t in ripped:
+                if t.GetClass() == "PCB_VIA":
+                    gone_v.add((t.GetNetname(), round(mm(t.GetPosition().x), 3), round(mm(t.GetPosition().y), 3)))
+                else:
+                    gone_t.add((t.GetNetname(), LNAME.get(t.GetLayer()), round(mm(t.GetStart().x), 3), round(mm(t.GetStart().y), 3),
+                                round(mm(t.GetEnd().x), 3), round(mm(t.GetEnd().y), 3)))
+                board.RemoveNative(t)
+            data["tracks"] = [tr for tr in data["tracks"]
+                              if (tr[0], tr[1], round(tr[3], 3), round(tr[4], 3), round(tr[5], 3), round(tr[6], 3)) not in gone_t]
+            data["vias"] = [v for v in data["vias"] if (v[0], round(v[1], 3), round(v[2], 3)) not in gone_v]
+            data["ripped_up"] = data.get("ripped_up", 0) + len(ripped)
+            log(f"   {net}: routed through {len(ripped)} routed items of other nets, taken out")
+        else:
+            pts = simplify(pull(path, trk))
+        placed_here = set()
         for p0, p1 in zip(pts, pts[1:]):
             x0, y0, x1, y1 = grid.X[p0[0]], grid.Y[p0[1]], grid.X[p1[0]], grid.Y[p1[1]]
             if p0[2] != p1[2]:
+                here = (round(float(x0), 3), round(float(y0), 3))
+                if here in placed_here or any(v.GetClass() == "PCB_VIA" and v.GetNetCode() == nc and
+                                              abs(mm(v.GetPosition().x) - here[0]) < 0.06 and abs(mm(v.GetPosition().y) - here[1]) < 0.06
+                                              for v in board.GetTracks()):
+                    continue          # one via per spot (a path may change layer twice in one cell)
+                placed_here.add(here)
                 data["vias"].append([net, round(float(x0), 4), round(float(y0), 4), vd, vdr])
                 v = pcbnew.PCB_VIA(board)
                 v.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(float(x0)), pcbnew.FromMM(float(y0))))
