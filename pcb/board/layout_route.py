@@ -466,13 +466,14 @@ track("AON_SS", "F", 0.2, (147.6, 83.3), (146.74, 83.3))
 via("AON_FB", (141.55, 79.2), 0.45, 0.2)
 track("AON_FB", "B", 0.2, (141.55, 79.2), P("aon.rfbt", 2))
 track("AON_FB", "In2", 0.15, (141.55, 79.2), (142.25, 79.9), (145.95, 79.9), (146.34, 79.51), (146.34, 78.75))
-# (stage 6) U15 V5_BST: pin 6 leaves by its inner end, runs 1.3 mm under U15's body between the pin rows (0.10 mm; 0.175 mm to the
-# SS and FB pins) and comes out below the body to a 0.45/0.2 via IN pad 1 of the bootstrap resistor R109, which sits underneath
-# there now (layout_main.py: R109 and C80 changed places). It is the one spot at U15 where a via is clear of other nets' copper on
-# all six layers (In3: 0.22 mm to CC2_SNS); the board is ordered with filled and capped vias (README.md).
+# (stage 6) U15 V5_BST: pin 6 leaves by its inner end, runs under U15's body between the pin rows (0.10 mm for 1.7 mm from the pin;
+# 0.175 mm to the SS and FB pins) and comes out below the body to a 0.45/0.2 via IN pad 1 of the bootstrap resistor R109, which
+# sits underneath there now (layout_main.py: R109 and C80 changed places). The via is clear of other nets' copper on all six layers
+# (In3: 0.22 mm to CC2_SNS); the board is ordered with filled and capped vias (README.md).
 # VIS_EN (pin 2) shares the gap between the pin rows: it goes up and out above the body, as its routed track did, drawn here 0.2 mm
 # further right (0.205 mm to the VIN pin) so that both fit, to its via north of U15.
-track("V5_BST", "F", 0.1, P("vis5.u1", 6), (168.2, 84.05), (168.42, 84.27), (168.42, 85.35), (168.4, 85.9))
+track("V5_BST", "F", 0.1, P("vis5.u1", 6), (168.2, 84.05), (168.42, 84.27), (168.42, 85.35))
+track("V5_BST", "F", 0.2, (168.42, 85.35), (168.4, 85.9))
 via("V5_BST", (168.4, 85.9), 0.45, 0.2)       # via in pad: R109 pad 1 (bottom side)
 track("VIS_EN", "F", 0.1, P("vis5.u1", 2), (168.9, 84.55), (168.75, 84.4), (168.75, 82.75), (168.1612, 82.1505))
 via("VIS_EN", (168.1612, 82.1505), 0.6, 0.3)  # (the via its routed copper had there; the In2 track to it is routed)
