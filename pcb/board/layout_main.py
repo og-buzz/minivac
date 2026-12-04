@@ -236,6 +236,9 @@ FIXED = [
     ("sns.u3", "B", 150.0, 95.5, 0),
     # bay barometer on top at the left end of the left slot, far from the charger, regulators and drivers
     ("sns.u4", "F", 108.5, 91.5, 0),
+    # (stage 6) parts that keep the place the greedy search gave them before a net or a neighbour changed, so that the copper routed
+    # to them stays valid. MUX_RST went from pin 33 to pin 55 of the supervisor: without this line its pull-down moves 0.04 mm.
+    ("sns.r_rst_pd", "F", 134.656, 72.513, 90),
 ]
 
 # ESCAPE: bands kept free round the pins of the fine-pitch ICs for their fan-out (address, side, grow, inner shrink or None,

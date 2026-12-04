@@ -3144,7 +3144,7 @@
 | 30 | CHG_INT |
 | 31 | MOT_B_ISNS |
 | 32 | MON_ALERT |
-| 33 | MUX_RST |
+| 33 | SUP_NC_PB13 |
 | 34 | LED_STAT |
 | 35 | SUP_NC_PB15 |
 | 36 | SUP_NC_PA8 |
@@ -3166,7 +3166,7 @@
 | 52 | SUP_NC_PD2 |
 | 53 | SUP_NC_PD3 |
 | 54 | CAM_LED |
-| 55 | SUP_NC_PD5 |
+| 55 | MUX_RST |
 | 56 | SUP_NC_PD6 |
 | 57 | ENC_R_B |
 | 58 | SPI_MISO |
@@ -3747,7 +3747,7 @@
 
 ### MUX_RST
 
-3 pads: R86.1 U9.3 U12.33
+3 pads: R86.1 U9.3 U12.55
 
 ### NRST
 
@@ -3833,6 +3833,10 @@
 
 1 pads: U12.36
 
+### SUP_NC_PB13
+
+1 pads: U12.33
+
 ### SUP_NC_PB15
 
 1 pads: U12.35
@@ -3856,10 +3860,6 @@
 ### SUP_NC_PD3
 
 1 pads: U12.53
-
-### SUP_NC_PD5
-
-1 pads: U12.55
 
 ### SUP_NC_PD6
 

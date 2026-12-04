@@ -343,7 +343,7 @@ module App:
     sup.nc_pd1.override_net_name = "SUP_NC_PD1"
     sup.nc_pd2.override_net_name = "SUP_NC_PD2"
     sup.nc_pd3.override_net_name = "SUP_NC_PD3"
-    sup.nc_pd5.override_net_name = "SUP_NC_PD5"
+    sup.nc_pb13.override_net_name = "SUP_NC_PB13"
     sup.nc_pd6.override_net_name = "SUP_NC_PD6"
 
     # Sensing block: I2C switch channel nets (each pulled up to +3V3_SNS inside the block), names as in SPEC.md's table
