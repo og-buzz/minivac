@@ -82,6 +82,7 @@ From `pcb/board`, with atopile on the path (`export PATH="$HOME/.local/bin:$PATH
     python3 ../outline.py                 # outline, cut-outs, holes, origin
     python3 layout_main.py place          # every footprint, stackup, rules
     python3 layout_main.py route          # all copper from the tables and the stored routes, then the fills
+    python3 layout_main.py adopt          # only after routing by hand in KiCad: stores that copper in layout_routed.json (then route again)
     python3 layout_main.py check          # placement and copper checks and KiCad's DRC
     python3 layout_main.py pictures       # the pictures above
     python3 layout_main.py fab            # fab/ (refused while the DRC shows an unconnected item or an error)

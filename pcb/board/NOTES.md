@@ -1223,6 +1223,7 @@ As in stage 3; the commands are the same, the scripts handle six layers:
     python3 layout_main.py finish            # the finisher (signals and ground only); FINISH_RIP_PASSES, FINISH_RIP_NETS and
                                              #   FINISH_R_LOCAL set its rip-up passes (stage 4: 6, 3, 4 mm worked best)
     python3 layout_main.py route             # all copper: tables, escapes, pre-routes, stored routes, stitching, fill
+    python3 layout_main.py adopt             # (since stage 5) only after routing by hand in KiCad: board copper -> layout_routed.json; then route
     python3 layout_main.py check             # placement and copper checks (now with the In4 plane), kicad-cli DRC
     python3 layout_main.py pictures          # six copper pictures (copper_1_top ... copper_6_bottom)
     python3 layout_main.py fab               # refused while the DRC shows an unconnected item or an error
@@ -1382,6 +1383,32 @@ routed copper the cheapest way passes, at a high cost per cell): MUX_RST 14, ENC
   instead of 30; narrowest copper across the strip through one of them 2.18 mm at BUMP_L's via (138.18, 105.21) against 2.47 mm on
   the kept board, same measurement). That trade (one connection less open against a narrower 2 A neck) is the owner's to make;
   the run's files were in the session's scratch folder only.
+
+### Hand routing in KiCad and `adopt`
+
+`route` draws the copper again from the tables, the escapes, the pre-routes and `layout_routed.json`, so a track drawn or moved by
+hand in KiCad is lost at the next `route` unless it is stored. `python3 layout_main.py adopt` stores it. Steps:
+
+1. Open `layouts/default/default.kicad_pcb` in KiCad, route with the interactive router (tracks and vias on the signal layers; In1 and
+   In4 are ground planes), save. Do not move or change a part: `adopt` refuses then.
+2. `python3 layout_main.py adopt` (about 2 minutes). It prints the tracks and vias stored, how many are new and gone against the old
+   file by net, and how many locked items it found that no script draws.
+3. `python3 layout_main.py route`, then `check`.
+
+How it tells scripted from routed copper (from the order in `layout_route.build`: tables, escapes, pre-routes, all locked; then the
+stored routes, unlocked; then, from the result, ground stitching vias, island vias and ground ties, locked):
+- First it runs `place` on a scratch copy and compares every footprint (address, reference, side, place, angle, pad nets) and the net
+  names with the board. Any difference: it stops and changes nothing.
+- Then it builds the board with no stored routes (`build(routed=False)`: no stitching either) on a scratch copy. Tracks and vias of the
+  real board that are not in it (compared by net, layer, width or via size and exact coordinates) and are unlocked are routed copper.
+- The locked ones among the rest are the stitching, island vias and ties, or hand copper. It builds twice more, once from the unlocked
+  copper found and once from the old file, and takes a locked item that is in neither build as hand-drawn copper. That is stored too,
+  and `route` draws it unlocked from then on.
+- `layout_routed.json` is rewritten: `source` says it was adopted from the board and when, and keeps the autorouter's line; the other
+  keys (`finished_by_script`, `ripped_up`) stay as they were (they describe the last `finish`). Items that stay keep their order.
+
+Limits: a scripted item that someone deleted in KiCad comes back at the next `route` (the tables own it); a hand edit that blocks a
+stitching via only changes where `route` puts stitching; `adopt` does not run the design-rule check, `check` does.
 
 ### Open connections (stage 5)
 

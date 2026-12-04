@@ -1637,6 +1637,159 @@ def finish():
     board.Save(BOARD_FILE)
 
 
+def _copper_items(board):
+    """Every track and via of the board as {key: [(record, locked), ...]} (one entry per item; identical items repeat); key = kind, net, layer, size and coordinates in nm (a track's
+    two ends in sorted order, so that its direction does not matter)."""
+    import layout_route as R
+    out = {}
+    for t in board.GetTracks():
+        net = t.GetNetname()
+        if t.GetClass() == "PCB_VIA":
+            p = t.GetPosition()
+            w, dr = t.GetWidth(pcbnew.F_Cu), t.GetDrillValue()
+            out.setdefault(("V", net, p.x, p.y, w, dr), []).append((["V", net, p.x, p.y, w, dr], t.IsLocked()))
+        else:
+            a, b = (t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y)
+            lay = R.NAME_OF_LAYER[t.GetLayer()]
+            out.setdefault(("T", net, lay, t.GetWidth()) + tuple(sorted((a, b))), []).append(
+                (["T", net, lay, t.GetWidth(), a[0], a[1], b[0], b[1]], t.IsLocked()))
+    return out
+
+
+def _built_items(R, routed_file, routed=True):
+    """The copper `route` would draw with this stored-routes file (a scratch board from the file on disk; nothing is saved)."""
+    board = pcbnew.LoadBoard(BOARD_FILE)
+    saved = R.ROUTED_FILE
+    R.ROUTED_FILE = routed_file
+    try:
+        R.build(board, routed=routed)
+    finally:
+        R.ROUTED_FILE = saved
+    return _copper_items(board)
+
+
+def _placement_signature(board):
+    """Footprints (address, reference, side, position, angle, pad nets) and the net names of a board."""
+    sig = {}
+    for fp in board.GetFootprints():
+        pos = fp.GetPosition()
+        sig[addr(fp) + "|" + fp.GetReference()] = (
+            fp.GetLayer(), round(mm(pos.x), 3), round(mm(pos.y), 3), round(fp.GetOrientationDegrees() % 360, 2),
+            tuple(sorted((p.GetNumber(), p.GetNetname()) for p in fp.Pads())))
+    return sig, sorted(str(n) for n in board.GetNetsByName().keys())
+
+
+def adopt():
+    """Read the copper of the board as it stands (hand routing in KiCad) and rewrite layout_routed.json from it, so that `route`
+    redraws it. Refused, nothing changed, when the footprints or nets differ from what `place` makes.
+    What is routed copper and what is scripted: `route` draws (1) tables, escapes, pre-routes (all locked), (2) the stored routes
+    (unlocked), (3) from the result: ground stitching vias, island vias and ground ties (locked). Step 1 is rebuilt on a scratch
+    copy without any stored routes. Every track and via of the board that is not in that copy is routed copper, except the locked
+    ones that steps 3 produce: those are found by building the board again, once from the unlocked remainder and once from the old
+    file; a locked item in neither build is locked, hand-drawn copper and is stored too (drawn unlocked by `route`)."""
+    import collections
+    import datetime
+    import shutil
+    import tempfile
+    import layout_route as R
+    tmpd = tempfile.mkdtemp(prefix="adopt-")
+    try:
+        # 1 placement and nets must be what `place` makes
+        scratch = os.path.join(tmpd, "board")
+        os.makedirs(scratch)
+        for ext in (".kicad_pcb", ".kicad_pro", ".kicad_dru"):
+            shutil.copy(os.path.splitext(BOARD_FILE)[0] + ext, os.path.join(scratch, "default" + ext))
+        shutil.copy(os.path.join(os.path.dirname(BOARD_FILE), "fp-lib-table"), os.path.join(scratch, "fp-lib-table"))
+        env = dict(os.environ, LAYOUT_BOARD=os.path.join(scratch, "default.kicad_pcb"))
+        r = subprocess.run([sys.executable, os.path.join(HERE, "layout_main.py"), "place"], env=env, capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit("adopt: `place` failed on the scratch copy, nothing changed:\n" + r.stdout[-500:] + r.stderr[-500:])
+        sig_real, nets_real = _placement_signature(pcbnew.LoadBoard(BOARD_FILE))
+        sig_place, nets_place = _placement_signature(pcbnew.LoadBoard(env["LAYOUT_BOARD"]))
+        diff = sorted(k for k in set(sig_real) | set(sig_place) if sig_real.get(k) != sig_place.get(k))
+        if diff or nets_real != nets_place:
+            raise SystemExit("adopt refused, nothing changed: the footprints or nets differ from what `place` produces "
+                             f"({len(diff)} footprints: {', '.join(diff[:8])}{' ...' if len(diff) > 8 else ''}; "
+                             f"nets equal: {nets_real == nets_place}). A hand edit may touch copper only.")
+        # 2 scripted copper and routed copper
+        none = os.path.join(tmpd, "none.json")
+        real = _copper_items(pcbnew.LoadBoard(BOARD_FILE))
+        s0 = _built_items(R, none, routed=False)
+        old = json.load(open(R.ROUTED_FILE)) if os.path.exists(R.ROUTED_FILE) else {"tracks": [], "vias": []}
+        unlocked = [(k, r) for k, v in real.items() if k not in s0 for r, lk in v if not lk]
+        locked = [(k, r) for k, v in real.items() if k not in s0 for r, lk in v if lk]
+
+        def mmv(n):
+            """nm -> mm with 4 decimals (the file's precision) unless the board holds a finer value than that (KiCad's own 1 nm grid)"""
+            r = round(n / 1e6, 4)
+            return r if abs(round(r * 1e6) - n) <= 1 else round(n / 1e6, 6)
+
+        def table(recs):
+            tracks, vias = [], []
+            for rec in recs:
+                if rec[0] == "V":
+                    vias.append([rec[1], mmv(rec[2]), mmv(rec[3]), mmv(rec[4]), mmv(rec[5])])
+                else:
+                    tracks.append([rec[1], rec[2], mmv(rec[3])] + [mmv(c) for c in rec[4:8]])
+            return tracks, vias
+
+        part = os.path.join(tmpd, "part.json")
+        t, v = table([r for _, r in unlocked])
+        json.dump({"tracks": t, "vias": v}, open(part, "w"), indent=0)
+        made = set(_built_items(R, part)) | set(_built_items(R, R.ROUTED_FILE if os.path.exists(R.ROUTED_FILE) else none))
+        hand = [(k, r) for k, r in locked if k not in made]
+        stitched = len(locked) - len(hand)
+        routed = [r for _, r in unlocked] + [r for _, r in hand]
+        tracks, vias = table(routed)
+        # keep the old file's order for what stays (so that an unchanged board gives an unchanged file); the rest sorted, after it
+        def in_order(new, olds):
+            pos = {}
+            for i, o in enumerate(olds):
+                pos.setdefault(json.dumps(o), []).append(i)
+            first, rest = [], []
+            for rec in sorted(new):
+                q = pos.get(json.dumps(rec))
+                (first.append((q.pop(0), rec)) if q else rest.append(rec))
+            return [r for _, r in sorted(first, key=lambda x: x[0])] + rest
+        tracks, vias = in_order(tracks, old["tracks"]), in_order(vias, old["vias"])
+        # 3 the file
+        prev = old.get("source", "")
+        m = re.search(r"last autorouter run: (.*)$", prev)
+        auto = m.group(1) if m else (prev if prev.startswith("Freerouting") else "")
+        source = ("adopted from the board file (hand routing in KiCad) on " + datetime.date.today().isoformat() +
+                  ("; last autorouter run: " + auto if auto else "; the autorouter's run is not known"))
+        data = dict(old)
+        data.update({"source": source, "tracks": tracks, "vias": vias})
+        ordered = {k: data[k] for k in ("source", "tracks", "vias")}
+        ordered.update({k: x for k, x in data.items() if k not in ordered})
+        def keys(tr, vi):
+            kk = collections.Counter()
+            for n, l, w, x0, y0, x1, y1 in tr:
+                kk[("T", n, l, round(w * 1e6)) + tuple(sorted(((round(x0 * 1e6), round(y0 * 1e6)), (round(x1 * 1e6), round(y1 * 1e6)))))] += 1
+            for n, x, y, d, dr in vi:
+                kk[("V", n, round(x * 1e6), round(y * 1e6), round(d * 1e6), round(dr * 1e6))] += 1
+            return kk
+        k_old, k_new = keys(old["tracks"], old["vias"]), keys(tracks, vias)
+        with open(R.ROUTED_FILE, "w") as f:
+            json.dump(ordered, f, indent=0)
+        by = {}
+        for k, c in (k_new - k_old).items():
+            by.setdefault(k[1], [0, 0])[0] += c
+        for k, c in (k_old - k_new).items():
+            by.setdefault(k[1], [0, 0])[1] += c
+        print(f"adopt: stored {len(tracks)} track segments and {len(vias)} vias in layout_routed.json "
+              f"(before: {len(old['tracks'])} and {len(old['vias'])})")
+        print(f"  scripted copper left out: {sum(len(v) for v in real.values()) - len(unlocked) - len(locked)} items from the tables, escapes and pre-routes, "
+              f"{stitched} locked stitching, island vias and ties")
+        print(f"  locked but not scripted (hand-drawn, stored; `route` draws them unlocked): {len(hand)}")
+        print(f"  new {sum((k_new - k_old).values())}, gone {sum((k_old - k_new).values())} against the old file")
+        for n, (a, g) in sorted(by.items()):
+            print(f"    {n or '(no net)'}: {a} new, {g} gone")
+        print("  next: python3 layout_main.py route; python3 layout_main.py check")
+    finally:
+        shutil.rmtree(tmpd, ignore_errors=True)
+
+
 def fab():
     """Manufacturing files into fab/ (layout_fab.py); refused, with nothing written, while KiCad's DRC shows any unconnected item
     or any error."""
@@ -1645,12 +1798,12 @@ def fab():
 
 
 COMMANDS = {"place": place, "check": None, "pictures": pictures, "route": route, "fab": fab, "preroute": preroute,
-            "finish": finish, "escape": escape}
+            "finish": finish, "escape": escape, "adopt": adopt}
 
 if __name__ == "__main__":
     if not ((len(sys.argv) == 2 and sys.argv[1] in COMMANDS) or
             (len(sys.argv) == 3 and sys.argv[1] in ("probe", "probe-result", "autoroute"))):
-        raise SystemExit("usage: layout_main.py place | escape | preroute | route | autoroute <scratch dir> | finish | check | pictures | fab | probe <scratch dir> | "
+        raise SystemExit("usage: layout_main.py place | escape | preroute | route | adopt | autoroute <scratch dir> | finish | check | pictures | fab | probe <scratch dir> | "
                          "probe-result <scratch dir>")
     if sys.argv[1] == "probe":
         probe(os.path.abspath(sys.argv[2]))

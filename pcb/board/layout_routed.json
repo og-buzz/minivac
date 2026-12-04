@@ -1,5 +1,5 @@
 {
-"source": "Freerouting 2.6.0, --router.autorouter.max_passes=20 --router.max_threads=4 --router.optimizer.enabled=false --router.autorouter.ignore_net_classes=PWR_5A,PWR_3A,MOTOR_1A,RAIL_2A --router.autorouter.priority_net_classes=SENSE --router.plane_as_obstacle=true --router.layers.routable=true,false,true,true,false,true --router.copper_to_edge_clearance_um=400",
+"source": "adopted from the board file (hand routing in KiCad) on 2026-12-04; last autorouter run: Freerouting 2.6.0, --router.autorouter.max_passes=20 --router.max_threads=4 --router.optimizer.enabled=false --router.autorouter.ignore_net_classes=PWR_5A,PWR_3A,MOTOR_1A,RAIL_2A --router.autorouter.priority_net_classes=SENSE --router.plane_as_obstacle=true --router.layers.routable=true,false,true,true,false,true --router.copper_to_edge_clearance_um=400",
 "tracks": [
 [
 "+3V3_ENC_L",
