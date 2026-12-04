@@ -93,6 +93,16 @@ TOP_ZONES = {
     "fan power plug and lead": (137.2, 107.55, 142.0, 115.41),
 }
 
+# (stage 2) Areas kept free of AUTO-placed parts because the copper drawn by layout_route.py needs them: the charger's power-stage
+# pours, vias and switch-node stubs underneath (only the FIXED capacitors and the inductor sit there). Rectangles (KiCad mm) per side.
+RESERVED = {
+    "B": [(167.4, 104.3, 176.7, 116.0),     # SYS / PGND / PMID pours of the BQ25798 and their via fields
+          (171.3, 96.5, 173.45, 104.3),     # SW2 vias beside the inductor, between the XT30 peg and L2
+          (163.5, 94.4, 170.6, 98.0),       # the Kelvin pair from the shunt's inner pad edges to the filter resistors
+          (146.0, 104.4, 148.8, 107.6)],    # VFAN via and stub to its 10 uF
+    "F": [],
+}
+
 # Height when mated (connectors) or of the body, where the 3D model is missing or a mated plug adds height (mm).
 # Sources: JST catalogues (VH "mounting height of 16.5 mm" for top entry; XH "assembled board height of 9.8 mm";
 # PH side entry: body 5.05 from the model); SH vertical: header 4.25 from the model plus the plug, estimated 6.0.
@@ -130,7 +140,16 @@ FIXED = [
     # XT30's plug, and its plug and lead lie on the board ("fan power plug and lead" in TOP_ZONES). Pins at kicad x 156.0, y 109.5/113.46.
     ("vf.j_fanpwr", "F", 156.0, 109.5, 270),
     ("vf.j_fansig", "F", 136.6, 102.8, 0),          # fan signal (XH, top entry, 9.8 mm mated) in front of J18's plug
-    ("vf.f1", "F", 150.6, 103.2, 180),              # fan fuse holder (VSYS -> VFAN), on top for a hand change; VFAN end toward J18
+    ("vf.cvf", "B", 147.41, 108.5, 270),
+    ("r_vs_t", "B", 152.6, 102.9, 90), 
+    # (stage 2) the BAT test pad and the BATP filter resistor underneath, left of the INA228's filter capacitor: BAT reaches them
+    # through a pour under the XT30's body on top (layout_route.py), the shunt's BAT pad being boxed in by the INA228 and the FET
+    ("chg.rbatp", "B", 156.4, 100.3, 90),          # BAT pad (2) up, into the BAT tap pour
+    ("tp_bat", "B", 153.5, 99.4, 0),             # VSYS divider's top resistor: VSYS pad (1) inside csys5's VSYS pour underneath            # VFAN's 10 uF under the VFAN track (layout_route.py), VFAN pad (1) toward the fuse
+    # (stage 2) test pads of the power nets where their copper is: PACK+ in front of the XT30's PACK+ pin, VBUS on the rear-edge
+    # VBUS strip, VSYS beside the top SYS capacitors
+    ("tp_vbus", "F", 186.5, 114.7, 0),
+    ("vf.f1", "F", 150.6, 103.2, 180),              # fan fuse holder (VSYS -> VFAN), on top for a hand change; VSYS end (pad 1) toward the VSYS pour
     # leads through the left deck slot: brush motor (side entry, opening over the slot) with its bulk capacitor and driver beside it
     ("mot.j_brush", "F", 117.03, 102.55, 0),
     ("mot.ch_b.cbulk", "F", 125.02, 99.75, 0),
@@ -176,7 +195,7 @@ FIXED = [
     # The IC sits 3 mm further toward the rear than in stage 1 so that the first SYS 10 uF clears the XT30's locating peg and the
     # first BAT 10 uF fits between the IC and the ship FET.
     ("chg.u1", "B", 165.0, 109.0, 90),
-    ("chg.l1", "B", 177.3, 100.9, 0),               # beyond the capacitor column, clear of the H2 boss and the right wire slot
+    ("chg.l1", "B", 177.3, 100.9, 180),             # beyond the capacitor column, clear of the H2 boss and the right wire slot; SW2 pad (2) nearer
     ("chg.q1", "B", 164.5, 99.86, 90),              # ship FET between the shunt and the charger's BAT pins
     ("chg.csys_hf", "B", 168.75, 107.85, 0),        # 0.1 uF SYS (pad 1, at pin 25) to GND (8.4.1 item 1)
     ("chg.cpmid_hf", "B", 168.75, 110.15, 0),       # 0.1 uF PMID (pad 1, at pin 29) to GND; GND pin 27 joins both between them
@@ -189,9 +208,16 @@ FIXED = [
     ("chg.cvbus_hf", "B", 166.25, 112.4, 0),        # 0.1 uF at VBUS pins 2/3 (item 4)
     ("chg.creg", "B", 163.3, 112.65, 180),          # REGN at pin 5 (item 3)
     ("chg.cvbus1", "B", 160.2, 112.45, 270),        # first VBUS 10 uF at pins 8/9
+    ("chg.cbtst1", "B", 163.4, 114.55, 0),          # bootstrap capacitors: BTST pad toward the pin, switch-node pad on the outside so
+    ("chg.cbtst2", "B", 161.3, 107.608, 270),       # that the 1.5 mm switch-node track can end on it (the class width)
     # pack monitor: shunt right under the XT30's PACK+ pin; INA228 beside it, its sense pins toward the shunt (Kelvin)
     ("mon.rs", "B", 164.7, 95.5, 180),
     ("mon.u1", "B", 158.5, 96.5, 0),
+    # (stage 2) the two input-filter resistors side by side just behind the shunt: the Kelvin pair leaves the shunt's inner pad edges
+    # (BAT tap left, PACK+ tap right), runs as a pair to them, and the filtered pair goes on to IN+/IN- through the inner layer
+    ("mon.rfn", "B", 167.62, 98.893, 270),          # BAT -> SENSE_N, the nearer one
+    ("mon.rfp", "B", 169.49, 98.893, 270),          # PACK+ -> SENSE_P
+    ("mon.cf", "B", 160.45, 99.75, 0),              # across IN+/IN- under the INA228's input pins: SENSE_P pad (1) on the left
     # motor drivers under their bulk capacitors (DRV8231A 8.5.1: bulk and bypass close; thermal pad to the ground planes)
     ("mot.ch_l.u", "B", 110.0, 100.6, 0),
     ("mot.ch_b.u", "B", 125.0, 99.75, 0),
@@ -246,22 +272,13 @@ AUTO = (
     _reg("aon") + _reg("vis5") + [
     # pack monitor: supply capacitor at VS; filter resistors from the shunt's own pads to IN+/IN-, capacitor across IN+/IN- (INA228 10.1)
     ("mon.cvs", ["B"], _pins(("1", "mon.u1", "6", 3.0), ("2", "mon.u1", "7", 1.0))),
-    ("mon.rfp", ["B"], _pins(("1", "mon.rs", "1", 1.0), ("2", "mon.u1", "10", 1.0))),
-    ("mon.rfn", ["B"], _pins(("1", "mon.rs", "2", 1.0), ("2", "mon.u1", "9", 1.0))),
-    ("mon.cf", ["B"], _pins(("1", "mon.u1", "10", 1.0), ("2", "mon.u1", "9", 1.0))),
     # charger (BQ25798 8.4.1, in its order of priority): 0.1 uF PMID and SYS capacitors on the IC's side right at the pins, one 10 uF
     # beside each; REGN capacitor close; 0.1 uF at VBUS; BAT capacitors at BAT; the BTST capacitors may sit on the other side
-    ("chg.cbtst1", ["B"], _pins(("1", "chg.u1", "4", 2.0), ("2", "chg.u1", "28", 1.0))),   # (the top above U2 is the XT30)
-    ("chg.cbtst2", ["B"], _pins(("1", "chg.u1", "19", 2.0), ("2", "chg.u1", "26", 1.0))),
     ("chg.cbatp", ["B"], _pins(("1", "chg.u1", "18", 3.0))),
-    ("chg.rbatp", ["B"], _pins(("1", "chg.cbatp", "1", 1.0), ("2", "chg.q1", "5", 0.5))),
-    ("chg.cpmid3", ["B"], _pins(("1", "chg.u1", "29", 1.0))),
+    ("chg.cpmid3", ["F", "B"], _pins(("1", "chg.cpmid1", "1", 1.0))),   # third PMID 10 uF: on top above the PMID pour if no room underneath
     ("chg.csys3", ["B", "F"], _pins(("1", "chg.u1", "25", 1.0))),
     ("chg.csys4", ["B", "F"], _pins(("1", "chg.u1", "25", 1.0))),
     ("chg.csys5", ["B", "F"], _pins(("1", "chg.u1", "25", 1.0))),
-    ("chg.cvbus2", ["B"], _pins(("1", "chg.u1", "8", 1.0))),
-    ("chg.rsnub", ["B"], _pins(("1", "chg.u1", "8", 1.0))),
-    ("chg.csnub", ["B"], _pins(("1", "chg.rsnub", "2", 1.0))),
     ("chg.rilim_bot", ["B"], _pins(("1", "chg.u1", "17", 2.0))),      # ILIM, PROG, TS dividers at their pins, away from SW1/SW2
     ("chg.rilim_top", ["B"], _pins(("2", "chg.u1", "17", 2.0))),
     ("chg.rprog", ["B"], _pins(("1", "chg.u1", "20", 2.0))),
@@ -282,7 +299,6 @@ AUTO = (
     ("sup.c_cc2", ["B", "F"], _pins(("1", "sup.u1", "29", 2.0))),
     ("c_vs", ["B", "F"], _pins(("1", "sup.u1", "23", 2.0))),
     ("r_vs_b", ["B", "F"], _pins(("1", "c_vs", "1", 1.0))),
-    ("r_vs_t", ["B", "F"], _pins(("2", "c_vs", "1", 1.0))),
     # motor drivers (DRV8231A 8.5.1): VM capacitors as close as possible; IPROPI resistor and VREF capacitor at their pins
     ] + [x for ch in ("l", "r", "b") for x in (
         (f"mot.ch_{ch}.cvm1", ["B"], _pins(("1", f"mot.ch_{ch}.u", "5", 3.0), ("2", f"mot.ch_{ch}.u", "7", 2.0))),
@@ -302,6 +318,9 @@ AUTO = (
     # ESD arrays and clamps at their connectors
     _esd("chg_in.desd", [("1", "chg_in.j1", "A5"), ("2", "chg_in.j1", "B5")]),
     ("chg_in.d1", ["F", "B"], _pins(("4", "chg_in.f1", "2", 1.0))),     # TVS2200 on VBUS, after the fuse (charger side)
+    ("chg.cvbus2", ["B"], _pins(("1", "chg_in.d1", "4", 1.0))),     # (stage 2) second VBUS 10 uF and the RC snubber at the TVS,
+    ("chg.rsnub", ["B"], _pins(("1", "chg_in.d1", "4", 1.0))),      # on the VBUS path from the fuse
+    ("chg.csnub", ["B"], _pins(("1", "chg.rsnub", "2", 1.0))),
     _esd("sns.u6", [("1", "sns.j_tof", "3"), ("3", "sns.j_tof", "4"), ("4", "sns.j_tof", "6"), ("6", "sns.j_tof", "5")]),
     _esd("sns.u7", [("1", "sns.j_dl", "3"), ("3", "sns.j_dl", "4"), ("4", "sns.j_dc", "4"), ("6", "sns.j_dc", "3")]),
     _esd("sns.u8", [("1", "sns.j_dr", "3"), ("3", "sns.j_dr", "4"), ("4", "sns.j_flow", "4"), ("6", "sns.j_flow", "3")]),
@@ -322,7 +341,6 @@ AUTO = (
     ("chg_in.rsns1", ["B", "F"], _pins(("1", "chg_in.j1", "A5", 1.0))),
     ("chg_in.rsns2", ["B", "F"], _pins(("1", "chg_in.j1", "B5", 1.0))),
     # fan: VFAN capacitor at the fan connector, telemetry buffer and its supply capacitor
-    ("vf.cvf", ["F", "B"], _pins(("1", "vf.j_fanpwr", "1", 2.0))),
     ("vf.u_tlm", ["B", "F"], ("net",)),
     ("vf.cbuf", ["B", "F"], _pins(("1", "vf.u_tlm", "5", 3.0))),
     # sensor-rail switch (TPS2553) and encoder-supply switches with their input capacitors
@@ -337,9 +355,13 @@ AUTO = (
     ("mot.port_r.cin_sw", ["B", "F"], _pins(("1", "mot.port_r.u_sw", "1", 3.0))),
     # test pads, debug pads, status lights and the button: on top (reachable from one side with the lid off)
     ("sup.j_dbg", ["F"], ("net",)),     # Tag-Connect, on top (reachable with the lid off), near the supervisor's debug pins
+    ("tp_vsys", ["F"], _pins(("1", "mot.f1", "1", 1.0))),
+    # (stage 2) the PACK+ and BAT test pads go UNDERNEATH, beside their copper: on top every spot near the XT30 and the shunt is taken
+    # (the XT30's body and plug, the 5 V regulator, the VSYS strip); they are for bring-up with the board out of the robot
+    ("tp_pack_pos", ["B"], _pins(("1", "pk.cn_pwr", "2", 1.0))),
     ] + [(a, ["F"], ("net",)) for a in (
         "sup.tp_dbg_tx", "sup.tp_dbg_rx", "sup.tp_dbg_gnd", "sup.tp_nrst", "sup.tp_nrst_gnd",
-        "tp_pack_pos", "tp_bat", "tp_vsys", "tp_vbus", "tp_3v3_aon", "tp_5v_vis", "tp_gnd1", "tp_gnd2",
+        "tp_3v3_aon", "tp_5v_vis", "tp_gnd1", "tp_gnd2",
         "tp_sda", "tp_scl", "tp_ntc", "tp_chg_int", "tp_mon_alert", "sns.tp_sns",
         "sns.tp_s6_sda", "sns.tp_s6_scl", "sns.tp_s7_sda", "sns.tp_s7_scl",
         "sup.led1", "chg.led1", "chg.s_qon")]
@@ -589,6 +611,9 @@ class Placer:
             fill_circle(self.grid["B"], hx, hy, BOSS_KEEP_R + RES)
         for z in TOP_ZONES.values():
             fill_rect(self.grid["F"], *z)
+        for side, rects in RESERVED.items():
+            for z in rects:
+                fill_rect(self.grid[side], *z)
         self.sat = {}
         self.ring = {"F": np.zeros(self.shape, dtype=bool), "B": np.zeros(self.shape, dtype=bool)}
         self.ring_owner = []
@@ -1265,18 +1290,32 @@ def place():
     print(f"placed {len(pl.done)} footprints ({len(FIXED)} from FIXED, {len(AUTO)} from AUTO, {len(rest)} by connections); holes h1..h4 left to outline.py")
 
 
+def route():
+    """Copper: remove every track, via and zone, draw the pre-routed copper of layout_route.py, add the stored autorouter
+    result (layout_routed.json), fill the zones, save."""
+    import layout_route as R
+    board = pcbnew.LoadBoard(BOARD_FILE)
+    n = R.build(board)
+    board.Save(BOARD_FILE)
+    print("route: {zones} zones, {pre_vias} pre-routed vias, {pre_tracks} pre-routed track segments, "
+          "{routed_tracks} routed track segments and {routed_vias} routed vias from layout_routed.json; filled".format(**n))
+
+
+COMMANDS = {"place": place, "check": None, "pictures": pictures, "route": route}
+
 if __name__ == "__main__":
-    if not ((len(sys.argv) == 2 and sys.argv[1] in ("place", "check", "pictures")) or
-            (len(sys.argv) == 3 and sys.argv[1] in ("probe", "probe-result"))):
-        raise SystemExit("usage: layout_main.py place | check | pictures | probe <scratch dir> | probe-result <scratch dir>")
+    if not ((len(sys.argv) == 2 and sys.argv[1] in COMMANDS) or
+            (len(sys.argv) == 3 and sys.argv[1] in ("probe", "probe-result", "autoroute"))):
+        raise SystemExit("usage: layout_main.py place | route | check | pictures | autoroute <scratch dir> | probe <scratch dir> | probe-result <scratch dir>")
     if sys.argv[1] == "probe":
         probe(os.path.abspath(sys.argv[2]))
     elif sys.argv[1] == "probe-result":
         probe_result(os.path.abspath(sys.argv[2]))
-    elif sys.argv[1] == "place":
-        place()
-    elif sys.argv[1] == "pictures":
-        pictures()
-    else:
+    elif sys.argv[1] == "autoroute":
+        import layout_route as R
+        R.autoroute(BOARD_FILE, os.path.abspath(sys.argv[2]))
+    elif sys.argv[1] == "check":
         b = pcbnew.LoadBoard(BOARD_FILE)
         check(b)
+    else:
+        COMMANDS[sys.argv[1]]()
