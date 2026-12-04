@@ -41,7 +41,12 @@ class P:
         return f"P({self.addr!r}, {self.pad!r}, {self.dx}, {self.dy})"
 
 
-LAYERS = {"F": pcbnew.F_Cu, "In1": pcbnew.In1_Cu, "In2": pcbnew.In2_Cu, "B": pcbnew.B_Cu}
+LAYERS = {"F": pcbnew.F_Cu, "In1": pcbnew.In1_Cu, "In2": pcbnew.In2_Cu, "In3": pcbnew.In3_Cu, "In4": pcbnew.In4_Cu, "B": pcbnew.B_Cu}
+CU_ALL = [pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.In4_Cu, pcbnew.B_Cu]   # (stage 4) six copper layers
+LAYER_BY_NAME = {"F.Cu": pcbnew.F_Cu, "In1.Cu": pcbnew.In1_Cu, "In2.Cu": pcbnew.In2_Cu, "In3.Cu": pcbnew.In3_Cu,
+                 "In4.Cu": pcbnew.In4_Cu, "B.Cu": pcbnew.B_Cu}
+NAME_OF_LAYER = {v: k for k, v in LAYER_BY_NAME.items()}
+GND_PLANES = ("GND plane In1", "GND plane In4", "GND pour top", "GND pour bottom")   # whole-board ground fills
 
 
 class Board:
@@ -176,6 +181,8 @@ def track(net, layer, width, *pts, tap=None):
 
 # ---- planes and pours (the board's whole area)
 zone("GND plane In1", "GND", "In1", 0, [("board",)], kind="plane")
+# (stage 4) the second ground plane, next to the bottom side (0.0994 mm above B.Cu); the VMOT and VBUS strips are islands in it
+zone("GND plane In4", "GND", "In4", 0, [("board",)], kind="plane")
 zone("GND pour top", "GND", "F", 0, [("board",)], kind="pour")
 zone("GND pour bottom", "GND", "B", 0, [("board",)], kind="pour")
 
@@ -341,14 +348,28 @@ via("VFAN", P("vf.cvf", 1, 0.0, -1.3), 0.6, 0.3)
 track("VFAN", "B", 2.0, P("vf.cvf", 1, 0.0, -1.3), P("vf.cvf", 1, 0.0, -0.2))
 
 # ---- motor rail VMOT: XF2 pad 2 -> top pour to the right driver's bulk capacitor C67 -> vias -> the right driver (U7, underneath);
-# In2 strip west along the front of the charger and under the supervisor to the brush driver (U5) and the left driver (U6)
+# (stage 4) a strip in the In4 ground plane west to the brush driver (U5) and the left driver (U6). It keeps In4 solid under the
+# supervisor U12 (its courtyard), the charger's power stage (U2, L2 and their capacitors, the BAT capacitors included) and the two
+# regulators, and it stays out of U12's escape vias (just outside its pin rows, all layers): from the vias north of L2 it runs west
+# under the shunt and the ship FET (y 95.6..99), turns south at U12's bottom-right corner (between the corner, the last right-hand
+# escapes and the XT30's left locating peg), runs west 1.5 mm behind U12's lower pin row (beyond its escape vias, y 100.75..104.5),
+# down beside the fan fuse holder and west behind the fan signal header J19's pins (y 104.3..107.6) to the drivers' vias. Stage 3 had
+# it on In2, straight under U12's lower pin row.
 zone("VMOT right top", "VMOT", "F", 20, [rect(172.3, 95.65, 181.2, 100.8), rect(181.0, 100.6, 188.6, 102.4)])
 vias_near("VMOT", (187.4, 101.6), 2, 1.0)
 zone("VMOT U7 (bottom)", "VMOT", "B", 20, [rect(186.3, 100.75, 190.0, 103.6), padarea("mot.ch_r.cvm1", 1, 0.3),
                                          rect(186.4, 103.6, 187.7, 105.8), padarea("mot.ch_r.u", 5, 0.0)])
-zone("VMOT In2", "VMOT", "In2", 18, [rect(106.5, 95.7, 183.0, 98.6), rect(176.0, 95.7, 183.0, 101.9),
-                                     rect(120.0, 98.6, 131.0, 105.6), rect(106.5, 98.6, 113.5, 109.6)])
-vias_near("VMOT", (177.8, 96.6), 4, 2.0)
+VMOT_IN4 = [rect(171.8, 95.6, 174.9, 97.2),       # round the vias between XF2's VMOT pad and the slot cut-out (L2's courtyard from y 97.38)
+            rect(157.2, 95.6, 173.3, 99.0),       # west under the shunt, the INA228's filter and the ship FET
+            rect(155.3, 96.9, 159.5, 100.6),      # the turn: below U12's last right-hand escapes, between its corner and the XT30 peg
+            rect(153.5, 99.3, 157.2, 102.9),      # past the corner (no escape vias there)
+            rect(142.65, 100.75, 156.0, 104.5),   # west behind U12's lower escape vias, east of J19's pin 3, north of the BAT capacitors
+            rect(142.65, 100.75, 146.5, 107.6),   # down between J19 and the VFAN via
+            rect(111.5, 104.3, 146.5, 107.6),     # west behind J19's pins to the left driver's vias (south of U5 and U6)
+            rect(127.0, 103.3, 131.2, 104.3),     # the brush driver's bottom-pour vias
+            rect(119.6, 100.4, 121.85, 104.3)]    # the brush driver's bulk capacitor (C44, top) vias
+zone("VMOT In4", "VMOT", "In4", 18, VMOT_IN4)
+vias_near("VMOT", (173.4, 96.0), 4, 1.5)          # (stage 4) four 0.6/0.3 (0.5 A each at 2 A) north of XF2's VMOT pad, into the In4 strip
 # brush driver U5 (bottom) and its bulk capacitor C44 (top)
 zone("VMOT U5 (bottom)", "VMOT", "B", 20, [padarea("mot.ch_b.u", 5, 0.0), rect(126.4, 101.5, 130.4, 104.0),
                                          padarea("mot.ch_b.cvm1", 1, 0.3), rect(126.0, 103.9, 127.1, 105.4)])
@@ -362,7 +383,7 @@ zone("VMOT U6 (bottom)", "VMOT", "B", 20, [padarea("mot.ch_l.u", 5, 0.0), rect(1
 vias_near("VMOT", (112.6, 105.5), 2, 1.5)
 zone("VMOT C49 (top)", "VMOT", "F", 20, [padarea("mot.ch_l.cbulk", 1, 0.3), rect(110.4, 104.6, 113.0, 106.8)])
 
-# ---- charge input: USB-C VBUS_RAW -> fuse XF1 (top); VBUS: fuse -> TVS D1 (bottom, under it) -> In2 down the right side -> top
+# ---- charge input: USB-C VBUS_RAW -> fuse XF1 (top); VBUS: fuse -> TVS D1 (bottom, under it) -> In4 (stage 4; In2 before) down the right side -> top
 # strip along the rear edge (behind H2, under the XT30's plug) -> vias -> the charger's VBUS pins 2, 3 and their 0.1 uF
 # The receptacle's pads lie in a row at 145 degrees; "behind" a pad (away from the plug) is (-0.573, 0.819). VBUS_RAW leaves the
 # two VBUS pads straight behind them, 1.5 mm wide; the CC lines leave their pads behind too and go down by vias beside the bands
@@ -392,7 +413,7 @@ vias_near("VBUS", (190.6, 104.4), 4, 1.5)
 zone("VBUS at TVS (bottom)", "VBUS", "B", 20, [rect(190.5, 99.9, 191.35, 105.0), rect(188.9, 103.8, 192.4, 105.0),
                                              padarea("chg.cvbus2", 1, 0.3), padarea("chg.rsnub", 1, 0.3),
                                              rect(190.5, 97.9, 192.8, 99.95)])
-zone("VBUS In2 right", "VBUS", "In2", 20, [rect(186.4, 103.6, 192.6, 116.3)])
+zone("VBUS In4 right", "VBUS", "In4", 20, [rect(186.4, 103.6, 192.6, 116.3)])   # (stage 4) In4, was In2
 zone("VBUS top rear strip", "VBUS", "F", 20, [rect(159.3, 113.9, 188.3, 116.4), rect(186.4, 112.0, 188.3, 116.4),
                                              rect(159.3, 112.2, 161.2, 113.9), rect(166.4, 113.0, 168.4, 113.9)])
 vias_near("VBUS", (188.0, 114.6), 4, 1.6)
@@ -615,7 +636,7 @@ def clear_copper(board):
 # ESCAPE_FILE by `layout_main.py escape` (run on the board with the tables only) and drawn by `route` like the tables. The router's
 # copy gets a track keep-out over each IC's escape band on the IC's own layer, so that no passing track can box a pin in again.
 ESCAPE_FILE = os.path.join(HERE, "layout_escape.json")
-ESCAPE_ICS = ["sup.u1", "chg.u1", "sns.u2", "sns.u3", "vis5.u1", "mot.ch_b.u", "mot.ch_l.u", "mot.ch_r.u"]
+ESCAPE_ICS = ["sup.u1", "chg.u1", "sns.u2", "sns.u3", "vis5.u1", "aon.u1", "mot.ch_b.u", "mot.ch_l.u", "mot.ch_r.u"]   # (stage 4) + aon.u1
 ESC_VIA = (0.45, 0.2)
 ESC_SKIP_CLASSES = ("PWR_5A", "PWR_3A", "MOTOR_1A", "RAIL_2A")   # pours, motor-output pre-routes; the rails neck straight from the pad
 
@@ -629,7 +650,7 @@ def _escape_obstacles(board, classes):
             hole = mm(max(p.GetDrillSize().x, p.GetDrillSize().y)) / 2 if p.HasHole() else 0.0
             lays = [L for L in (pcbnew.F_Cu, pcbnew.B_Cu) if p.IsOnLayer(L)]
             if p.GetAttribute() in (pcbnew.PAD_ATTRIB_PTH, pcbnew.PAD_ATTRIB_NPTH):
-                lays = [pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu]
+                lays = [pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.B_Cu]
             pads.append(dict(box=(mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom())), net=p.GetNetname(),
                              lays=lays, hole=hole, x=mm(p.GetPosition().x), y=mm(p.GetPosition().y), pad=p))
     segs, vias = [], []
@@ -642,7 +663,7 @@ def _escape_obstacles(board, classes):
     for z in board.Zones():
         if z.GetIsRuleArea():
             continue
-        for L in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+        for L in CU_ALL:
             if z.IsOnLayer(L) and z.HasFilledPolysForLayer(L):
                 fills.append((L, z.GetNetname(), z.GetZoneName(), pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(L))))
     return dict(pads=pads, segs=segs, vias=vias, fills=fills)
@@ -691,6 +712,23 @@ def _box_seg(box, seg):
     return best
 
 
+ESC_WIDE = 3.0     # (stage 4) mm: an escape via may pass through another net's pour where the pour stays this wide both ways
+
+
+def _wide_at(f, x, y, cut):
+    """(stage 4) The pour f (filled polygons) is wide at (x, y): along x and along y its copper through the point, less the via's
+    hole of `cut` mm (the via and its clearance), is at least ESC_WIDE mm. Then a via there leaves the pour wider than any class
+    width (the widest, PWR_5A, is 2.0 mm). Measured by stepping out from the point in 0.1 mm steps."""
+    def run(dx, dy):
+        k = 0
+        while k < 120 and f.Contains(pcbnew.VECTOR2I(nm(x + dx * 0.1 * (k + 1)), nm(y + dy * 0.1 * (k + 1)))):
+            k += 1
+        return 0.1 * k
+    wx = run(1, 0) + run(-1, 0)
+    wy = run(0, 1) + run(0, -1)
+    return wx - cut >= ESC_WIDE and wy - cut >= ESC_WIDE
+
+
 def escapes(board, classes, ics=None, log=print):
     """Compute the escapes on `board` (tables drawn and filled, no routes). Returns the dict stored in ESCAPE_FILE."""
     ob = _escape_obstacles(board, classes)
@@ -733,10 +771,11 @@ def escapes(board, classes, ics=None, log=print):
             if (n != net and dd < vr + r + _cl(classes, net, n)) or dd < vdrill + dr + 0.25:
                 return False
         for L, n, zname, f in ob["fills"]:
-            if n == net or (n == "GND" and net != "GND" and zname in ("GND plane In1", "GND pour top", "GND pour bottom")):
+            if n == net or (n == "GND" and net != "GND" and zname in GND_PLANES):
                 continue
             if f.Contains(p) or f.SquaredDistance(p) < nm(vr + _cl(classes, net, n)) ** 2:
-                return False
+                if not _wide_at(f, x, y, 2 * (vr + _cl(classes, net, n))):
+                    return False
         for r_, side, box in ic_courts:
             if r_ != ref and box[0] < x < box[2] and box[1] < y < box[3]:
                 return False      # not under another IC's body
@@ -808,6 +847,7 @@ def escapes(board, classes, ics=None, log=print):
         for d, along, p, *_ in todo:
             pitch.setdefault(d, []).append(along)
         n_ok = 0
+        leadless = bool(re.search(r"QFN|LGA|SON|DFN", str(f.GetFPID().GetLibItemName()), re.I))
         for d, along, p, px, py, (tx, ty), net in todo:
             lst = sorted(pitch[d])
             gaps = [b_ - a_ for a_, b_ in zip(lst, lst[1:]) if b_ - a_ > 0.05]
@@ -818,12 +858,23 @@ def escapes(board, classes, ics=None, log=print):
             for dist in [0.35 + 0.05 * k for k in range(44)]:
                 for lat in (0.0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6, 0.8, -0.8, 1.0, -1.0):
                     cands.append((dist + (0.0 if lat == 0.0 else 3.0 + abs(lat)), dist, lat))   # straight out first
+            if leadless:
+                # (stage 4) a leadless package (the charger's QFN) may also escape inward, to a tented via under its own body between
+                # the pin rows, as CHG_INT does in the tables: tried after every outward spot
+                bb_ = p.GetBoundingBox()
+                inner_len = (mm(bb_.GetWidth()) if d[0] else mm(bb_.GetHeight()))
+                for k in range(30):
+                    dist = -(inner_len + 0.3 + 0.05 * k)
+                    for lat in (0.0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45):
+                        cands.append((100.0 + abs(dist) + abs(lat), dist, lat))
             cands.sort()
             done = False
             for cost, dist, lat in cands:
                 vx = tx + d[0] * dist + perp[0] * lat
                 vy = ty + d[1] * dist + perp[1] * lat
-                if lat == 0.0:
+                if dist < 0:
+                    segs = [(px, py, vx, vy)]     # inward: one straight stub from the pin's centre
+                elif lat == 0.0:
                     segs = [(px, py, vx, vy)]
                 else:
                     kx, ky = tx + d[0] * 0.15, ty + d[1] * 0.15
@@ -837,6 +888,10 @@ def escapes(board, classes, ics=None, log=print):
                     ob["segs"].append((layer, sg[0], sg[1], sg[2], sg[3], w / 2, net))
                 out["vias"].append([net, round(vx, 4), round(vy, 4), ESC_VIA[0], ESC_VIA[1]])
                 ob["vias"].append((vx, vy, vr, net, vdrill))
+                if dist < 0:      # inward, under the body: nothing outside the pin row to keep free
+                    n_ok += 1
+                    done = True
+                    break
                 # keep-out (router's copy): from the pad's tip to beyond the via, the width of one pitch, on the IC's layer
                 ex, ey = vx + d[0] * (vr + 0.15), vy + d[1] * (vr + 0.15)
                 hw_ = max(pt / 2, abs(lat) + vr)
@@ -861,7 +916,7 @@ def draw_escapes(bd):
     if not os.path.exists(ESCAPE_FILE):
         return 0
     d = json.load(open(ESCAPE_FILE))
-    lay = {"F.Cu": pcbnew.F_Cu, "In2.Cu": pcbnew.In2_Cu, "B.Cu": pcbnew.B_Cu}
+    lay = LAYER_BY_NAME
     for net, layer, w, x0, y0, x1, y1 in d["tracks"]:
         add_track(bd, net, lay[layer], w, (x0, y0), (x1, y1))
     for net, x, y, dia, drill in d["vias"]:
@@ -882,7 +937,7 @@ def draw_prerouted(bd):
     draw_escapes(bd)
     if os.path.exists(PREROUTED_FILE):
         d = json.load(open(PREROUTED_FILE))
-        lay = {"F.Cu": pcbnew.F_Cu, "In2.Cu": pcbnew.In2_Cu, "B.Cu": pcbnew.B_Cu}
+        lay = LAYER_BY_NAME
         for net, layer, w, x0, y0, x1, y1 in d["tracks"]:
             add_track(bd, net, lay[layer], w, (x0, y0), (x1, y1))
         for net, x, y, dia, drill in d["vias"]:
@@ -970,7 +1025,7 @@ def draw_routed(bd, path=None):
     if not os.path.exists(path):
         return 0, 0
     d = json.load(open(path))
-    lay = {"F.Cu": pcbnew.F_Cu, "In1.Cu": pcbnew.In1_Cu, "In2.Cu": pcbnew.In2_Cu, "B.Cu": pcbnew.B_Cu}
+    lay = LAYER_BY_NAME
     for net, layer, w, x0, y0, x1, y1 in d["tracks"]:
         add_track(bd, net, lay[layer], w, (x0, y0), (x1, y1), locked=False)
     for net, x, y, dia, drill in d["vias"]:
@@ -1047,6 +1102,7 @@ def build(board, routed=True, stitching=True):
 FR_CMD = os.path.expanduser("~/.local/bin/freerouting-offline")
 AUTOROUTE_IGNORE = ["PWR_5A", "PWR_3A", "MOTOR_1A", "RAIL_2A"]   # drawn by script (tables; motor outputs and rails by `preroute`)
 AUTOROUTE_PRIORITY = ["SENSE"]     # routed first in every pass, the others may not rip them up
+ROUTABLE = (pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.B_Cu)   # (stage 4) In1 and In4 are the ground planes: no tracks
 
 
 def autoroute(board_file, out, passes=10, threads=3, extra=(), store=True, resume=False):
@@ -1098,7 +1154,7 @@ def autoroute(board_file, out, passes=10, threads=3, extra=(), store=True, resum
     # the router sees a zone by its outline: give each power zone the outline of its filled copper (holes cut open by
     # Fracture), so that the router's obstacle is the copper KiCad will keep, not the generous outline drawn in the tables
     for z in list(b.Zones()):
-        if z.GetIsRuleArea() or z.GetZoneName() == "GND plane In1":
+        if z.GetIsRuleArea() or z.GetZoneName() in ("GND plane In1", "GND plane In4"):
             continue
         lay = z.GetLayer()
         if not z.HasFilledPolysForLayer(lay):
@@ -1125,7 +1181,7 @@ def autoroute(board_file, out, passes=10, threads=3, extra=(), store=True, resum
            "--router.autorouter.ignore_net_classes=" + ",".join(AUTOROUTE_IGNORE),
            "--router.autorouter.priority_net_classes=" + ",".join(AUTOROUTE_PRIORITY),
            "--router.plane_as_obstacle=true",
-           "--router.layers.routable=true,false,true,true",
+           "--router.layers.routable=" + ",".join("true" if L in ROUTABLE else "false" for L in CU_ALL),
            "--router.copper_to_edge_clearance_um=400"] + list(extra)
     t0 = time.time()
     with open(os.path.join(out, "freerouting.out"), "w") as log:
@@ -1140,7 +1196,7 @@ def autoroute(board_file, out, passes=10, threads=3, extra=(), store=True, resum
              for t in b.GetTracks() if t.GetClass() == "PCB_VIA" and t.IsLocked()}
     pcbnew.ImportSpecctraSES(b, ses)
     tracks, vias = [], []
-    names = {pcbnew.F_Cu: "F.Cu", pcbnew.In1_Cu: "In1.Cu", pcbnew.In2_Cu: "In2.Cu", pcbnew.B_Cu: "B.Cu"}
+    names = NAME_OF_LAYER
     for t in b.GetTracks():
         if t.GetClass() == "PCB_VIA":
             if (t.GetNetname(), round(mm(t.GetPosition().x), 3), round(mm(t.GetPosition().y), 3)) in pre_v:
@@ -1165,7 +1221,8 @@ def autoroute(board_file, out, passes=10, threads=3, extra=(), store=True, resum
 # ---------------------------------------------------------------------------------------------- copper checks
 # design current of each class (SPEC.md; layout_main.py NETCLASSES) and its class width
 CLASS_CURRENT = {"PWR_5A": 3.0, "PWR_3A": 3.0, "RAIL_2A": 2.0, "MOTOR_1A": 1.0}
-CU_THICK_MIL = {pcbnew.F_Cu: 1.378, pcbnew.B_Cu: 1.378, pcbnew.In1_Cu: 0.598, pcbnew.In2_Cu: 0.598}   # 1 oz outer, 0.5 oz inner
+CU_THICK_MIL = {pcbnew.F_Cu: 1.378, pcbnew.B_Cu: 1.378, pcbnew.In1_Cu: 0.598, pcbnew.In2_Cu: 0.598,
+                pcbnew.In3_Cu: 0.598, pcbnew.In4_Cu: 0.598}   # 1 oz outer, 0.5 oz inner
 
 
 # the narrowest drawn width of each pour path (from the tables above), the current it carries (SPEC.md) and what it feeds
@@ -1179,14 +1236,21 @@ POUR_PATHS = [
     ("VSYS front strip to the 3.3 V regulator", "VSYS", pcbnew.In2_Cu, 2.2, 0.3, "In2"),
     ("fan rail", "VFAN", pcbnew.F_Cu, 2.0, 3.0, "track XF3 -> J18"),
     ("motor rail right", "VMOT", pcbnew.F_Cu, 4.4, 1.0, "XF2 -> C67, U7"),
-    ("motor rail west", "VMOT", pcbnew.In2_Cu, 2.9, 2.0, "In2 strip to U5 and U6 (two drivers, 1 A limit each)"),
+    ("motor rail west", "VMOT", pcbnew.In4_Cu, 3.1, 2.0, "In4 strip to U5 and U6 (two drivers, 1 A limit each); 3.1 at the turn by U12's corner, 3.3 to 3.85 elsewhere"),
     ("USB VBUS_RAW", "VBUS_RAW", pcbnew.F_Cu, 1.5, 3.0, "receptacle -> fuse"),
-    ("USB VBUS down the right side", "VBUS", pcbnew.In2_Cu, 6.2, 3.0, "In2 under J7"),
+    ("USB VBUS down the right side", "VBUS", pcbnew.In4_Cu, 6.2, 3.0, "In4 under J7 (stage 4; In2 before)"),
     ("USB VBUS along the rear edge", "VBUS", pcbnew.F_Cu, 2.5, 3.0, "top strip behind H2 and under the XT30's plug"),
     ("charger PMID", "CHG_PMID", pcbnew.B_Cu, 1.8, 3.0, "band under the PMID capacitors"),
     ("charger SW2, IC to inductor", "CHG_SW2", pcbnew.In2_Cu, 5.4, 3.0, "In2 pour, 5.4 mm from the IC's edge to the via field"),
     ("charger SW1, IC to inductor", "CHG_SW1", pcbnew.In2_Cu, 5.4, 3.0, "In2 pour, 6.7 mm less PMID's vias along the capacitors, 5.7 mm leg"),
 ]
+
+
+# (stage 4) parts under which In4 stays solid ground: the supervisor, the charger with its inductor and power-stage capacitors, and the
+# two regulators with their inductors and input and output capacitors
+IN4_SOLID = ["sup.u1", "chg.u1", "chg.l1", "chg.csys_hf", "chg.cpmid_hf", "chg.csys1", "chg.cpmid1", "chg.csys2", "chg.cpmid2",
+             "chg.cbat1", "chg.cbat2", "chg.cvbus_hf", "chg.creg", "chg.cvbus1", "chg.cbtst1", "chg.cbtst2",
+             "aon.u1", "aon.l1", "aon.cin_hf", "aon.cin1", "aon.cout1", "vis5.u1", "vis5.l1", "vis5.cin_hf", "vis5.cin1", "vis5.cout1"]
 
 
 def ipc2221_rise(current, width_mm, layer):
@@ -1203,8 +1267,15 @@ def check_copper(board, classes):
     tracks = [t for t in board.GetTracks() if t.GetClass() != "PCB_VIA"]
     vias = [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
     on_in1 = [t for t in tracks if t.GetLayer() == pcbnew.In1_Cu]
-    print(f"\n7. Copper: {len(tracks)} track segments, {len(vias)} vias, {len(list(board.Zones()))} zones; tracks on In1 (the ground plane): {len(on_in1)}")
+    on_in4 = [t for t in tracks if t.GetLayer() == pcbnew.In4_Cu]
+    print(f"\n7. Copper: {len(tracks)} track segments, {len(vias)} vias, {len(list(board.Zones()))} zones; tracks on In1 (the ground plane): "
+          f"{len(on_in1)}; tracks on In4 (the second ground plane): {len(on_in4)}")
+    by_layer = {}
+    for t in tracks:
+        by_layer[board.GetLayerName(t.GetLayer())] = by_layer.get(board.GetLayerName(t.GetLayer()), 0) + 1
+    print("   track segments by layer: " + ", ".join(f"{board.GetLayerName(L)} {by_layer.get(board.GetLayerName(L), 0)}" for L in CU_ALL))
     res["tracks_in1"] = len(on_in1)
+    res["tracks_in4"] = len(on_in4)
     sizes = {}
     for v in vias:
         k = (round(mm(v.GetWidth(pcbnew.F_Cu)), 2), round(mm(v.GetDrillValue()), 2))
@@ -1303,6 +1374,32 @@ def check_copper(board, classes):
     print("   narrower locally where a via or pad of another net cuts it (the zones' minimum width is 0.2 mm)")
     for name, net, lay, w, cur, what in POUR_PATHS:
         print(f"     {name:34s} {net:9s} {board.GetLayerName(lay):6s} {w:4.1f} mm at {cur:.1f} A: rise {ipc2221_rise(cur, w, lay):3.0f} C  ({what})")
+    # (stage 4) the In4 ground plane: one piece, and solid (no power strip) under the supervisor, the charger's power stage and the
+    # two regulators (the courtyards of IN4_SOLID)
+    fps4 = {fp.GetFieldByName("atopile_address").GetText(): fp for fp in board.GetFootprints() if fp.HasFieldByName("atopile_address")}
+    gnd4 = [z for z in board.Zones() if z.GetZoneName() == "GND plane In4"]
+    strips4 = [z for z in board.Zones() if not z.GetIsRuleArea() and z.IsOnLayer(pcbnew.In4_Cu) and z.GetNetname() != "GND"]
+    if gnd4 and gnd4[0].HasFilledPolysForLayer(pcbnew.In4_Cu):
+        g = gnd4[0].GetFilledPolysList(pcbnew.In4_Cu)
+        print(f"   In4 ground plane: {g.OutlineCount()} piece(s), {g.Area() / 1e12:.0f} mm2; strips in it: " +
+              ", ".join(f"{z.GetZoneName()} ({z.GetNetname()}, {z.GetFilledPolysList(pcbnew.In4_Cu).Area() / 1e12:.0f} mm2)" for z in strips4))
+        res["in4_pieces"] = g.OutlineCount()
+    bad4 = []
+    for a in IN4_SOLID:
+        fp = fps4.get(a)
+        if fp is None:
+            continue
+        c = fp.GetCourtyard(pcbnew.B_CrtYd if fp.IsFlipped() else pcbnew.F_CrtYd)
+        if not c.OutlineCount():
+            continue
+        for z in strips4:
+            inter = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(pcbnew.In4_Cu))
+            inter.BooleanIntersection(c)
+            if inter.Area() > 0:
+                bad4.append(f"{z.GetZoneName()} under {fp.GetReference()} ({a}): {inter.Area() / 1e12:.2f} mm2")
+    print(f"   In4 strips under the supervisor, the charger's power stage or the regulators (courtyards): {len(bad4)}" +
+          "".join("\n     " + t for t in bad4))
+    res["in4_under"] = bad4
     # Kelvin pair: the BAT and PACK+ tracks from the shunt's pads to the filter resistors
     fps = {fp.GetFieldByName("atopile_address").GetText(): fp for fp in board.GetFootprints() if fp.HasFieldByName("atopile_address")}
     rs = fps.get("mon.rs")
@@ -1340,7 +1437,7 @@ def check_copper(board, classes):
         area = 0.0
         for z in board.Zones():
             if z.GetNetname() == net:
-                for lay in (pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+                for lay in CU_ALL:
                     if z.IsOnLayer(lay) and z.HasFilledPolysForLayer(lay):
                         area += z.GetFilledPolysList(lay).Area() / 1e12
         area += sum(mm(t.GetLength()) * mm(t.GetWidth()) for t in tracks if t.GetNetname() == net)
@@ -1409,7 +1506,7 @@ def island_vias(bd, rad=3.0):
     for z in b.Zones():
         if z.GetIsRuleArea() or z.GetNetCode() == code:
             continue
-        for L in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+        for L in CU_ALL:
             if z.IsOnLayer(L):
                 foreign.append(z.GetFilledPolysList(L))
     placed = 0
@@ -1491,7 +1588,7 @@ def pad_ties(bd, rad=2.5):
     every = []        # other nets' fills, every copper layer (a new via must not cut a power pour)
     for z in b.Zones():
         if not z.GetIsRuleArea() and z.GetNetCode() != code:
-            for L2 in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+            for L2 in CU_ALL:
                 if z.IsOnLayer(L2):
                     every.append(z.GetFilledPolysList(L2))
 

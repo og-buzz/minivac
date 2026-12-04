@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Finish the connections the autorouter left open: a small grid router (A* on a 0.1 mm grid over F.Cu, In2.Cu and B.Cu; In1 is the
-ground plane and carries no track), used by `layout_main.py finish`. Each open connection of KiCad's DRC report is routed between
+"""Finish the connections the autorouter left open: a small grid router (A* on a 0.05 mm grid over F.Cu, In2.Cu, In3.Cu and B.Cu; In1
+and In4 are the ground planes and carry no track; stage 4: six layers), used by `layout_main.py finish`. Each open connection of KiCad's DRC report is routed between
 its two items with the net's class width (signals 0.2 mm) and 0.45/0.2 mm vias, clear of all copper of other nets by the clearance
 plus a margin. The result is appended to the stored routing (layout_routed.json) as tracks and vias like the autorouter's own.
 """
@@ -18,8 +18,10 @@ RES = 0.05
 CL = 0.2            # clearance to copper of a power-class net (layout_main.py NETCLASSES); 0.15 to the rest
 CL_SIG = 0.15
 POWER = set()       # names of the power-class nets, filled by finish()
-LAYERS = [pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu]
-LNAME = {pcbnew.F_Cu: "F.Cu", pcbnew.In2_Cu: "In2.Cu", pcbnew.B_Cu: "B.Cu"}
+LAYERS = [pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.B_Cu]     # (stage 4) the four signal layers of the six
+LNAME = {pcbnew.F_Cu: "F.Cu", pcbnew.In2_Cu: "In2.Cu", pcbnew.In3_Cu: "In3.Cu", pcbnew.B_Cu: "B.Cu"}
+PLANE_LAYERS = [pcbnew.In1_Cu, pcbnew.In4_Cu]
+LCOST = [1.0, 1.1, 1.1, 1.0]      # per layer, signals: inner layers a little dearer than the outer ones (A* step cost)
 VIA_D, VIA_DRILL = 0.45, 0.2
 VIA_COST = 14.0
 NODE_LIMIT = 1500000
@@ -186,6 +188,14 @@ def obstacles(board, grid, netcode, w, own_power=False, via_d=VIA_D, fixed_only=
                 grid.mark_poly(g, f, max(rt, rv))
                 trk[l] |= g
                 via |= g
+        # (stage 4) a through via also passes the plane layers: no new via through another net's power strip on In1 or In4 (the
+        # strips keep their width); the ground planes themselves make room round a via (antipad) and are left out
+        if z.GetZoneName() not in ("GND plane In1", "GND plane In4"):
+            for l in PLANE_LAYERS:
+                if z.IsOnLayer(l) and z.HasFilledPolysForLayer(l):
+                    g = np.zeros_like(via)
+                    grid.mark_poly(g, z.GetFilledPolysList(l), rv)
+                    via |= g
     # board edge (copper keeps 0.3 mm)
     edge = pcbnew.SHAPE_POLY_SET()
     board.GetBoardPolygonOutlines(edge)
@@ -221,7 +231,7 @@ def astar(grid, trk, via, starts, goals, soft=None, soft_via=None, pen=None, pen
         best[s] = 0.0
         heapq.heappush(openh, (h(s[0], s[1]), 0.0, s))
     steps = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0), (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)]
-    lcost = [1.0, 1.15, 1.0]
+    lcost = LCOST
     n = 0
     while openh:
         f, g, s = heapq.heappop(openh)
@@ -291,9 +301,11 @@ def item_cells(board, grid, desc, pos, netcode, trk):
         if "on F.Cu" in desc and "B.Cu" not in desc:
             lays = [0]
         elif "on B.Cu" in desc and "F.Cu" not in desc:
-            lays = [2]
+            lays = [3]
         elif "on In2.Cu" in desc:
             lays = [1]
+        elif "on In3.Cu" in desc:
+            lays = [2]
         for li in lays:
             cells.add((i, j, li))
     return cells
@@ -510,6 +522,7 @@ def finish(board_file, drc_json, width_of, routed_file, only_nets=None, log=prin
 # ------------------------------------------------------------------------------------------------ rails (stage 3)
 NECK_R = 1.0        # mm round each end of a rail connection where the track may neck down to NECK_W (an IC pin, an escape via)
 NECK_W = 0.2
+RAIL_LCOST = [1.0, 1.3, 1.3, 1.0]   # (stage 4) the rails prefer the outer (1 oz) layers: the inner ones are 0.5 oz and kept for signals
 
 
 def _astar2(grid, trk, via, trk_n, via_n, neck, starts, goals):
@@ -526,7 +539,7 @@ def _astar2(grid, trk, via, trk_n, via_n, neck, starts, goals):
         best[s] = 0.0
         heapq.heappush(openh, (h(s[0], s[1]), 0.0, s))
     steps = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0), (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)]
-    lcost = [1.0, 0.9, 1.0]       # In2 a little cheaper: long runs of the rails on the inner layer
+    lcost = RAIL_LCOST
     n = 0
     while openh:
         f, g, s = heapq.heappop(openh)

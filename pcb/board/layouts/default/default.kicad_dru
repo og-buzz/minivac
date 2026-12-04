@@ -1,5 +1,6 @@
 (version 1)
-# Rules written by layout_main.py (stage 1). Sources: JLCPCB PCB capabilities page (multilayer, 1 oz outer copper);
+# Rules written by layout_main.py (stage 1; stage 4: six layers, inner-layer hole rule). Sources: JLCPCB PCB capabilities page
+# (multilayer, 1 oz outer copper; "Inner layer via hole to copper clearance 0.2mm", "Inner layer PTH pad hole to copper clearance 0.3mm");
 # widths from SPEC.md currents, see NETCLASSES in layout_main.py.
 (rule "JLCPCB: PTH annular ring 0.15 mm minimum (0.20 recommended)"
 	(condition "A.Type == 'Pad' && A.isPlated()")
@@ -7,6 +8,10 @@
 (rule "JLCPCB: plated hole to track 0.28 mm"
 	(condition "A.Type == 'Pad' && A.isPlated() && B.Type == 'Track'")
 	(constraint hole_clearance (min 0.28mm)))
+(rule "JLCPCB: inner layers, PTH pad hole to copper 0.3 mm"
+	(layer inner)
+	(condition "A.Type == 'Pad' && A.isPlated()")
+	(constraint hole_clearance (min 0.3mm)))
 (rule "JLCPCB: pad hole to pad hole 0.45 mm"
 	(condition "A.Type == 'Pad' && B.Type == 'Pad'")
 	(constraint hole_to_hole (min 0.45mm)))

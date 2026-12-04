@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stage 1 of the main board's layout: stackup, design rules and the placement of every footprint.
 
-    python3 layout_main.py place    set the 4-layer stackup, write the net classes and rules into the project
+    python3 layout_main.py place    set the 6-layer stackup, write the net classes and rules into the project
                                     (layouts/default/default.kicad_pro and default.kicad_dru), and place all
                                     footprints but the four holes (outline.py's) on both sides from the tables
                                     below; saves the board
@@ -186,6 +186,9 @@ FIXED = [
     ("vis5.u1", "F", 168.6, 84.3, 180),
     ("vis5.cin_hf", "F", 171.25, 83.8, 90),         # 0.1 uF right at VIN/GND
     ("vis5.cin1", "F", 173.85, 84.75, 90),          # 10 uF beside it
+    # (stage 4) the bootstrap resistor underneath, beside (not under) pin 6: the placer had put its pad 1 exactly below the pin, a top
+    # and a bottom pad of one net stacked with no room for the via between them
+    ("vis5.rbst", "B", 168.9, 83.6, 0),
     ("vis5.cout1", "F", 156.8, 85.75, 90),          # 22 uF at the inductor's output end
     # --- underneath
     # charger power stage (BQ25798 8.4.1 and Figure 8-21): IC, inductor and every capacitor on one side; SW1/SW2 reach the inductor
@@ -211,7 +214,10 @@ FIXED = [
     ("chg.creg", "B", 163.3, 112.65, 180),          # REGN at pin 5 (item 3)
     ("chg.cvbus1", "B", 160.2, 112.45, 270),        # first VBUS 10 uF at pins 8/9
     ("chg.cbtst1", "B", 163.4, 114.55, 0),          # bootstrap capacitors: BTST pad toward the pin, switch-node pad on the outside so
-    ("chg.cbtst2", "B", 161.3, 107.608, 270),       # that the 1.5 mm switch-node track can end on it (the class width)
+                                                    # that the 1.5 mm switch-node track can end on it (the class width)
+    # (stage 4) the SW2 bootstrap capacitor C12 lies above the IC's top-left corner, BTST2 pad (1) toward pin 19, its switch-node pad
+    # and via to the west: stage 3 had it left of the corner, beside pins 14 and 15, whose way out it blocked
+    ("chg.cbtst2", "B", 160.7, 106.47, 180),
     # pack monitor: shunt right under the XT30's PACK+ pin; INA228 beside it, its sense pins toward the shunt (Kelvin)
     ("mon.rs", "B", 164.7, 95.5, 180),
     ("mon.u1", "B", 158.5, 96.5, 0),
@@ -779,19 +785,26 @@ class Placer:
 
 
 # ------------------------------------------------------------------------------------------------ stackup and rules
-# JLCPCB JLC04161H-7628 (their default 4-layer 1.6 mm build, https://jlcpcb.com/impedance): 1 oz outer (0.035), 0.5 oz inner (0.0152),
-# 7628 prepreg 0.2104 (Er 4.4), core 1.065 (Er 4.6). In1.Cu is the solid ground plane next to the top (component) side; In2.Cu carries
-# power pours and signals; the bottom side is the second component side.
+# (stage 4) Six copper layers. JLCPCB's 6-layer 1.6 mm build for an order that names no stackup ("No requirement" on
+# https://jlcpcb.com/impedance, read 2026-12-04; the named stackup JLC06161H-3313 has the same layers with a 0.1088 mm middle prepreg):
+# 1 oz outer (0.035), 0.5 oz inner (0.0152); 3313 prepreg 0.0994 (Er 4.1) under each outer layer, two 0.55 cores (Er 4.6), one 2116
+# prepreg 0.1164 (Er 4.16) in the middle. Layer plan (NOTES.md, "Layout, stage 4"): In1.Cu solid ground under the top side, no track;
+# In2.Cu and In3.Cu signals (and the charger's switch-node pours on In2); In4.Cu the second ground plane, over the bottom side, with the
+# long power strips (VMOT, VBUS) as islands of copper inside it.
 STACKUP = """(stackup
 			(layer "F.SilkS" (type "Top Silk Screen"))
 			(layer "F.Paste" (type "Top Solder Paste"))
 			(layer "F.Mask" (type "Top Solder Mask") (color "Green") (thickness 0.01) (material "Solder mask") (epsilon_r 3.8) (loss_tangent 0))
 			(layer "F.Cu" (type "copper") (thickness 0.035))
-			(layer "dielectric 1" (type "prepreg") (thickness 0.2104) (material "7628") (epsilon_r 4.4) (loss_tangent 0.02))
+			(layer "dielectric 1" (type "prepreg") (thickness 0.0994) (material "3313") (epsilon_r 4.1) (loss_tangent 0.02))
 			(layer "In1.Cu" (type "copper") (thickness 0.0152))
-			(layer "dielectric 2" (type "core") (thickness 1.065) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
+			(layer "dielectric 2" (type "core") (thickness 0.55) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
 			(layer "In2.Cu" (type "copper") (thickness 0.0152))
-			(layer "dielectric 3" (type "prepreg") (thickness 0.2104) (material "7628") (epsilon_r 4.4) (loss_tangent 0.02))
+			(layer "dielectric 3" (type "prepreg") (thickness 0.1164) (material "2116") (epsilon_r 4.16) (loss_tangent 0.02))
+			(layer "In3.Cu" (type "copper") (thickness 0.0152))
+			(layer "dielectric 4" (type "core") (thickness 0.55) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
+			(layer "In4.Cu" (type "copper") (thickness 0.0152))
+			(layer "dielectric 5" (type "prepreg") (thickness 0.0994) (material "3313") (epsilon_r 4.1) (loss_tangent 0.02))
 			(layer "B.Cu" (type "copper") (thickness 0.035))
 			(layer "B.Mask" (type "Bottom Solder Mask") (color "Green") (thickness 0.01) (material "Solder mask") (epsilon_r 3.8) (loss_tangent 0))
 			(layer "B.Paste" (type "Bottom Solder Paste"))
@@ -815,7 +828,8 @@ NETCLASSES = [
                                     "MOT_L_ISNS", "MOT_R_ISNS", "MOT_B_ISNS", "VSYS_SNS", "NTC", "CHG_BATP"]),
 ]
 DEFAULT_CLASS = (0.2, 0.15, 0.6, 0.3)
-RULES = {   # board-wide minimums (JLCPCB capabilities page, multilayer, 1 oz outer, 1.6 mm board)
+RULES = {   # board-wide minimums (JLCPCB capabilities page, multilayer, 1 oz outer, 1.6 mm board; read again 2026-12-04 for 6 layers:
+            # the multilayer figures are the same for 4 and 6 layers)
     "min_clearance": 0.1,             # pad to track 0.1 mm (0.09 track to track)
     "min_track_width": 0.1,           # 0.09 mm multilayer
     "min_via_diameter": 0.45,         # 0.2 mm hole with a pad under 0.45 mm costs more
@@ -829,7 +843,8 @@ RULES = {   # board-wide minimums (JLCPCB capabilities page, multilayer, 1 oz ou
     "min_text_thickness": 0.15,       # silkscreen line 0.15 mm
 }
 DRU_TEXT = """(version 1)
-# Rules written by layout_main.py (stage 1). Sources: JLCPCB PCB capabilities page (multilayer, 1 oz outer copper);
+# Rules written by layout_main.py (stage 1; stage 4: six layers, inner-layer hole rule). Sources: JLCPCB PCB capabilities page
+# (multilayer, 1 oz outer copper; "Inner layer via hole to copper clearance 0.2mm", "Inner layer PTH pad hole to copper clearance 0.3mm");
 # widths from SPEC.md currents, see NETCLASSES in layout_main.py.
 (rule "JLCPCB: PTH annular ring 0.15 mm minimum (0.20 recommended)"
 	(condition "A.Type == 'Pad' && A.isPlated()")
@@ -837,6 +852,10 @@ DRU_TEXT = """(version 1)
 (rule "JLCPCB: plated hole to track 0.28 mm"
 	(condition "A.Type == 'Pad' && A.isPlated() && B.Type == 'Track'")
 	(constraint hole_clearance (min 0.28mm)))
+(rule "JLCPCB: inner layers, PTH pad hole to copper 0.3 mm"
+	(layer inner)
+	(condition "A.Type == 'Pad' && A.isPlated()")
+	(constraint hole_clearance (min 0.3mm)))
 (rule "JLCPCB: pad hole to pad hole 0.45 mm"
 	(condition "A.Type == 'Pad' && B.Type == 'Pad'")
 	(constraint hole_to_hole (min 0.45mm)))
@@ -860,9 +879,11 @@ DRU_TEXT = """(version 1)
 
 
 def setup_board(board):
-    board.SetCopperLayerCount(4)
-    board.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
-    board.SetLayerType(pcbnew.In2_Cu, pcbnew.LT_MIXED)
+    board.SetCopperLayerCount(6)
+    board.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)     # solid ground under the top side
+    board.SetLayerType(pcbnew.In2_Cu, pcbnew.LT_SIGNAL)    # signals (and the charger's switch-node pours)
+    board.SetLayerType(pcbnew.In3_Cu, pcbnew.LT_SIGNAL)    # signals
+    board.SetLayerType(pcbnew.In4_Cu, pcbnew.LT_POWER)     # ground over the bottom side, with the VMOT and VBUS strips in it
 
 
 def patch_stackup_text():
@@ -1188,8 +1209,10 @@ PICTURES = [
      "Main board, bottom side assembly view, seen from below (front at the top, robot left on the right)"),
     ("copper_1_top", "F", "F.Cu,Edge.Cuts", "Copper layer 1, F.Cu (top), seen from above"),
     ("copper_2_in1", "F", "In1.Cu,Edge.Cuts", "Copper layer 2, In1.Cu (ground plane), seen from above"),
-    ("copper_3_in2", "F", "In2.Cu,Edge.Cuts", "Copper layer 3, In2.Cu (power strips and signals), seen from above"),
-    ("copper_4_bottom", "F", "B.Cu,Edge.Cuts", "Copper layer 4, B.Cu (bottom), seen from above through the board"),
+    ("copper_3_in2", "F", "In2.Cu,Edge.Cuts", "Copper layer 3, In2.Cu (signals, charger switch nodes), seen from above"),
+    ("copper_4_in3", "F", "In3.Cu,Edge.Cuts", "Copper layer 4, In3.Cu (signals), seen from above"),
+    ("copper_5_in4", "F", "In4.Cu,Edge.Cuts", "Copper layer 5, In4.Cu (ground plane with the VMOT and VBUS strips), seen from above"),
+    ("copper_6_bottom", "F", "B.Cu,Edge.Cuts", "Copper layer 6, B.Cu (bottom), seen from above through the board"),
 ]
 
 
@@ -1303,6 +1326,8 @@ def place():
         pl.escape_ring(a, side, grow, inner, allowed)
     listed = {a for a, *_ in FIXED}
     for a, sides, rule, *rest in AUTO:
+        if a in listed:
+            continue          # (stage 4) a part given a FIXED place keeps it (vis5.rbst)
         pl.auto(a, sides, rule, *rest)
         listed.add(a)
     # every footprint not in the two tables (small passives): by connections, bottom first, in a fixed order (block, then address)

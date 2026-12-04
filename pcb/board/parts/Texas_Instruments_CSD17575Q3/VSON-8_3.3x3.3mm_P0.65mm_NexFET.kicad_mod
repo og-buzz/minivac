@@ -3,7 +3,7 @@
 	(generator "pcbnew")
 	(generator_version "9.0")
 	(layer "F.Cu")
-	(descr "8-Lead Plastic Dual Flat, No Lead Package (MF) - 3.3x3.3x1 mm Body [VSON] http://www.ti.com/lit/ds/symlink/csd87334q3d.pdf")
+	(descr "CSD17575Q3 (TI SLPS489A, 7.2 Recommended PCB Pattern): pads 1-4 0.63 x 0.45 mm at 0.65 mm pitch (TI: 0.50 wide, narrowed so that gate and source pads are 0.20 mm apart, over JLCPCB's 0.15 mm; the leads are 0.28-0.40 mm wide), outer pad edges 3.50 mm apart, drain pad 2.31 x 2.45 mm with three 0.15 x 0.41 mm notches, 0.56 mm from the pad row. Paste of pads 1-4 = the pad; drain paste as KiCad's stock VSON-8_3.3x3.3mm_P0.65mm_NexFET. Project-local, layout stage 4.")
 	(tags "VSON 0.65")
 	(property "Reference" "REF**"
 		(at 0 -2.8 0)
@@ -270,36 +270,36 @@
 		(uuid "0a7a0244-b123-4286-8cc3-24475d1d6c9e")
 	)
 	(pad "1" smd roundrect
-		(at -1.44 -0.97)
-		(size 0.63 0.5)
+		(at -1.435 -0.975)
+		(size 0.63 0.45)
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(roundrect_rratio 0.25)
 		(uuid "d1df2f58-ea55-420c-89c1-18399a0987d1")
 	)
 	(pad "2" smd roundrect
-		(at -1.44 -0.33)
-		(size 0.63 0.5)
+		(at -1.435 -0.325)
+		(size 0.63 0.45)
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(roundrect_rratio 0.25)
 		(uuid "c4008af9-5296-4df8-80ef-045b3c4922b0")
 	)
 	(pad "3" smd roundrect
-		(at -1.44 0.33)
-		(size 0.63 0.5)
+		(at -1.435 0.325)
+		(size 0.63 0.45)
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(roundrect_rratio 0.25)
 		(uuid "1e3da2a9-0ef8-4157-9786-8863af81ce71")
 	)
 	(pad "4" smd roundrect
-		(at -1.44 0.97)
-		(size 0.63 0.5)
+		(at -1.435 0.975)
+		(size 0.63 0.45)
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(roundrect_rratio 0.25)
 		(uuid "0cb27dee-207e-4d00-b179-c375f3556fab")
 	)
 	(pad "5" smd custom
-		(at 0.385 0)
-		(size 1.9 2.45)
+		(at 0.4 0)
+		(size 1.8 2.45)
 		(layers "F.Cu" "F.Mask")
 		(thermal_bridge_angle 45)
 		(options
@@ -309,9 +309,7 @@
 		(primitives
 			(gr_poly
 				(pts
-					(xy 1.371 -0.72) (xy 0.95 -0.72) (xy 0.95 -0.58) (xy 1.37 -0.58) (xy 1.37 -0.08) (xy 0.95 -0.08)
-					(xy 0.95 0.08) (xy 1.37 0.08) (xy 1.37 0.58) (xy 0.95 0.58) (xy 0.95 0.72) (xy 1.37 0.72) (xy 1.37 1.225)
-					(xy -0.95 1.225) (xy -0.95 -1.225) (xy 1.371 -1.225)
+					(xy 1.35 -1.225) (xy -0.96 -1.225) (xy -0.96 1.225) (xy 1.35 1.225) (xy 1.35 0.725) (xy 0.94 0.725) (xy 0.94 0.575) (xy 1.35 0.575) (xy 1.35 0.075) (xy 0.94 0.075) (xy 0.94 -0.075) (xy 1.35 -0.075) (xy 1.35 -0.575) (xy 0.94 -0.575) (xy 0.94 -0.725) (xy 1.35 -0.725)
 				)
 				(width 0)
 				(fill yes)

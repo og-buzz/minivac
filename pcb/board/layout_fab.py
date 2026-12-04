@@ -2,7 +2,7 @@
 """Manufacturing files of the main board for JLCPCB, into fab/ (used by `layout_main.py fab`).
 
 Writes
-  fab/gerber/              Gerbers of the four copper layers, both masks, pastes and silkscreens and the edge, and the Excellon drill
+  fab/gerber/              Gerbers of the six copper layers, both masks, pastes and silkscreens and the edge, and the Excellon drill
                            files (plated and non-plated apart, mm, decimal), all from the board's auxiliary origin (the robot origin,
                            set by ../outline.py), so that the placement file below uses the same coordinates
   fab/main-gerber.zip      the same files zipped: the file JLCPCB takes
@@ -28,7 +28,7 @@ import pcbnew
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAB = os.path.join(HERE, "fab")
 GERBER_DIR = os.path.join(FAB, "gerber")
-LAYERS = "F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
+LAYERS = "F.Cu,In1.Cu,In2.Cu,In3.Cu,In4.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 BOM_MD = os.path.join(HERE, "..", "BOM.md")
 
 
