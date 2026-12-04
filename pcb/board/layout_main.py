@@ -56,7 +56,8 @@ NO_COURTYARD_GROW = 0.1  # mm added round the box of a footprint without courtya
 BOSS_KEEP_R = L.INSERT_BOSS_D / 2 + 0.5     # 4.7 mm underneath: the boss under each mounting hole (dia 8.4) touches the board
 SCREW_KEEP_R = 3.75                          # on top: an M3 pan or cap head (dia 5.5..6) plus 0.75 mm
 WING_BOSS = [(46.0, 62.0), (46.0, -62.0)]   # outline.py marks "needs a boss here" on each wing: kept free for that boss
-SLOT_MARGIN = 1.0        # mm round the deck's wire slots (the leads come up there)
+SLOT_MARGIN = 1.0        # mm round the deck's wire slots; since stage 2 the board has a cut-out over each slot (slot + 0.3, outline.py),
+                         # so parts keep 0.7 mm from the cut-out's edge (JLCPCB asks 0.3 mm from a routed edge; copper keeps the 0.3 mm edge rule)
 BOARD_TOP_Z = L.PCB_BOSS_Z1 + 1.6            # 61.2
 TOP_ROOM = L.Z_FANTOP - BOARD_TOP_Z          # 12.3 mm board top to lid underside
 BOTTOM_ROOM = L.PCB_BOSS_Z1 - L.Z_INLET      # 6.0 mm board underside to deck top
@@ -86,13 +87,17 @@ TOP_ZONES = {
     "left drive-motor plug": (98.5, 106.5, 105.3, 111.0),        # J6 opens toward +Y over the left wing
     "right drive-motor plug": (194.7, 106.5, 201.5, 111.0),      # J7 mirrored
     "forward-sensor carrier behind its window (Y = -20)": (164.0, 66.0, 176.0, 74.5),
+    # J18 (JST S2P-VH, side entry) opens toward robot +Y: the mated VHR-2N housing (13.3 long, its face against the header's base
+    # 2.5 mm ahead of the pin row, so it ends 15.8 mm from the pins) and 3 mm of straight 18 AWG wire lie on the board beyond the
+    # header's courtyard (which ends 13.9 mm from the pins). Width: the housing's 7.86 mm, centred on the two pins.
+    "fan power plug and lead": (137.2, 107.55, 142.0, 115.41),
 }
 
 # Height when mated (connectors) or of the body, where the 3D model is missing or a mated plug adds height (mm).
 # Sources: JST catalogues (VH "mounting height of 16.5 mm" for top entry; XH "assembled board height of 9.8 mm";
 # PH side entry: body 5.05 from the model); SH vertical: header 4.25 from the model plus the plug, estimated 6.0.
 HEIGHT_BY_PART = {
-    "JST B2P-VH(LF)(SN)": 16.5, "JST B3B-XH-A(LF)(SN)": 9.8, "JST S2B-PH-K-S(LF)(SN)": 5.1,
+    "JST S2P-VH(LF)(SN)": 11.0, "JST B3B-XH-A(LF)(SN)": 9.8, "JST S2B-PH-K-S(LF)(SN)": 5.1,
     "JST BM03B-SRSS-TB(LF)(SN)": 6.0, "JST BM04B-SRSS-TB(LF)(SN)": 6.0, "JST BM05B-SRSS-TB(LF)(SN)": 6.0,
     "JST BM06B-SRSS-TB(LF)(SN)": 6.0, "JST BM07B-SRSS-TB(LF)(SN)": 6.0, "JST SM06B-SRSS-TB(LF)(SN)": 2.9,
     "AMASS XT30PW-M": 5.5, "Korean Hroparts Elec TYPE-C-31-M-12": 3.3, "Tag-Connect TC2030-IDC-NL": 0.0,
@@ -120,10 +125,12 @@ FIXED = [
     ("chg.j_ntc", "F", 125.6, 109.58, 180),
     ("vf.j_btn", "F", 132.3, 109.58, 180),
     # fan speed controller: signal (XH) and power (VH) at the rear edge, near the fan's wire notch (Y = 0)
-    ("vf.j_fansig", "F", 141.8, 111.5, 0),
-    ("vf.j_fanpwr", "F", 152.4, 110.88, 0),
+    # fan power J18: JST S2P-VH side entry (layout stage 2; the top-entry B2P-VH stood 16.5 mm mated in a 12.3 mm bay). The plug may not
+    # point rearward off the edge (the scroll wall is 2.2 mm behind it), so it opens toward robot +Y along the rear edge, left of the
+    # XT30's plug, and its plug and lead lie on the board ("fan power plug and lead" in TOP_ZONES). Pins at kicad x 156.0, y 109.5/113.46.
+    ("vf.j_fanpwr", "F", 156.0, 109.5, 270),
+    ("vf.j_fansig", "F", 136.6, 102.8, 0),          # fan signal (XH, top entry, 9.8 mm mated) in front of J18's plug
     ("vf.f1", "F", 150.6, 103.2, 180),              # fan fuse holder (VSYS -> VFAN), on top for a hand change; VFAN end toward J18
-    ("sup.j_dbg", "F", 137.4, 102.3, 0),            # Tag-Connect, on top (reachable with the lid off), beside the test pads
     # leads through the left deck slot: brush motor (side entry, opening over the slot) with its bulk capacitor and driver beside it
     ("mot.j_brush", "F", 117.03, 102.55, 0),
     ("mot.ch_b.cbulk", "F", 125.02, 99.75, 0),
@@ -163,23 +170,32 @@ FIXED = [
     # charger power stage (BQ25798 8.4.1 and Figure 8-21): IC, inductor and every capacitor on one side; SW1/SW2 reach the inductor
     # through vias under the IC; power pins (PMID, SW1, GND, SW2, SYS) face the inductor, VBUS pins face the rear, BAT pins face the
     # ship FET and the shunt
-    ("chg.u1", "B", 165.0, 106.0, 90),             # 1.2 mm below the ship FET: room for the fan-out vias of its top pins
-    ("chg.l1", "B", 173.0, 107.2, 90),
-    ("chg.q1", "B", 164.5, 99.7, 180),
-    ("chg.csys_hf", "B", 168.45, 105.0, 270),       # 0.1 uF between SYS and GND pins and the inductor (8.4.1 item 1)
-    ("chg.cpmid_hf", "B", 168.45, 107.3, 90),       # 0.1 uF between PMID and GND pins
-    ("chg.csys1", "B", 171.6, 99.6, 90),            # SYS 10 uF above the inductor, right of the XT30 peg
-    ("chg.csys2", "B", 174.4, 99.6, 90),
-    ("chg.csys3", "B", 177.2, 99.6, 90),
-    ("chg.cpmid1", "B", 169.35, 112.85, 0),         # PMID 10 uF below the inductor
-    ("chg.cpmid2", "B", 175.05, 113.55, 0),             # ship FET between the shunt and the charger's BAT pins
+    # (layout stage 2) as BQ25798 Figure 8-21: the 0.1 uF PMID and SYS capacitors on the IC's side, perpendicular to its power-pin edge, PMID
+    # and SYS pads at the pins and their ground ends joined back to the GND pin between them; the first 10 uF of each beside them, the same
+    # way round; SW1/SW2 leave through vias under the IC to an inner-layer trace and come back up at the inductor beyond the capacitors.
+    # The IC sits 3 mm further toward the rear than in stage 1 so that the first SYS 10 uF clears the XT30's locating peg and the
+    # first BAT 10 uF fits between the IC and the ship FET.
+    ("chg.u1", "B", 165.0, 109.0, 90),
+    ("chg.l1", "B", 177.3, 100.9, 0),               # beyond the capacitor column, clear of the H2 boss and the right wire slot
+    ("chg.q1", "B", 164.5, 99.86, 90),              # ship FET between the shunt and the charger's BAT pins
+    ("chg.csys_hf", "B", 168.75, 107.85, 0),        # 0.1 uF SYS (pad 1, at pin 25) to GND (8.4.1 item 1)
+    ("chg.cpmid_hf", "B", 168.75, 110.15, 0),       # 0.1 uF PMID (pad 1, at pin 29) to GND; GND pin 27 joins both between them
+    ("chg.csys1", "B", 170.44, 105.7, 0),           # first SYS 10 uF beside the 0.1 uF, the same way round (pad 1 toward the IC)
+    ("chg.cpmid1", "B", 170.44, 112.3, 0),          # first PMID 10 uF
+    ("chg.csys2", "B", 174.67, 107.58, 270),        # second SYS and PMID 10 uF in the column beyond, between the inductor and H2
+    ("chg.cpmid2", "B", 174.67, 113.26, 270),
+    ("chg.cbat1", "B", 164.5, 104.53, 180),         # BAT 10 uF between the IC and the ship FET, its BAT_IC pad (1) at pins 22/23 (8.4.1 item 5)
+    ("chg.cbat2", "B", 158.8, 104.53, 180),
+    ("chg.cvbus_hf", "B", 166.25, 112.4, 0),        # 0.1 uF at VBUS pins 2/3 (item 4)
+    ("chg.creg", "B", 163.3, 112.65, 180),          # REGN at pin 5 (item 3)
+    ("chg.cvbus1", "B", 160.2, 112.45, 270),        # first VBUS 10 uF at pins 8/9
     # pack monitor: shunt right under the XT30's PACK+ pin; INA228 beside it, its sense pins toward the shunt (Kelvin)
     ("mon.rs", "B", 164.7, 95.5, 180),
     ("mon.u1", "B", 158.5, 96.5, 0),
     # motor drivers under their bulk capacitors (DRV8231A 8.5.1: bulk and bypass close; thermal pad to the ground planes)
     ("mot.ch_l.u", "B", 110.0, 100.6, 0),
     ("mot.ch_b.u", "B", 125.0, 99.75, 0),
-    ("mot.ch_r.u", "B", 183.3, 99.9, 0),            # under its bulk capacitor C67 (VM through vias); outputs run 12 mm to J7
+    ("mot.ch_r.u", "B", 184.7, 100.2, 0),           # beside its bulk capacitor C67 (VM through vias), right of the charger's inductor
     # sounder under the front of the board (3.0 mm tall), I2C switch near the sensor connectors, gyro at the centre
     ("sup.bz1", "B", 150.0, 81.9, 0),
     ("sns.u2", "B", 137.0, 84.0, 0),
@@ -191,7 +207,7 @@ FIXED = [
 # ESCAPE: bands kept free round the pins of the fine-pitch ICs for their fan-out (address, side, grow, inner shrink or None,
 # allowed: True = parts whose rule names the IC may sit in the band, or the list of the only parts that may).
 ESCAPE = [
-    ("sup.u1", "F", 1.0, None, True),     # LQFP-64: 1.0 mm round its pins on top
+    ("sup.u1", "F", 1.8, None, True),     # LQFP-64: 1.8 mm round its pins on top (1.0 in stage 1; widened in stage 2 for the fan-out)
     ("sup.u1", "B", 1.5, 2.0, True),      # and underneath, the band under its pin rows (vias), its own capacitors allowed
     ("sns.u2", "B", 0.8, None, True),     # TSSOP-24 I2C switch
     ("chg.u1", "B", 0.9, None, ["chg.creg", "chg.cvbus_hf", "chg.cbtst1", "chg.cbtst2", "chg.cbatp", "chg.cbat1", "chg.cvbus1"]),   # BQ25798:
@@ -235,18 +251,14 @@ AUTO = (
     ("mon.cf", ["B"], _pins(("1", "mon.u1", "10", 1.0), ("2", "mon.u1", "9", 1.0))),
     # charger (BQ25798 8.4.1, in its order of priority): 0.1 uF PMID and SYS capacitors on the IC's side right at the pins, one 10 uF
     # beside each; REGN capacitor close; 0.1 uF at VBUS; BAT capacitors at BAT; the BTST capacitors may sit on the other side
-    ("chg.creg", ["B"], _pins(("1", "chg.u1", "5", 3.0))),
-    ("chg.cvbus_hf", ["B"], _pins(("1", "chg.u1", "8", 3.0))),
     ("chg.cbtst1", ["B"], _pins(("1", "chg.u1", "4", 2.0), ("2", "chg.u1", "28", 1.0))),   # (the top above U2 is the XT30)
     ("chg.cbtst2", ["B"], _pins(("1", "chg.u1", "19", 2.0), ("2", "chg.u1", "26", 1.0))),
-    ("chg.cbat1", ["B"], _pins(("1", "chg.u1", "22", 2.0), ("1", "chg.q1", "2", 1.0))),
-    ("chg.cbat2", ["B"], _pins(("1", "chg.u1", "23", 2.0), ("1", "chg.q1", "2", 1.0))),
     ("chg.cbatp", ["B"], _pins(("1", "chg.u1", "18", 3.0))),
-    ("chg.rbatp", ["B"], _pins(("1", "chg.cbatp", "1", 1.0), ("2", "chg.q1", "6", 0.5))),
+    ("chg.rbatp", ["B"], _pins(("1", "chg.cbatp", "1", 1.0), ("2", "chg.q1", "5", 0.5))),
     ("chg.cpmid3", ["B"], _pins(("1", "chg.u1", "29", 1.0))),
-    ("chg.csys4", ["B"], _pins(("1", "chg.u1", "25", 1.0))),
-    ("chg.csys5", ["B"], _pins(("1", "chg.u1", "25", 1.0))),
-    ("chg.cvbus1", ["B"], _pins(("1", "chg.u1", "8", 1.0))),
+    ("chg.csys3", ["B", "F"], _pins(("1", "chg.u1", "25", 1.0))),
+    ("chg.csys4", ["B", "F"], _pins(("1", "chg.u1", "25", 1.0))),
+    ("chg.csys5", ["B", "F"], _pins(("1", "chg.u1", "25", 1.0))),
     ("chg.cvbus2", ["B"], _pins(("1", "chg.u1", "8", 1.0))),
     ("chg.rsnub", ["B"], _pins(("1", "chg.u1", "8", 1.0))),
     ("chg.csnub", ["B"], _pins(("1", "chg.rsnub", "2", 1.0))),
@@ -324,6 +336,7 @@ AUTO = (
     ("mot.port_l.cin_sw", ["B", "F"], _pins(("1", "mot.port_l.u_sw", "1", 3.0))),
     ("mot.port_r.cin_sw", ["B", "F"], _pins(("1", "mot.port_r.u_sw", "1", 3.0))),
     # test pads, debug pads, status lights and the button: on top (reachable from one side with the lid off)
+    ("sup.j_dbg", ["F"], ("net",)),     # Tag-Connect, on top (reachable with the lid off), near the supervisor's debug pins
     ] + [(a, ["F"], ("net",)) for a in (
         "sup.tp_dbg_tx", "sup.tp_dbg_rx", "sup.tp_dbg_gnd", "sup.tp_nrst", "sup.tp_nrst_gnd",
         "tp_pack_pos", "tp_bat", "tp_vsys", "tp_vbus", "tp_3v3_aon", "tp_5v_vis", "tp_gnd1", "tp_gnd2",
@@ -419,10 +432,27 @@ def sat_gap(pa, pb):
 
 
 # ------------------------------------------------------------------------------------------------ outline raster
-def outline_polys(board, shrink):
-    """The board outline (with its holes) shrunk by `shrink` mm, as a list of (outer, [holes]) point lists."""
+def board_outline(board):
+    """The board's outline as a SHAPE_POLY_SET with its holes, except the two cut-outs over the deck's wire slots (outline.py, stage 2):
+    parts keep EDGE_MARGIN from the outer edge and the boss holes, but only SLOT_MARGIN from the slots (0.7 mm from the cut-outs)."""
     ps = pcbnew.SHAPE_POLY_SET()
     board.GetBoardPolygonOutlines(ps)
+    out = pcbnew.SHAPE_POLY_SET()
+    for i in range(ps.OutlineCount()):
+        out.AddOutline(ps.Outline(i))
+        for h in range(ps.HoleCount(i)):
+            hh = ps.Hole(i, h)
+            bb = hh.BBox()
+            cx, cy = mm(bb.Centre().x), mm(bb.Centre().y)
+            if any(sx0 <= cx <= sx1 and sy0 <= cy <= sy1 for sx0, sy0, sx1, sy1 in SLOTS):
+                continue
+            out.AddHole(hh, i)
+    return out
+
+
+def outline_polys(board, shrink):
+    """The board outline (with its holes, without the slot cut-outs) shrunk by `shrink` mm, as a list of (outer, [holes]) point lists."""
+    ps = board_outline(board)
     if shrink:
         ps.Deflate(nm(shrink), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.01))
     out = []
@@ -675,6 +705,18 @@ class Placer:
                     i0c, i1c, j0c, j1c = [np.clip(v, 0, s.shape[1 if k < 2 else 0] - 1) for k, v in enumerate((i0, i1, j0, j1))]
                     tot = s[j1c, i1c] - s[j0c, i1c] - s[j1c, i0c] + s[j0c, i0c]
                     ok &= tot == 0
+                    # (stage 2) a through-hole pad or hole needs the OTHER side free under it as well
+                    so = self._sat("B" if side == "F" else "F")
+                    for num, net, dx, dy, tht, hx, hy in pads:
+                        if not tht or not ok.any():
+                            continue
+                        wx, wy = rot_pt(dx, dy, rot)
+                        r = max(hx, hy) + GAP
+                        a0 = np.clip(np.floor((cx + wx - r - GX0) / RES).astype(int), 0, so.shape[1] - 1)
+                        a1 = np.clip(np.ceil((cx + wx + r - GX0) / RES).astype(int), 0, so.shape[1] - 1)
+                        b0 = np.clip(np.floor((cy + wy - r - GY0) / RES).astype(int), 0, so.shape[0] - 1)
+                        b1 = np.clip(np.ceil((cy + wy + r - GY0) / RES).astype(int), 0, so.shape[0] - 1)
+                        ok &= (so[b1, a1] - so[b0, a1] - so[b1, a0] + so[b0, a0]) == 0
                     if not ok.any():
                         continue
                     px, py = cx[ok], cy[ok]
@@ -965,8 +1007,7 @@ def check(board, run_drc=True):
     shr = {}
     def shrunk(m):
         if m not in shr:
-            q = pcbnew.SHAPE_POLY_SET()
-            board.GetBoardPolygonOutlines(q)
+            q = board_outline(board)
             if m > 0:
                 q.Deflate(nm(m), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.01))
             elif m < 0:

@@ -1,14 +1,12 @@
 import has_designator_prefix
 import has_part_picked
 import is_atomic_part
-import is_auto_generated
 
 component JST_B3B_XH_A_LF__SN_package:
-    # This trait marks this file as auto-generated
-    # If you want to manually change it, remove the trait
-    trait is_auto_generated<system="ato_part", source="easyeda:C144394", date="2026-12-03T16:30:12.296340+00:00", checksum="b769f3922121e9798e7717e38d3e1d8e5c04503e0d10f0a23802499dd6bfdf46">
-
-    trait is_atomic_part<manufacturer="JST", partnumber="B3B-XH-A(LF)(SN)", footprint="CONN-TH_3P-P2.50_A2501WV2-3P.kicad_mod", symbol="B3B-XH-A(LF)(SN).kicad_sym", model="CONN-TH_3P-P2.50_A2501WV2-3P.step">
+    # Made by atopile from EasyEDA C144394, then hand-edited (layout stage 2): the supplier's footprint had 0.90 mm holes; the stock
+    # KiCad 9 footprint JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical (0.95 mm holes, pads 1.7 x 1.95 mm, same pad names 1..3) replaces it,
+    # its 3D model is the stock ${KICAD9_3DMODEL_DIR} one; the generated-file trait is removed so a build does not overwrite the edit.
+    trait is_atomic_part<manufacturer="JST", partnumber="B3B-XH-A(LF)(SN)", footprint="JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical.kicad_mod", symbol="B3B-XH-A(LF)(SN).kicad_sym">
     trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C144394", manufacturer="JST", partno="B3B-XH-A(LF)(SN)">
     trait has_designator_prefix<prefix="J">
 

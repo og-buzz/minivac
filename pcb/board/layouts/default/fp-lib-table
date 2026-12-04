@@ -99,13 +99,6 @@
 		(descr "atopile: part lib: Everlight_Elec_19_217_GHC_YR1S2_3T")
 	)
 	(lib
-		(name "JST_B2P_VH_LF__SN")
-		(type "KiCad")
-		(uri "${KIPRJMOD}/../../parts/JST_B2P_VH_LF__SN")
-		(options "")
-		(descr "atopile: part lib: JST_B2P_VH_LF__SN")
-	)
-	(lib
 		(name "JST_S2B_PH_K_S_LF__SN")
 		(type "KiCad")
 		(uri "${KIPRJMOD}/../../parts/JST_S2B_PH_K_S_LF__SN")
@@ -538,5 +531,12 @@
 		(uri "${KIPRJMOD}/../../parts/Littelfuse_01550900M")
 		(options "")
 		(descr "atopile: part lib: Littelfuse_01550900M")
+	)
+	(lib
+		(name "JST_S2P_VH_LF__SN")
+		(type "KiCad")
+		(uri "${KIPRJMOD}/../../parts/JST_S2P_VH_LF__SN")
+		(options "")
+		(descr "atopile: part lib: JST_S2P_VH_LF__SN")
 	)
 )

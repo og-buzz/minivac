@@ -39,7 +39,7 @@ import Electrical
 from "parts/JST_BM05B_SRSS_TB_LF__SN/JST_BM05B_SRSS_TB_LF__SN.ato" import JST_BM05B_SRSS_TB_LF__SN_package
 from "parts/Texas_Instruments_TPD4E001DBVR/Texas_Instruments_TPD4E001DBVR.ato" import Texas_Instruments_TPD4E001DBVR_package
 from "parts/Littelfuse_01550900M/Littelfuse_01550900M.ato" import Littelfuse_01550900M_package
-from "parts/JST_B2P_VH_LF__SN/JST_B2P_VH_LF__SN.ato" import JST_B2P_VH_LF__SN_package
+from "parts/JST_S2P_VH_LF__SN/JST_S2P_VH_LF__SN.ato" import JST_S2P_VH_LF__SN_package
 from "parts/JST_B3B_XH_A_LF__SN/JST_B3B_XH_A_LF__SN.ato" import JST_B3B_XH_A_LF__SN_package
 from "parts/JST_S2B_PH_K_S_LF__SN/JST_S2B_PH_K_S_LF__SN.ato" import JST_S2B_PH_K_S_LF__SN_package
 from "parts/Diodes_Incorporated_BAT54S_7_F/Diodes_Incorporated_BAT54S_7_F.ato" import Diodes_Incorporated_BAT54S_7_F_package
@@ -164,10 +164,13 @@ module FanIo:
     f1 = new Littelfuse_01550900M_package
     power_sys.hv ~ f1.1
     f1.2 ~ vfan
-    # Power connector J: JST B2P-VH(LF)(SN), 3.96 mm, 2 pins, same family as the pack connector J3: 10 A with AWG 16 on the standard header,
-    #   7 A with AWG 18 on the shrouded one, 250 V [RV 3.1, JST eVH]; 5 A is covered. Pin 1 = VFAN, pin 2 = GND. The pack connector J3 is now an
-    #   XT30 (AMASS XT30PW-M), so a pack plug cannot be put into this VH header; the old warning about equal keying no longer applies.
-    j_fanpwr = new JST_B2P_VH_LF__SN_package
+    # Power connector J: JST S2P-VH(LF)(SN), C160355, side entry (right angle), 3.96 mm, 2 pins, 10 A, 250 V [JST eVH, side entry type with stopper];
+    #   was the top-entry B2P-VH(LF)(SN) (C160315) until layout stage 2: mated it stood 16.5 mm high in a 12.3 mm bay. Same family and mating housing
+    #   (VHR-2N), so the ratings stand: 10 A with AWG 16 on the standard header, 7 A with AWG 18 on the shrouded one [RV 3.1, JST eVH]; 5 A is covered.
+    #   Header 8.5 mm high, 15.4 mm deep; the plug lies on the board, opening toward the robot's front (pcb/board/NOTES.md "Layout").
+    #   Pin 1 = VFAN, pin 2 = GND (circuit 1 is on the left looking into the opening). The pack connector J3 is an XT30 (AMASS XT30PW-M),
+    #   so a pack plug cannot be put into this VH header.
+    j_fanpwr = new JST_S2P_VH_LF__SN_package
     j_fanpwr.1 ~ vfan
     j_fanpwr.2 ~ power_sys.lv
     # Local capacitance on VFAN: only a 10 uF ceramic here, NO bulk. The bulk belongs at the controller (a hobby speed controller carries its own

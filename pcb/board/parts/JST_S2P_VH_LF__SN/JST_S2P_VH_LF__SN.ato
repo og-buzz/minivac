@@ -1,0 +1,18 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+
+component JST_S2P_VH_LF__SN_package:
+    # Made with `ato --non-interactive create part -s "JST:S2P-VH(LF)(SN)" -a` (EasyEDA C160355, description line:
+    # "10A 13.9mm 1x2P 250V 3.96mm 7.86mm ... Right Angle ... VH ... Wire To Board Connector"), then hand-edited:
+    # the stock KiCad 9 footprint JST_VH_S2P-VH_1x02_P3.96mm_Horizontal replaces the supplier's (pad 1 = circuit 1,
+    # square pad; checked against JST's eVH catalogue, side entry type: circuit 1 is on the left looking into the
+    # opening), its 3D model is the stock ${KICAD9_3DMODEL_DIR} one; designator prefix J (was CN); the generated-file
+    # trait is removed so a build does not overwrite the edit.
+    trait is_atomic_part<manufacturer="JST", partnumber="S2P-VH(LF)(SN)", footprint="JST_VH_S2P-VH_1x02_P3.96mm_Horizontal.kicad_mod", symbol="S2P-VH(LF)(SN).kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C160355", manufacturer="JST", partno="S2P-VH(LF)(SN)">
+    trait has_designator_prefix<prefix="J">
+
+    # pins
+    pin 1
+    pin 2
