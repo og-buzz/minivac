@@ -5,7 +5,7 @@ import is_atomic_part
 component Texas_Instruments_CSD17575Q3_package:
     # Made by atopile from EasyEDA C529277, then hand-edited (layout stage 2): the supplier's footprint had its source and gate pads
     # about 0.2 mm further out than TI's land pattern, so the stock KiCad 9 footprint VSON-8_3.3x3.3mm_P0.65mm_NexFET replaces it.
-    # Its pads: 1, 2, 3 and 4 in one row (round-rect 0.63 x 0.5 mm), and 5, ONE custom pad that joins the four drain leads and the
+    # Its pads: 1, 2, 3 and 4 in one row (round-rect 0.63 x 0.45 mm), and 5, ONE custom pad that joins the four drain leads and the
     # drain pad. TI CSD17575Q3 data sheet, pin configuration: 1, 2, 3 source, 4 gate, 5..8 drain (and the drain pad).
     # So D is pad 5 alone now (the supplier's footprint had pads 5, 6, 7, 8 and the pad "8"). 3D model: the stock one.
     # The generated-file trait is removed so a build does not overwrite the edit.

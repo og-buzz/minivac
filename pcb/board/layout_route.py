@@ -446,6 +446,46 @@ vias_near("+5V_VIS", (158.4, 87.0), 1, 1.0)
 zone("+5V_VIS cout2 (bottom)", "+5V_VIS", "B", 20, [padarea("vis5.cout2", 1, 0.3), rect(157.9, 84.0, 158.9, 87.6)])
 zone("+5V_VIS to the camera lead", "+5V_VIS", "F", 23, [padarea("vis5.l1", 2, 0.0), rect(158.9, 78.3, 160.3, 83.0),
                                                        padarea("vf.j_cam", 1, 0.0)])
+# (stage 5) the regulators' BST and FB pins, drawn by hand (each was open after stage 4). Placement as TI's layout (bootstrap parts
+# on the IC's side at BST/SW) has no free spot here: on top the inductor, the input capacitors and the supervisor's fan-out band
+# leave no 0603 box (with its 0.2 mm gap) beside pins 5/6, and underneath U1 the sounder's body covers the whole area.
+# U1 AON_BST: pin 6 out to a via in the 0.83 mm gap between U1's pins and L1's SW pad (0.22 mm to each), down on In2 to a via below
+# the SW copper and up to R1's pad 1 on top. AON_SS (pin 7) moves to a second via in that gap, above the BST via.
+track("AON_BST", "F", 0.15, P("aon.u1", 6), (147.05, 80.15))
+via("AON_BST", (147.05, 80.15), 0.45, 0.2)
+track("AON_BST", "In2", 0.15, (147.05, 80.15), (147.0, 81.9))
+via("AON_BST", (147.0, 81.9), 0.45, 0.2)
+track("AON_BST", "F", 0.2, (147.0, 81.9), P("aon.rbst", 1))
+track("AON_SS", "F", 0.15, P("aon.u1", 7), (146.75, 79.75), (147.07, 79.42))
+via("AON_SS", (147.07, 79.42), 0.45, 0.2)
+track("AON_SS", "B", 0.2, (147.07, 79.42), (147.6, 79.95), (147.6, 83.3))       # down beside the BST vias, to the routed rest of SS
+via("AON_SS", (147.6, 83.3), 0.45, 0.2)
+track("AON_SS", "F", 0.2, (147.6, 83.3), (146.74, 83.3))
+# U1 AON_FB: R3 (the divider's top resistor, underneath) pad 2 to a via beside it, then In2 below the 3.3 V regulator's VSYS vias to
+# FB's escape via (the In3 +3V3_AON rail and the In2 VSYS strip leave this one way)
+via("AON_FB", (141.55, 79.2), 0.45, 0.2)
+track("AON_FB", "B", 0.2, (141.55, 79.2), P("aon.rfbt", 2))
+track("AON_FB", "In2", 0.15, (141.55, 79.2), (142.25, 79.9), (145.95, 79.9), (146.34, 79.51), (146.34, 78.75))
+# U15 V5_BST: pin 6 to a via under U15's body (between its pin rows, 0.18 mm to the pins), down to R109's pad 1 underneath. VIS_EN
+# (pin 2), which left under the body before, now leaves to the right past pin 1 to a via below the VSYS input copper.
+#U15PLACEHOLDER
+# (stage 5) the charger's top pin row: pins 17 (ILIM) and 19 (BTST2) stood between the escape vias of 16 (NTC), 18 (BATP) and 20
+# (PROG), 0.35 mm apart, with no way out. NTC's and PROG's escapes are redrawn here (ESCAPE_REDRAWN: their stored escapes are not
+# drawn): NTC's via 0.15 mm left and 0.1 mm up, PROG's 0.1 mm right and 0.4 mm up (its stub clear of pin 21). ILIM then goes straight
+# up between the NTC and BATP vias to a via below C8's ground pad; BTST2 goes up between the BATP and PROG vias to a via left of C8's
+# BAT_IC pad, then on In2 above C8's ground via to a via above C12 and down to C12's BTST2 pad.
+ESCAPE_REDRAWN = {"NTC", "CHG_PROG"}
+track("NTC", "B", 0.15, P(U2, 16, 0.0, -0.3), (163.25, 106.35))
+via("NTC", (163.25, 106.35), 0.45, 0.2)
+track("CHG_PROG", "B", 0.15, P(U2, 20), P(U2, 20, 0.0, -0.3), (165.1, 106.05))
+via("CHG_PROG", (165.1, 106.05), 0.45, 0.2)
+track("CHG_ILIM", "B", 0.1, P(U2, 17), (163.75, 106.75), (163.75, 105.85))
+via("CHG_ILIM", (163.75, 105.85), 0.45, 0.2)
+track("CHG_BTST2", "B", 0.1, P(U2, 19), (164.65, 106.6), (164.65, 106.1), (164.5, 105.65))
+via("CHG_BTST2", (164.5, 105.65), 0.45, 0.2)
+track("CHG_BTST2", "In2", 0.15, (164.5, 105.65), (164.05, 105.2), (161.6, 105.2), (161.2, 105.6), (161.2, 106.05))
+via("CHG_BTST2", (161.2, 106.05), 0.45, 0.2)
+track("CHG_BTST2", "B", 0.2, (161.2, 106.05), P("chg.cbtst2", 1))
 
 # ---- (stage 3) J19 pin 1 (fan signal ground, through hole): routed tracks close by cut its spokes into the bottom pour (KiCad's
 # starved-thermal error). A ground via beside it and a 0.4 mm tie on both outer layers give it a real second connection.
@@ -931,9 +971,11 @@ def draw_escapes(bd):
     d = json.load(open(ESCAPE_FILE))
     lay = LAYER_BY_NAME
     for net, layer, w, x0, y0, x1, y1 in d["tracks"]:
-        add_track(bd, net, lay[layer], w, (x0, y0), (x1, y1))
+        if net not in ESCAPE_REDRAWN:       # (stage 5) escapes redrawn in the tables
+            add_track(bd, net, lay[layer], w, (x0, y0), (x1, y1))
     for net, x, y, dia, drill in d["vias"]:
-        add_via(bd, net, (x, y), dia, drill)
+        if net not in ESCAPE_REDRAWN:
+            add_via(bd, net, (x, y), dia, drill)
     return len(d["vias"])
 
 
