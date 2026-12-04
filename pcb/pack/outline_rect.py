@@ -25,10 +25,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD_FILE = os.path.join(HERE, "layouts", "default", "default.kicad_pcb")
 
 X0, Y0 = 100.0, 100.0        # top-left corner of the rectangle, mm (KiCad y points down)
-W, H = 46.0, 24.0            # size, mm
+W, H = 56.5, 22.0            # size, mm
 R = 1.0                      # corner radius, mm
-HOLE_IN = 3.5                # hole centre to the two edges at its corner, mm
-HOLES = {"h1": (X0 + HOLE_IN, Y0 + HOLE_IN), "h2": (X0 + W - HOLE_IN, Y0 + H - HOLE_IN)}
+HOLES = {"h1": (X0 + 4.2, Y0 + 11.0), "h2": (X0 + 52.95, Y0 + 11.0)}   # hole centres, mm
 LABELS = {"w_outpos": "OUT+", "w_outneg": "OUT-", "w_bpos": "B+", "w_bneg": "B-",
           "w_spos": "S+", "w_c2": "C2", "w_c1": "C1", "w_sneg": "S-"}
 LABEL_DY = -2.6              # label centre above the pad centre, mm
