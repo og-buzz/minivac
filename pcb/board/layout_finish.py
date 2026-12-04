@@ -22,6 +22,8 @@ LAYERS = [pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu]
 LNAME = {pcbnew.F_Cu: "F.Cu", pcbnew.In2_Cu: "In2.Cu", pcbnew.B_Cu: "B.Cu"}
 VIA_D, VIA_DRILL = 0.45, 0.2
 VIA_COST = 14.0
+NODE_LIMIT = 1500000
+MARGIN = 6.0        # mm round the two ends of a connection: the area searched
 
 
 def mm(v):
@@ -183,7 +185,7 @@ def astar(grid, trk, via, starts, goals):
                 path.append(prev[path[-1]])
             return path[::-1]
         n += 1
-        if n > 600000:
+        if n > NODE_LIMIT:
             return None
         i, j, li = s
         for di, dj, c in steps:
@@ -303,7 +305,7 @@ def finish(board_file, drc_json, width_of, routed_file, only_nets=None, log=prin
         nc = board.FindNet(net).GetNetCode()
         w = width_of(net)
         (ax, ay), (bx, by) = [(i["pos"]["x"], i["pos"]["y"]) for i in it]
-        m = 6.0
+        m = MARGIN
         grid = Grid(board, min(ax, bx) - m, min(ay, by) - m, max(ax, bx) + m, max(ay, by) + m)
         vd, vdr = via_of(net)
         trk, via = obstacles(board, grid, nc, w, net in POWER, vd)
@@ -311,7 +313,22 @@ def finish(board_file, drc_json, width_of, routed_file, only_nets=None, log=prin
         g = item_cells(board, grid, it[1]["description"], (bx, by), nc, trk)
         for c in s | g:       # the end cells themselves are free (inside own copper)
             trk[LAYERS[c[2]]][c[1], c[0]] = False
+        gnd_fanout = net == "GND"
+        if gnd_fanout:        # ground: any spot for a via joins the In1 plane; go to the nearest such spot from the first item
+            ci, cj = grid.idx(ax, ay)
+            g = set()
+            for j in range(max(0, cj - 40), min(grid.ny, cj + 41)):
+                for i in range(max(0, ci - 40), min(grid.nx, ci + 41)):
+                    if not via[j, i]:
+                        for li in range(len(LAYERS)):
+                            if not trk[LAYERS[li]][j, i]:
+                                g.add((i, j, li))
+            if not g:
+                bad.append((net, (ax, ay), (bx, by)))
+                continue
         path = astar(grid, trk, via, s, g)
+        if path and gnd_fanout:
+            path = path + [(path[-1][0], path[-1][1], (path[-1][2] + 1) % len(LAYERS))]    # ends in a via
         if not path:
             bad.append((net, (ax, ay), (bx, by)))
             log(f"   open: {net} between ({ax:.2f},{ay:.2f}) and ({bx:.2f},{by:.2f})")

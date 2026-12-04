@@ -189,9 +189,9 @@ zone("charger SYS", "VSYS", "B", 20, [
 zone("charger PMID", "CHG_PMID", "B", 20, [
     padarea(U2, 29, 0.0), rect(167.2, 109.75, 168.2, 110.05),
     padarea("chg.cpmid_hf", 1, 0.3), padarea("chg.cpmid1", 1, 0.4), padarea("chg.cpmid2", 1, 0.4),
-    rect(167.6, 109.45, 175.6, 111.25), rect(167.6, 109.45, 168.4, 113.6)])
-zone("PMID third capacitor (top)", "CHG_PMID", "F", 20, [padarea("chg.cpmid3", 1, 0.3), rect(169.3, 110.35, 174.7, 111.25)])
-vias_near("CHG_PMID", (174.1, 110.85), 2, 1.0)
+    rect(167.6, 109.45, 175.9, 111.25), rect(167.6, 109.45, 168.4, 112.7)])
+zone("PMID third capacitor (top)", "CHG_PMID", "F", 20, [padarea("chg.cpmid3", 1, 0.3), rect(169.3, 110.35, 176.3, 111.25)])
+vias_near("CHG_PMID", (175.4, 111.0), 2, 1.5)
 zone("charger BAT_IC", "CHG_BAT_IC", "B", 20, [
     rect(163.95, 100.75, 165.95, 103.45), rect(159.4, 102.05, 164.3, 103.45), padarea("chg.cbat2", 1, 0.35),
     padarea("chg.cbat1", 1, 0.35), rect(165.5, 103.45, 166.75, 107.42)])
@@ -212,8 +212,8 @@ track("CHG_SW2", "B", 0.3, (165.6, 108.55), (164.85, 108.3), tap="between vias u
 track("CHG_SW1", "B", 0.3, (165.6, 109.45), (164.85, 109.7), tap="between vias under the IC")
 track("CHG_SW2", "In2", 0.4, (164.85, 108.3), (165.6, 108.55), (167.3, 107.9), tap="under the IC, between its vias")
 track("CHG_SW1", "In2", 0.4, (164.85, 109.7), (165.6, 109.45), (167.3, 110.1), tap="under the IC, between its vias")
-track("CHG_SW2", "In2", 1.5, (167.3, 107.9), (171.6, 107.9), (171.6, 102.2), (172.35, 101.75))
-track("CHG_SW1", "In2", 1.5, (167.3, 110.1), (172.3, 110.1), (176.9, 105.5), (178.9, 103.4), (181.0, 103.4))
+track("CHG_SW2", "In2", 2.0, (167.3, 107.9), (171.6, 107.9), (171.6, 102.2), (172.35, 101.75))
+track("CHG_SW1", "In2", 2.0, (167.3, 110.25), (173.4, 110.25), (177.2, 106.3), (179.0, 104.4), (181.0, 103.4))
 for xy in ((172.85, 101.35), (172.85, 102.15), (171.85, 101.75), (171.85, 100.95)):
     via("CHG_SW2", xy, 0.6, 0.3)
 zone("charger SW2 at L2", "CHG_SW2", "B", 25, [padarea("chg.l1", 2, 0.05), rect(171.45, 100.55, 173.6, 102.6)])
@@ -353,7 +353,7 @@ zone("VBUS top rear strip", "VBUS", "F", 20, [rect(159.3, 113.9, 188.3, 116.4), 
                                              rect(159.3, 112.2, 161.2, 113.9), rect(166.4, 113.0, 168.4, 113.9)])
 vias_near("VBUS", (188.0, 114.6), 4, 1.6)
 vias_near("VBUS", (167.2, 113.75), 2, 0.9)
-zone("VBUS at the charger (bottom)", "VBUS", "B", 20, [rect(165.55, 110.9, 166.45, 112.9), rect(165.55, 112.9, 167.9, 114.3)])
+zone("VBUS at the charger (bottom)", "VBUS", "B", 21, [rect(165.55, 110.9, 166.45, 112.9), rect(165.55, 112.9, 167.9, 114.3)])
 zone("VBUS first 10 uF (bottom)", "VBUS", "B", 20, [padarea("chg.cvbus1", 1, 0.25), rect(159.4, 111.0, 161.0, 113.5)])
 vias_near("VBUS", P("chg.cvbus1", 1, 0.0, 2.2), 1, 1.0)
 track("VBUS", "B", 0.25, P(U2, 8, -0.05, 0.25), P("chg.cvbus1", 1), tap="charger VAC1/VAC2 sense pins")
@@ -598,13 +598,13 @@ def fill(board):
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
 
 
-def build(board, routed=True):
+def build(board, routed=True, stitching=True):
     """Remove all copper, draw the pre-routed copper and (if routed) the stored autorouter result, fill. Returns counts."""
     clear_copper(board)
     bd = Board(board)
     draw_prerouted(bd)
     nt, nv = draw_routed(bd) if routed else (0, 0)
-    ns = stitch(bd) if routed and nt else 0
+    ns = stitch(bd) if routed and nt and stitching else 0
     fill(board)
     return dict(zones=len(ZONES), pre_vias=len(VIAS), pre_tracks=sum(len(p) - 1 for *_, p in TRACKS), routed_tracks=nt, routed_vias=nv,
                 stitch=ns)
@@ -616,7 +616,7 @@ AUTOROUTE_IGNORE = ["PWR_5A", "PWR_3A", "MOTOR_1A"]   # drawn by script (above, 
 AUTOROUTE_PRIORITY = ["SENSE"]     # routed first in every pass, the others may not rip them up
 
 
-def autoroute(board_file, out, passes=20, threads=3, extra=(), store=True):
+def autoroute(board_file, out, passes=20, threads=3, extra=(), store=True, resume=False):
     """Route the signals with Freerouting in a scratch copy `out` (outside the repository) and store the result in ROUTED_FILE.
     The copy holds the pre-routed copper (locked, so exported as fixed wiring), the In1 ground plane and the power pours as planes,
     but not the outer-layer ground pours (they are filled after routing; the router connects ground pads to In1 by vias).
@@ -639,6 +639,8 @@ def autoroute(board_file, out, passes=20, threads=3, extra=(), store=True):
     clear_copper(b)
     bd = Board(b)
     draw_prerouted(bd)
+    if resume:      # continue from the stored routes (drawn unlocked, so the router may rip them up and route them again)
+        draw_routed(bd)
     for z in list(b.Zones()):
         if z.GetZoneName() in ("GND pour top", "GND pour bottom"):
             b.RemoveNative(z)
@@ -683,9 +685,9 @@ def autoroute(board_file, out, passes=20, threads=3, extra=(), store=True):
         raise SystemExit("no session file written")
     b = pcbnew.LoadBoard(pcb)
     pre = {(round(mm(t.GetStart().x), 3), round(mm(t.GetStart().y), 3), round(mm(t.GetEnd().x), 3), round(mm(t.GetEnd().y), 3))
-           for t in b.GetTracks() if t.GetClass() != "PCB_VIA"}
+           for t in b.GetTracks() if t.GetClass() != "PCB_VIA" and t.IsLocked()}
     pre_v = {(t.GetNetname(), round(mm(t.GetPosition().x), 3), round(mm(t.GetPosition().y), 3))
-             for t in b.GetTracks() if t.GetClass() == "PCB_VIA"}
+             for t in b.GetTracks() if t.GetClass() == "PCB_VIA" and t.IsLocked()}
     pcbnew.ImportSpecctraSES(b, ses)
     tracks, vias = [], []
     names = {pcbnew.F_Cu: "F.Cu", pcbnew.In1_Cu: "In1.Cu", pcbnew.In2_Cu: "In2.Cu", pcbnew.B_Cu: "B.Cu"}
@@ -714,6 +716,27 @@ def autoroute(board_file, out, passes=20, threads=3, extra=(), store=True):
 # design current of each class (SPEC.md; layout_main.py NETCLASSES) and its class width
 CLASS_CURRENT = {"PWR_5A": 3.0, "PWR_3A": 3.0, "RAIL_2A": 2.0, "MOTOR_1A": 1.0}
 CU_THICK_MIL = {pcbnew.F_Cu: 1.378, pcbnew.B_Cu: 1.378, pcbnew.In1_Cu: 0.598, pcbnew.In2_Cu: 0.598}   # 1 oz outer, 0.5 oz inner
+
+
+# the narrowest drawn width of each pour path (from the tables above), the current it carries (SPEC.md) and what it feeds
+POUR_PATHS = [
+    ("pack in: XT30 -> shunt", "PACK+", pcbnew.B_Cu, 2.4, 3.0, "3 A continuous, 5 A for a second"),
+    ("shunt -> ship FET", "BAT", pcbnew.B_Cu, 1.1, 3.0, "beside the shunt's BAT pad, then 3.4 mm"),
+    ("ship FET -> charger BAT pins", "CHG_BAT_IC", pcbnew.B_Cu, 1.25, 3.0, "band to pins 22/23, 2 mm elsewhere"),
+    ("charger SYS -> top VSYS", "VSYS", pcbnew.B_Cu, 1.8, 3.0, "band under the SYS capacitors, six vias"),
+    ("top VSYS to the fuses", "VSYS", pcbnew.F_Cu, 6.0, 3.0, "pour under the XT30's rear half"),
+    ("VSYS forward to the 5 V regulator", "VSYS", pcbnew.F_Cu, 3.1, 1.0, "strip under the XT30's right side"),
+    ("VSYS front strip to the 3.3 V regulator", "VSYS", pcbnew.In2_Cu, 2.2, 0.3, "In2"),
+    ("fan rail", "VFAN", pcbnew.F_Cu, 2.0, 3.0, "track XF3 -> J18"),
+    ("motor rail right", "VMOT", pcbnew.F_Cu, 4.4, 1.0, "XF2 -> C67, U7"),
+    ("motor rail west", "VMOT", pcbnew.In2_Cu, 2.9, 2.0, "In2 strip to U5 and U6 (two drivers, 1 A limit each)"),
+    ("USB VBUS_RAW", "VBUS_RAW", pcbnew.F_Cu, 1.5, 3.0, "receptacle -> fuse"),
+    ("USB VBUS down the right side", "VBUS", pcbnew.In2_Cu, 6.2, 3.0, "In2 under J7"),
+    ("USB VBUS along the rear edge", "VBUS", pcbnew.F_Cu, 2.5, 3.0, "top strip behind H2 and under the XT30's plug"),
+    ("charger PMID", "CHG_PMID", pcbnew.B_Cu, 1.8, 3.0, "band under the PMID capacitors"),
+    ("charger switch nodes", "CHG_SW1", pcbnew.In2_Cu, 2.0, 3.0, "In2 tracks to the inductor, 10 to 15 mm"),
+    ("charger switch nodes at 1.5 A input", "CHG_SW1", pcbnew.In2_Cu, 2.0, 1.5, "the same at half the input current"),
+]
 
 
 def ipc2221_rise(current, width_mm, layer):
@@ -788,7 +811,10 @@ def check_copper(board, classes):
         summ.setdefault(k, []).append(mm(t.GetWidth()))
     for (net, why), ws in sorted(summ.items()):
         print(f"     {net:10s} {len(ws)} x {min(ws):.2f} mm  {why}")
-    print("   power pours: zones carry the high-current paths (layout_route.py); their minimum width setting is 0.2 mm, the widths drawn are in the tables")
+    print("   power pours (the high-current paths): narrowest drawn width of each path, its current and the IPC-2221 rise; the fill can be")
+    print("   narrower locally where a via or pad of another net cuts it (the zones' minimum width is 0.2 mm)")
+    for name, net, lay, w, cur, what in POUR_PATHS:
+        print(f"     {name:34s} {net:9s} {board.GetLayerName(lay):6s} {w:4.1f} mm at {cur:.1f} A: rise {ipc2221_rise(cur, w, lay):3.0f} C  ({what})")
     # Kelvin pair: the BAT and PACK+ tracks from the shunt's pads to the filter resistors
     fps = {fp.GetFieldByName("atopile_address").GetText(): fp for fp in board.GetFootprints() if fp.HasFieldByName("atopile_address")}
     rs = fps.get("mon.rs")

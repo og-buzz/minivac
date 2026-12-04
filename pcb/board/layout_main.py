@@ -1175,9 +1175,9 @@ def drc(board):
 # ------------------------------------------------------------------------------------------------ pictures
 PICTURES = [
     # (file, side drawn, layers, title)
-    ("layout_top", "F", "F.Cu,F.SilkS,F.Fab,Edge.Cuts,Dwgs.User,Cmts.User",
-     "Main board, top side assembly view, seen from above (robot front at the top)"),
-    ("layout_bottom", "B", "B.Cu,B.SilkS,B.Fab,Edge.Cuts,Dwgs.User,Cmts.User",
+    ("layout_top", "F", "F.Mask,F.SilkS,F.Fab,Edge.Cuts,Dwgs.User,Cmts.User",
+     "Main board, top side assembly view (pads, silkscreen, outlines), seen from above (robot front at the top)"),
+    ("layout_bottom", "B", "B.Mask,B.SilkS,B.Fab,Edge.Cuts,Dwgs.User,Cmts.User",
      "Main board, bottom side assembly view, seen from below (front at the top, robot left on the right)"),
     ("copper_1_top", "F", "F.Cu,Edge.Cuts", "Copper layer 1, F.Cu (top), seen from above"),
     ("copper_2_in1", "F", "In1.Cu,Edge.Cuts", "Copper layer 2, In1.Cu (ground plane), seen from above"),
@@ -1220,7 +1220,7 @@ def pictures():
         print("wrote", os.path.relpath(png, HERE))
     for side in ("top", "bottom"):
         png = os.path.join(HERE, f"render_{side}.png")
-        r = subprocess.run(["kicad-cli", "pcb", "render", "--side", side, "--width", "2000", "--height", "900", "--background",
+        r = subprocess.run(["kicad-cli", "pcb", "render", "--side", side, "--width", "2000", "--height", "900", "--zoom", "2.3", "--background",
                             "opaque", "--quality", "high", "-o", png, BOARD_FILE], stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL)
         print("wrote" if r.returncode == 0 else "FAILED", os.path.relpath(png, HERE))
@@ -1305,6 +1305,11 @@ def place():
     for fp in board.GetFootprints():
         if addr(fp) not in ("h1", "h2", "h3", "h4"):
             tidy_reference(fp)
+            # (stage 2) the silkscreen keeps the references of the parts a person handles or probes (ICs, connectors, fuse
+            # holders, inductors, transistors, switches, lights, test pads); the small resistors, capacitors and diodes, whose
+            # 1 mm text cannot sit beside them on this board, have it hidden (netlist.md and fab/main-cpl.csv give their places)
+            ref = fp.GetReference()
+            fp.Reference().SetVisible(not re.match(r"^(R|C|D)\d", ref))
     ics = sorted(pl.fps[a].GetReference() for a in ("chg.u1", "chg.q1", "aon.u1", "vis5.u1", "mot.ch_l.u", "mot.ch_r.u", "mot.ch_b.u"))
     board.Save(BOARD_FILE)
     patch_stackup_text()
@@ -1373,13 +1378,89 @@ def preroute():
     print(f"preroute: {ok} motor-output connections routed, {len(bad)} open: {bad}")
 
 
+def finish():
+    """Close what the autorouter left open: route the board (layout_route.build with the stored autorouter result), list the open
+    connections with KiCad's DRC, route each with the grid router of layout_finish.py (signals 0.2 mm; RAIL_2A nets at their class
+    width 0.8 mm where it fits, else 0.4 then 0.2 mm, reported; ground pads by a short track to a via into the In1 plane), append the
+    result to layout_routed.json and route again. Repeatable: a second run finds nothing to do."""
+    import shutil
+    import tempfile
+    import layout_route as R
+    import layout_finish as F
+    power = {n for c in NETCLASSES if c[0] in ("PWR_5A", "PWR_3A", "RAIL_2A", "MOTOR_1A") for n in c[5]}
+    rail = {n for c in NETCLASSES if c[0] == "RAIL_2A" for n in c[5]}
+    widths = [(0.8, 6.0), (0.4, 12.0), (0.2, 20.0)]      # (RAIL_2A width, search margin): later passes look further afield
+    # repair first: routed (stored) tracks and vias that DRC finds too close to other copper are taken out of layout_routed.json,
+    # so that the grid router can route their connections again (after a change of the drawn copper, for example)
+    for rep in range(3):
+        board = pcbnew.LoadBoard(BOARD_FILE)
+        R.build(board)
+        board.Save(BOARD_FILE)
+        tmpd = tempfile.mkdtemp(prefix="repair-")
+        base = os.path.join(tmpd, "rep")
+        shutil.copy(BOARD_FILE, base + ".kicad_pcb")
+        unique_uuids(base + ".kicad_pcb")
+        for ext in (".kicad_pro", ".kicad_dru"):
+            shutil.copy(os.path.splitext(BOARD_FILE)[0] + ext, base + ext)
+        js = base + "_drc.json"
+        subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--units", "mm", "-o", js, base + ".kicad_pcb"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        viol = [v for v in json.load(open(js))["violations"] if v["type"] in ("clearance", "shorting_items", "tracks_crossing",
+                                                                                "hole_clearance", "copper_edge_clearance", "hole_to_hole")]
+        shutil.rmtree(tmpd)
+        data = json.load(open(R.ROUTED_FILE))
+        drop_t, drop_v = set(), set()
+        for v in viol:
+            for it in v["items"]:
+                x, y = round(it["pos"]["x"], 2), round(it["pos"]["y"], 2)
+                if it["description"].startswith("Via"):
+                    drop_v.add((x, y))
+                elif it["description"].startswith("Track"):
+                    drop_t.add((x, y))
+        nt = [tr for tr in data["tracks"] if (round(tr[3], 2), round(tr[4], 2)) not in drop_t and (round(tr[5], 2), round(tr[6], 2)) not in drop_t]
+        nv = [vv for vv in data["vias"] if (round(vv[1], 2), round(vv[2], 2)) not in drop_v]
+        removed = len(data["tracks"]) - len(nt) + len(data["vias"]) - len(nv)
+        if not removed:
+            break
+        data["tracks"], data["vias"] = nt, nv
+        json.dump(data, open(R.ROUTED_FILE, "w"), indent=0)
+        print(f"repair: {removed} stored tracks and vias in conflict with other copper taken out")
+    for attempt, (wr, F.MARGIN) in enumerate(widths):
+        board = pcbnew.LoadBoard(BOARD_FILE)
+        R.build(board)
+        board.Save(BOARD_FILE)
+        tmpd = tempfile.mkdtemp(prefix="finish-")
+        base = os.path.join(tmpd, "fin")
+        shutil.copy(BOARD_FILE, base + ".kicad_pcb")
+        unique_uuids(base + ".kicad_pcb")
+        for ext in (".kicad_pro", ".kicad_dru"):
+            shutil.copy(os.path.splitext(BOARD_FILE)[0] + ext, base + ext)
+        js = base + "_drc.json"
+        subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--units", "mm", "-o", js, base + ".kicad_pcb"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        n_open = len(json.load(open(js))["unconnected_items"])
+        if not n_open:
+            shutil.rmtree(tmpd)
+            break
+        ok, bad = F.finish(base + ".kicad_pcb", js, lambda n: wr if n in rail else 0.2, R.ROUTED_FILE, power=power,
+                           log=lambda s: None)
+        print(f"finish pass {attempt + 1} (RAIL_2A at {wr} mm): {n_open} open before, {ok} routed, {len(bad)} still open")
+        shutil.rmtree(tmpd)
+        if not ok:
+            break
+    board = pcbnew.LoadBoard(BOARD_FILE)
+    R.build(board)
+    board.Save(BOARD_FILE)
+
+
 def fab():
     """Manufacturing files into fab/ (layout_fab.py)."""
     import layout_fab
     layout_fab.main(BOARD_FILE)
 
 
-COMMANDS = {"place": place, "check": None, "pictures": pictures, "route": route, "fab": fab, "preroute": preroute}
+COMMANDS = {"place": place, "check": None, "pictures": pictures, "route": route, "fab": fab, "preroute": preroute,
+            "finish": finish}
 
 if __name__ == "__main__":
     if not ((len(sys.argv) == 2 and sys.argv[1] in COMMANDS) or

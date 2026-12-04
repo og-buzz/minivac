@@ -2,30 +2,97 @@
 
 The main board of the robot vacuum's three boards (see `SPEC.md`, "Three boards"): pack input and monitor, charger and power path, USB-C charge
 input, the two buck regulators, the supervisor, motor drive, sensing, the fan's leads and the camera lead. It is written in atopile 0.15.9
-(`*.ato`) and laid out in KiCad 9 by scripts (`layout_main.py`, `layout_route.py`, `layout_finish.py`, `layout_fab.py`).
+(`*.ato`) and laid out in KiCad 9 by scripts (`layout_main.py` with `layout_route.py`, `layout_finish.py` and `layout_fab.py`).
 How the atopile project behaves, the traps and the history are in `NOTES.md`; the circuit's decisions are in `SPEC.md`, `REVIEW-power.md`
-and `REVIEW-control.md`.
+and `REVIEW-control.md`; `netlist.md` lists every part, pad and net.
 
 ## The board as laid out
 
-**What I am not sure of.** TODO
+**What I am not sure of.** This is a first prototype spin, and several things in it are judgement or estimate, not
+checked against hardware. The charger's power stage follows TI's Figure 8-21 in its order, but the first 10 uF on SYS and PMID sit about
+3.2 mm from their pins and the switch nodes run 10 to 15 mm on the inner layer In2 (0.5 oz copper, 2 mm wide) to the inductor, about twice
+TI's example; by IPC-2221 that copper would rise far too much at a 3 A input and is fine at 1.5 A, so the input-current limit in firmware
+matters, and the switching noise has not been seen. In2 carries the motor rail across the board (2.9 mm, 0.5 oz: about 22 C at 2 A by
+IPC-2221). The mated height of the fan plug (about 11 mm) and the way its two wires run past J17 and J19 are estimates from JST's catalogue,
+not a real plug. KiCad's DRC still reports @DRCERR@: 12 of them are the Kelvin and sense taps of PACK+ and BAT, which the power class's
+2 mm width rule catches, and 1 is the stock NexFET land pattern of Q1 against the power class's clearance; no rule was waived for them, so the
+owner decides. @OPENTXT@ Two test pads (PACK+, BAT) are underneath. The long list of hand-fitted parts follows `../BOM.md`'s stock
+check, which may be out of date. Rotations in the placement file are KiCad's and must be checked in JLCPCB's preview. The thermal paths of
+the charger and the three motor drivers (underneath, into In1 through vias) were not calculated.
+
+Pictures (2000 px, white): `layout_top.png` and `layout_bottom.png` (assembly views: pads, silkscreen, fabrication outlines; the bottom seen
+from below), `copper_1_top.png`, `copper_2_in1.png`, `copper_3_in2.png`, `copper_4_bottom.png` (each copper layer seen from above),
+`render_top.png` and `render_bottom.png` (KiCad's 3D view; only the parts whose models are in this checkout show).
 
 ### Size, stack and rules
 
-TODO
+- **Outline:** 145.3 x 49.3 mm, the shape of `../outline.py` (rear edge X 33, front arc R 82.4, camera notch, two wings), 4582 mm2 after the
+  two boss holes and the two cut-outs over the deck's wire slots (6.6 x 14.6 mm each, new in stage 2). Four M3 holes on the bosses.
+- **Stack:** 4 layers, JLCPCB's standard 1.6 mm build JLC04161H-7628: 1 oz outer copper, 0.5 oz inner; ENIG; green mask; vias tented.
+  F.Cu: top parts, signals, the VSYS and VBUS pours. In1.Cu: one solid ground plane, no track on it. In2.Cu: power strips (VSYS to the
+  regulators, VMOT to the drivers, VBUS down the right side, the charger's switch nodes) and signals. B.Cu: bottom parts, the charger's and the
+  drivers' power pours, signals. Ground pours fill the free area of F.Cu and B.Cu and are stitched to In1 by vias on a 2.5 mm grid.
+- **Parts:** 85 footprints on top (connectors, fuse holders, the supervisor, the regulators, test pads), 183 underneath (the charger, the
+  three motor drivers, the monitor, most passives), and the 4 holes. Tallest underneath 3.2 mm (L2); tallest on top the fan plug, about 11 mm mated.
+- **Rules** (JLCPCB multilayer capabilities, in `layouts/default/default.kicad_pro` and `.kicad_dru`, written by `layout_main.py place`):
+  tracks 0.1 mm minimum (signals 0.2, power classes 0.5 to 2.0 mm outside the power ICs' courtyards), clearance 0.1 mm board minimum,
+  0.15 mm signals, 0.2 mm power classes; vias 0.45/0.2, 0.6/0.3 mm; copper 0.3 mm from every edge; silkscreen text 1.0 mm.
+- **Result:** @RESULT@
 
 ### How to rebuild
 
-TODO
+From `pcb/board`, with atopile on the path (`export PATH="$HOME/.local/bin:$PATH"`):
 
-### How to order
+    HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 ato build   # only after the .ato files changed (offline)
+    python3 ../outline.py                 # outline, cut-outs, holes, origin
+    python3 layout_main.py place          # every footprint, stackup, rules
+    python3 layout_main.py route          # all copper from the tables and the stored routes, then the fills
+    python3 layout_main.py check          # placement and copper checks and KiCad's DRC
+    python3 layout_main.py pictures       # the pictures above
+    python3 layout_main.py fab            # fab/
 
-TODO
+The routes are stored (`layout_preroute.json`: motor outputs; `layout_routed.json`: everything the autorouter and the finishing router
+drew), so a rebuild needs no autorouter. After a change of placement or of the drawn copper: `preroute`, `route`, `autoroute <scratch dir>`
+(Freerouting, about an hour), `finish`, `route` (see `NOTES.md`, "Layout, stage 2").
+
+### How to order (JLCPCB)
+
+1. PCB: upload `fab/main-gerber.zip`. 4 layers, 1.6 mm, FR-4, ENIG, impedance/stack "JLC04161H-7628" (their default), layer order from the
+   file names: F_Cu (1), In1_Cu (2, ground), In2_Cu (3), B_Cu (4). The drill files and the coordinates use the robot's origin (X = 0, Y = 0),
+   which lies outside the board; the Gerbers and the placement file use the same origin.
+2. Assembly: "Standard PCBA", both sides. BOM `fab/main-bom.csv`, placement `fab/main-cpl.csv` (both sides, KiCad's rotations unchanged).
+   In the placement preview check the rotation of every part listed in `fab/rotation-check.txt` (polarised parts and parts with more than
+   two pads); correct them there.
+3. Fit by hand the parts of `fab/hand-fitted.csv` (next section). The three 5 A fuses (Littelfuse 0451005.MRL) go into XF1, XF2, XF3 by hand.
 
 ### Fitted by hand
 
-TODO
+`fab/hand-fitted.csv` lists them with the reason; they are not in the BOM and placement files. Through hole (soldered by hand after the assembly): J2, J5 and J17 (JST PH side entry),
+J3 (XT30 pack connector), J18 (JST VH side entry, fan power), J19 (JST XH, fan signal). Pads only: J16 (Tag-Connect TC2030, no part), the
+test pads TP1 to TP24. Flagged in `../BOM.md` as out of stock (OUT) or not found (?): BUZZER1 (Murata PKLCS1212, OUT); C13, C14, C15, C25,
+C26 (Samsung CL31A106KBHNNNE 10 uF 50 V 1206, OUT); C16, C24, C27, C71, C72, C74 (Samsung CL05B104KB54PNC 100 nF 0402, OUT); D1 (TI TVS2200,
+OUT); D4, D9, D10 (TI ESD2CAN24, ?); J8, J11, J12, J13 (JST BM04B-SRSS-TB, OUT); LED1 (Everlight green LED, ?); R3 (Vishay TNPW 31.2 k 0.1 %, ?);
+R17, R18 (10 ohm, OUT); R114 (270 k, OUT); U3 (TI INA228, ?); U5, U6, U7 (TI DRV8231A, ?); U10 (ST LSM6DSV, LGA-14, ?); U13 (TI SN74LVC1G17, OUT).
+Several of these (the LGA gyro U10, the VSSOP INA228 U3, the PowerPAD drivers, the WSON TVS) need hot air or a stencil to fit by hand.
+
+At the time of the order, check these numbers in JLCPCB's parts list again: several were out of stock or missing in the lookup of `../BOM.md`
+(2026-12-03); any that is in stock then can go back into the assembly (remove it from `layout_fab.py`'s list by updating `../BOM.md`).
 
 ### Bring-up order
 
-TODO
+With a meter and a current-limited bench supply, before the pack is connected:
+
+1. Look at the board under a lens: solder bridges on U2 (0.4 mm QFN), U12 (LQFP-64), U10 (LGA), the USB-C receptacle J1.
+2. Fuses out. With the meter (resistance), each rail to GND: PACK+, BAT, VSYS, VBUS_RAW, VBUS, VMOT, VFAN, +3V3_AON, +5V_VIS, +3V3_SNS.
+   None may read near 0 ohm (the capacitors charge, so the reading climbs). PACK+ to BAT across the shunt R20 reads about 0 ohm (5 mohm).
+3. Check the XT30's polarity against the pack lead with the meter before anything else (pad 2 = PACK+, pad 1 = GND; UNVERIFIED against
+   AMASS's drawing, see `parts/parts.ato`).
+4. Bench supply at 11 V, current limit 50 mA, into the XT30 (PACK+ / GND), fuses still out. The charger and the always-on regulator start:
+   +3V3_AON at TP1 3.3 V (3.30 V nominal), the current a few mA. VSYS at TP14 close to the supply (the ship FET is on with no firmware,
+   `charger.ato`). Nothing may get warm.
+5. Raise the limit to 200 mA. Program the supervisor through the Tag-Connect J16; check its current.
+6. Fit XF3 (fan) and XF2 (motors) one at a time with the limit at 300 mA and the leads unplugged: VFAN and VMOT appear, the current does
+   not jump.
+7. USB-C: a 5 V supply at 0.5 A limit on the receptacle (or a USB-C cable from a supply), XF1 fitted: VBUS at TP13 5 V, the charger's
+   STAT light; with the 11 V supply still on BAT side, the input current stays under the hardware limit of about 0.35 A.
+8. Only then the pack, through the pack board and its 15 A fuse.
