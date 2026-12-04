@@ -110,6 +110,10 @@ placement or of the drawn copper: `escape`, `preroute`, `autoroute <scratch dir>
 about an hour), `finish` (half an hour to an hour; `FINISH_RIP_PASSES=0` for a quick pass; stage 4's settings
 `FINISH_RIP_PASSES=6 FINISH_RIP_NETS=3 FINISH_R_LOCAL=4`), `route` (see `NOTES.md`, "Layout, stage 4").
 
+A new `route` draws the same tracks, vias and pour outlines, but where two power pours of equal priority meet, which of them takes the
+overlap changes from run to run (up to 2.5 mm2 of the top VSYS pour; `NOTES.md`, "Layout, stage 6", "Power copper"). Compare the pours
+with the committed board before writing new order files from a new run.
+
 To route by hand in KiCad: open the board, route with the interactive router, save, then `python3 layout_main.py adopt` (writes the
 copper into `layout_routed.json`; refused if a footprint or net changed), `route`, `check`. Without `adopt` the next `route` draws the
 board again from the stored files and the hand work is lost (`NOTES.md`, "Hand routing in KiCad and `adopt`").

@@ -1680,8 +1680,22 @@ U16.3      +3V3_SNS        192.220  112.800  0.60/0.30  centre in the pad  route
 - V5_SW: the pre-route's 0.8 mm bottom track to C80's old place is taken out of `layout_preroute.json` by hand (`preroute` was not run
   again: it routes every rail anew); the tables draw 1.0 mm of 0.8 mm track from the switch node's via to C80's new pad. Its neck at
   pin 5 is 0.40 mm of 0.2 mm track (was 0.54 mm). Rail necks otherwise as before: 29 runs, two over 1 mm.
-- The bottom VSYS input pour at C82 gives way by 0.3 mm at its west edge to FLOW_CS's moved track; its pad and its two vias are
-  untouched (the pour's outline in the tables is unchanged).
+- The bottom VSYS input pour at C82 ("VSYS 5V input (bottom)") gives way to FLOW_CS's moved track: its west edge is at x 171.18
+  instead of 170.95, its fill 5.78 mm2 instead of 6.45; its pad and its two vias are untouched (the pour's outline in the tables is
+  unchanged). VMOT's In4 strip gained 0.4 mm2 (the removed escape via). Every other power pour's fill equals main's to 0.001 mm2
+  on the committed board, but only because of the next point.
+- **The fills of adjoining pours are not the same from one `route` to the next** (found in this stage; it was so before). Where two
+  pours of different nets and equal priority overlap or come within their clearance, KiCad lets the one with the larger identifier
+  (UUID) win, and `route` draws every pour anew with a random identifier. Three runs of `route` on the same files gave: VSYS top
+  225.24, 225.24, 225.55 mm2 (227.75 on main's board); PACK+ XT30 to shunt (top) 18.48 each time (17.04 on main; it then reaches to
+  x 168.43 instead of 168.09, into the top VSYS strip to the 5 V regulator, which is drawn from x 168.3 and 3.1 mm wide);
+  VMOT right top 57.42, 57.04, 57.04; VBUS top at the fuse 23.35, 23.78, 23.78; BAT shunt to ship FET 14.68, 14.42, 14.68;
+  charger BAT_IC 23.20, 23.33, 23.08; charger SYS 28.56, 28.68, 28.68; PMID third capacitor (top) 10.92, 10.92, 10.61; and two
+  more by 0.005 mm2. The sum over all zones hides it (it changes by 0.1 mm2, which stage 2 took for the filler's rounding).
+  **The committed board is a run in which the pours' identifiers have the same order as on main's board file**: a scratch script
+  called the same `layout_route.build` and handed it the pour objects in that order, so that no power pour is filled differently from
+  the board stage 5 checked, except the two named above. A later `route` draws one of the other outcomes again. NOT fixed here: the
+  cure is distinct priorities for the pours that meet, which is a change of the power tables this stage was not to make.
 - 0.10 mm track added: V5_BST under U15, 1.7 mm. VIS_EN's stub under U15 is 3.1 mm of 0.10 mm, as its routed stub was. 0.15 mm
   added: ENC_R_A 1.4 mm between C80's pads, SWDIO 1.8 mm in two places. (The board has long 0.10 mm tracks from the autorouter's necked
   retries since stage 2, VIS_EN's whole route among them; none was added.)
@@ -1731,7 +1745,8 @@ U16.3      +3V3_SNS        192.220  112.800  0.60/0.30  centre in the pad  route
 Verified in this stage:
 - Rebuild from the committed state: offline `ato build`, `outline.py`, `place`, `route`, `check`: the same 270 footprints (place,
   side, angle, pad nets), the same 4127 tracks and vias (net, layer, width, coordinates, lock), the same 50 zone outlines, filled area
-  13872.14 mm2 before and 13872.25 mm2 after, the same DRC counts.
+  13872.14 mm2 before and 13872.25 mm2 after, the same DRC counts. (The fills of single pours differ from run to run: "Power copper"
+  above. The pictures and `fab/` were made from the committed board file, drawn after this test.)
 - `netlist.md` (`readback.py`) against main's: U12.33 MUX_RST to SUP_NC_PB13, U12.55 SUP_NC_PD5 to MUX_RST, TP16 and TP17 gone (MUX7_SCL
   and MUX7_SDA have one pad each, U9.20 and U9.19), 272 to 270 components, 176 nets as before. Nothing else.
 - `pictures` and `fab` ran; `fab/` holds 18 Gerber and drill files (six copper layers, masks, pastes, silkscreens, edge, plated and
