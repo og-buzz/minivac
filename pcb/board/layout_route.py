@@ -17,6 +17,10 @@ import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROUTED_FILE = os.path.join(HERE, "layout_routed.json")
+# Motor outputs (driver underneath -> connector on top, 0.5 mm class): routed by script BEFORE the autorouter with the grid router
+# of layout_finish.py on the pre-routed board (`layout_main.py preroute`), stored here and drawn locked like the tables below
+PREROUTED_FILE = os.path.join(HERE, "layout_preroute.json")
+PREROUTE_NETS = ["MOT_L_A", "MOT_L_B", "MOT_R_A", "MOT_R_B", "MOT_B_A", "MOT_B_B"]
 
 
 def nm(v):
@@ -566,6 +570,13 @@ def draw_prerouted(bd):
     for net, layer, width, pts in TRACKS:
         for a, b_ in zip(pts, pts[1:]):
             add_track(bd, net, layer, width, a, b_)
+    if os.path.exists(PREROUTED_FILE):
+        d = json.load(open(PREROUTED_FILE))
+        lay = {"F.Cu": pcbnew.F_Cu, "In2.Cu": pcbnew.In2_Cu, "B.Cu": pcbnew.B_Cu}
+        for net, layer, w, x0, y0, x1, y1 in d["tracks"]:
+            add_track(bd, net, lay[layer], w, (x0, y0), (x1, y1))
+        for net, x, y, dia, drill in d["vias"]:
+            add_via(bd, net, (x, y), dia, drill)
     return resolve_via_requests(bd)
 
 
@@ -601,8 +612,8 @@ def build(board, routed=True):
 
 # ---------------------------------------------------------------------------------------------- autorouter
 FR_CMD = os.path.expanduser("~/.local/bin/freerouting-offline")
-AUTOROUTE_IGNORE = ["PWR_5A", "PWR_3A"]        # drawn by script (above); the router must not add to them
-AUTOROUTE_PRIORITY = ["MOTOR_1A", "SENSE"]     # routed first in every pass, the others may not rip them up
+AUTOROUTE_IGNORE = ["PWR_5A", "PWR_3A", "MOTOR_1A"]   # drawn by script (above, and the motor outputs by `preroute`)
+AUTOROUTE_PRIORITY = ["SENSE"]     # routed first in every pass, the others may not rip them up
 
 
 def autoroute(board_file, out, passes=20, threads=3, extra=(), store=True):

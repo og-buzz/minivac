@@ -88,12 +88,12 @@ class Grid:
                     g[j] |= (self.X >= a) & (self.X <= b)
 
 
-def obstacles(board, grid, netcode, w, own_power=False):
+def obstacles(board, grid, netcode, w, own_power=False, via_d=VIA_D):
     """Blocked cells per layer for a track of width w (centre line), and for a via centre, against copper of other nets
     (clearance: the larger of the two nets' class clearances, plus 0.01 mm)."""
     def cl(item_net):
         return (CL if (own_power or item_net in POWER) else CL_SIG) + 0.01
-    rt0, rv0 = w / 2, VIA_D / 2
+    rt0, rv0 = w / 2, via_d / 2
     trk = {l: np.zeros((grid.ny, grid.nx), bool) for l in LAYERS}
     via = np.zeros((grid.ny, grid.nx), bool)
     for fp in board.GetFootprints():
@@ -145,7 +145,7 @@ def obstacles(board, grid, netcode, w, own_power=False):
     board.GetBoardPolygonOutlines(edge)
     inside = np.zeros_like(via)
     shr = pcbnew.SHAPE_POLY_SET(edge)
-    shr.Deflate(pcbnew.FromMM(0.3 + max(w / 2, VIA_D / 2)), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, pcbnew.FromMM(0.02))
+    shr.Deflate(pcbnew.FromMM(0.3 + max(w / 2, via_d / 2)), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, pcbnew.FromMM(0.02))
     grid.mark_poly(inside, shr, 0)
     for l in LAYERS:
         trk[l] |= ~inside
@@ -243,6 +243,35 @@ def item_cells(board, grid, desc, pos, netcode, trk):
     return cells
 
 
+def pull(path, trk):
+    """String pulling: on each run of one layer, replace the grid path by the fewest straight segments whose centre line crosses
+    no blocked cell (the grid is already grown by half the width plus the clearance)."""
+    def clear(a, b, l):
+        n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2) + 1
+        for k in range(n + 1):
+            i = int(round(a[0] + (b[0] - a[0]) * k / n))
+            j = int(round(a[1] + (b[1] - a[1]) * k / n))
+            if trk[LAYERS[l]][j, i]:
+                return False
+        return True
+    out = [path[0]]
+    k = 0
+    while k < len(path) - 1:
+        if path[k + 1][2] != path[k][2]:          # via: keep both cells
+            out.append(path[k + 1])
+            k += 1
+            continue
+        best = k + 1
+        m = k + 1
+        while m < len(path) and path[m][2] == path[k][2]:
+            if clear(path[k], path[m], path[k][2]):
+                best = m
+            m += 1
+        out.append(path[best])
+        k = best
+    return out
+
+
 def simplify(path):
     out = [path[0]]
     for k in range(1, len(path) - 1):
@@ -254,7 +283,7 @@ def simplify(path):
     return out
 
 
-def finish(board_file, drc_json, width_of, routed_file, only_nets=None, log=print, power=()):
+def finish(board_file, drc_json, width_of, routed_file, only_nets=None, log=print, power=(), via_of=lambda net: (VIA_D, VIA_DRILL)):
     """Route each open connection of drc_json on board_file; append to routed_file. Returns (routed, failed)."""
     POWER.update(power)
     board = pcbnew.LoadBoard(board_file)
@@ -276,7 +305,8 @@ def finish(board_file, drc_json, width_of, routed_file, only_nets=None, log=prin
         (ax, ay), (bx, by) = [(i["pos"]["x"], i["pos"]["y"]) for i in it]
         m = 6.0
         grid = Grid(board, min(ax, bx) - m, min(ay, by) - m, max(ax, bx) + m, max(ay, by) + m)
-        trk, via = obstacles(board, grid, nc, w, net in POWER)
+        vd, vdr = via_of(net)
+        trk, via = obstacles(board, grid, nc, w, net in POWER, vd)
         s = item_cells(board, grid, it[0]["description"], (ax, ay), nc, trk)
         g = item_cells(board, grid, it[1]["description"], (bx, by), nc, trk)
         for c in s | g:       # the end cells themselves are free (inside own copper)
@@ -286,15 +316,15 @@ def finish(board_file, drc_json, width_of, routed_file, only_nets=None, log=prin
             bad.append((net, (ax, ay), (bx, by)))
             log(f"   open: {net} between ({ax:.2f},{ay:.2f}) and ({bx:.2f},{by:.2f})")
             continue
-        pts = simplify(path)
+        pts = simplify(pull(path, trk))
         for p0, p1 in zip(pts, pts[1:]):
             x0, y0, x1, y1 = grid.X[p0[0]], grid.Y[p0[1]], grid.X[p1[0]], grid.Y[p1[1]]
             if p0[2] != p1[2]:
-                data["vias"].append([net, round(float(x0), 4), round(float(y0), 4), VIA_D, VIA_DRILL])
+                data["vias"].append([net, round(float(x0), 4), round(float(y0), 4), vd, vdr])
                 v = pcbnew.PCB_VIA(board)
                 v.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(float(x0)), pcbnew.FromMM(float(y0))))
-                v.SetWidth(pcbnew.FromMM(VIA_D))
-                v.SetDrill(pcbnew.FromMM(VIA_DRILL))
+                v.SetWidth(pcbnew.FromMM(vd))
+                v.SetDrill(pcbnew.FromMM(vdr))
                 v.SetNet(board.FindNet(net))
                 board.Add(v)
             else:

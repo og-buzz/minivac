@@ -1324,18 +1324,67 @@ def route():
           "{stitch} ground stitching vias; filled".format(**n))
 
 
+def unique_uuids(path):
+    """atopile copies the UUIDs of a footprint's pads and drawings into every copy of the footprint, so KiCad's DRC report names
+    the wrong copy (and the wrong place) of an item. For a report that must locate items, give every repeated UUID a fresh one
+    (only in scratch copies; the board itself keeps atopile's)."""
+    import uuid
+    txt = open(path).read()
+    seen = set()
+
+    def rep(m):
+        u = m.group(1)
+        if u in seen:
+            return f'(uuid "{uuid.uuid4()}")'
+        seen.add(u)
+        return m.group(0)
+    open(path, "w").write(re.sub(r'\(uuid "([0-9a-f-]+)"\)', rep, txt))
+
+
+def preroute():
+    """The motor outputs (layout_route.PREROUTE_NETS) by the grid router of layout_finish.py on the board with the pre-routed copper
+    of layout_route.py only (no autorouter tracks), 0.5 mm wide (MOTOR_1A) with 0.6/0.3 mm vias; written to layout_preroute.json,
+    which `route` then draws locked. Run it after `place` when the placement changed, then `route` and `autoroute`."""
+    import shutil
+    import tempfile
+    import layout_route as R
+    import layout_finish as F
+    if os.path.exists(R.PREROUTED_FILE):
+        os.remove(R.PREROUTED_FILE)
+    tmpd = tempfile.mkdtemp(prefix="preroute-")
+    base = os.path.join(tmpd, "pre")
+    board = pcbnew.LoadBoard(BOARD_FILE)
+    saved = R.ROUTED_FILE
+    R.ROUTED_FILE = os.path.join(tmpd, "none.json")
+    R.build(board)
+    R.ROUTED_FILE = saved
+    board.Save(base + ".kicad_pcb")
+    unique_uuids(base + ".kicad_pcb")
+    for ext in (".kicad_pro", ".kicad_dru"):
+        shutil.copy(os.path.splitext(BOARD_FILE)[0] + ext, base + ext)
+    js = base + "_drc.json"
+    subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--units", "mm", "-o", js, base + ".kicad_pcb"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    json.dump({"tracks": [], "vias": []}, open(R.PREROUTED_FILE, "w"))
+    power = {n for c in NETCLASSES if c[0] in ("PWR_5A", "PWR_3A", "RAIL_2A", "MOTOR_1A") for n in c[5]}
+    ok, bad = F.finish(base + ".kicad_pcb", js, lambda n: 0.5, R.PREROUTED_FILE, only_nets=set(R.PREROUTE_NETS), power=power,
+                       via_of=lambda n: (0.6, 0.3))
+    shutil.rmtree(tmpd)
+    print(f"preroute: {ok} motor-output connections routed, {len(bad)} open: {bad}")
+
+
 def fab():
     """Manufacturing files into fab/ (layout_fab.py)."""
     import layout_fab
     layout_fab.main(BOARD_FILE)
 
 
-COMMANDS = {"place": place, "check": None, "pictures": pictures, "route": route, "fab": fab}
+COMMANDS = {"place": place, "check": None, "pictures": pictures, "route": route, "fab": fab, "preroute": preroute}
 
 if __name__ == "__main__":
     if not ((len(sys.argv) == 2 and sys.argv[1] in COMMANDS) or
             (len(sys.argv) == 3 and sys.argv[1] in ("probe", "probe-result", "autoroute"))):
-        raise SystemExit("usage: layout_main.py place | route | check | pictures | fab | autoroute <scratch dir> | probe <scratch dir> | "
+        raise SystemExit("usage: layout_main.py place | preroute | route | autoroute <scratch dir> | finish | check | pictures | fab | probe <scratch dir> | "
                          "probe-result <scratch dir>")
     if sys.argv[1] == "probe":
         probe(os.path.abspath(sys.argv[2]))
