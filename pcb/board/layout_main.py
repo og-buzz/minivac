@@ -99,8 +99,10 @@ RESERVED = {
     "B": [(167.4, 104.3, 176.7, 116.0),     # SYS / PGND / PMID pours of the BQ25798 and their via fields
           (171.3, 96.5, 173.45, 104.3),     # SW2 vias beside the inductor, between the XT30 peg and L2
           (163.5, 94.4, 170.6, 98.0),       # the Kelvin pair from the shunt's inner pad edges to the filter resistors
-          (146.0, 104.4, 148.8, 107.6)],    # VFAN via and stub to its 10 uF
-    "F": [],
+          (146.0, 104.4, 148.8, 107.6),     # VFAN via and stub to its 10 uF
+          (116.9, 103.3, 125.9, 104.2),     # corridor of the brush motor's output MOT_B_A under the driver's pins to J5
+          (106.8, 104.1, 110.4, 109.6)],    # corridor of the left drive motor's outputs from U6's pins toward J6
+    "F": [(159.2, 113.7, 188.5, 116.6)],    # the VBUS strip along the rear edge on top (behind H2, under the XT30's plug)
 }
 
 # Height when mated (connectors) or of the body, where the 3D model is missing or a mated plug adds height (mm).
@@ -1141,6 +1143,9 @@ def check(board, run_drc=True):
         a = sum(r["area"] for r in rs)
         print(f"   {name:6s}: {len(rs):3d} footprints, {a:6.0f} mm2 = {100 * a / board_area:4.1f} %")
     print(f"\nPlacement problems found: {problems}")
+    import layout_route as R
+    classes = {n: c[0] for c in NETCLASSES for n in c[5]}
+    R.check_copper(board, classes)
     if run_drc:
         drc(board)
     return problems
@@ -1156,7 +1161,7 @@ def drc(board):
     for v in d.get("violations", []):
         cnt[(v["severity"], v["type"])] = cnt.get((v["severity"], v["type"]), 0) + 1
     un = len(d.get("unconnected_items", []))
-    print(f"\nkicad-cli pcb drc: {un} unconnected items (nothing is routed); violations by kind:")
+    print(f"\nkicad-cli pcb drc: {un} unconnected items; violations by kind:")
     for (sev, t), n in sorted(cnt.items()):
         print(f"   {sev:8s} {t:28s} {n}")
     other = [v for v in d.get("violations", []) if v["severity"] == "error" and not v["type"].startswith("silk")]
@@ -1168,19 +1173,30 @@ def drc(board):
 
 
 # ------------------------------------------------------------------------------------------------ pictures
+PICTURES = [
+    # (file, side drawn, layers, title)
+    ("layout_top", "F", "F.Cu,F.SilkS,F.Fab,Edge.Cuts,Dwgs.User,Cmts.User",
+     "Main board, top side assembly view, seen from above (robot front at the top)"),
+    ("layout_bottom", "B", "B.Cu,B.SilkS,B.Fab,Edge.Cuts,Dwgs.User,Cmts.User",
+     "Main board, bottom side assembly view, seen from below (front at the top, robot left on the right)"),
+    ("copper_1_top", "F", "F.Cu,Edge.Cuts", "Copper layer 1, F.Cu (top), seen from above"),
+    ("copper_2_in1", "F", "In1.Cu,Edge.Cuts", "Copper layer 2, In1.Cu (ground plane), seen from above"),
+    ("copper_3_in2", "F", "In2.Cu,Edge.Cuts", "Copper layer 3, In2.Cu (power strips and signals), seen from above"),
+    ("copper_4_bottom", "F", "B.Cu,Edge.Cuts", "Copper layer 4, B.Cu (bottom), seen from above through the board"),
+]
+
+
 def pictures():
-    """layout_top.png and layout_bottom.png: kicad-cli pcb export svg (footprint copper, silk, fab, edge, user layers), the page
-    cropped to the board, a title added, then inkscape to a 2000 px wide PNG on white. The bottom is drawn as seen from below."""
+    """PICTURES: kicad-cli pcb export svg of the layers, the page cropped to the board, a title added, then inkscape to a
+    2000 px wide PNG on white (the assembly views of the bottom drawn as seen from below; the copper layers all seen from
+    above, so that they lie over each other). Then a 3D render of each side (kicad-cli pcb render; models where the parts
+    have them) into render_top.png and render_bottom.png."""
     board = pcbnew.LoadBoard(BOARD_FILE)
     bb = board.ComputeBoundingBox(True)   # Edge.Cuts only
     x0, y0, x1, y1 = mm(bb.GetLeft()) - 6, mm(bb.GetTop()) - 9, mm(bb.GetRight()) + 9, mm(bb.GetBottom()) + 3
     tmp = os.path.join(HERE, "build")
     os.makedirs(tmp, exist_ok=True)
-    for side, name, layers, title in (
-            ("F", "layout_top", "F.Cu,F.SilkS,F.Fab,Edge.Cuts,Dwgs.User,Cmts.User",
-             "Main board, top side, seen from above (robot front at the top)"),
-            ("B", "layout_bottom", "B.Cu,B.SilkS,B.Fab,Edge.Cuts,Dwgs.User,Cmts.User",
-             "Main board, bottom side, seen from below (front at the top, robot left on the right)")):
+    for name, side, layers, title in PICTURES:
         svg = os.path.join(tmp, name + ".svg")
         cmd = ["kicad-cli", "pcb", "export", "svg", "--layers", layers, "--mode-single", "--page-size-mode", "0",
                "--exclude-drawing-sheet", "-o", svg, BOARD_FILE]
@@ -1202,6 +1218,12 @@ def pictures():
         subprocess.run(["inkscape", svg, "-o", png, "-w", "2000", "-b", "white"], stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, check=True)
         print("wrote", os.path.relpath(png, HERE))
+    for side in ("top", "bottom"):
+        png = os.path.join(HERE, f"render_{side}.png")
+        r = subprocess.run(["kicad-cli", "pcb", "render", "--side", side, "--width", "2000", "--height", "900", "--background",
+                            "opaque", "--quality", "high", "-o", png, BOARD_FILE], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+        print("wrote" if r.returncode == 0 else "FAILED", os.path.relpath(png, HERE))
 
 
 # ------------------------------------------------------------------------------------------------ routability probe
@@ -1298,15 +1320,23 @@ def route():
     n = R.build(board)
     board.Save(BOARD_FILE)
     print("route: {zones} zones, {pre_vias} pre-routed vias, {pre_tracks} pre-routed track segments, "
-          "{routed_tracks} routed track segments and {routed_vias} routed vias from layout_routed.json; filled".format(**n))
+          "{routed_tracks} routed track segments and {routed_vias} routed vias from layout_routed.json, "
+          "{stitch} ground stitching vias; filled".format(**n))
 
 
-COMMANDS = {"place": place, "check": None, "pictures": pictures, "route": route}
+def fab():
+    """Manufacturing files into fab/ (layout_fab.py)."""
+    import layout_fab
+    layout_fab.main(BOARD_FILE)
+
+
+COMMANDS = {"place": place, "check": None, "pictures": pictures, "route": route, "fab": fab}
 
 if __name__ == "__main__":
     if not ((len(sys.argv) == 2 and sys.argv[1] in COMMANDS) or
             (len(sys.argv) == 3 and sys.argv[1] in ("probe", "probe-result", "autoroute"))):
-        raise SystemExit("usage: layout_main.py place | route | check | pictures | autoroute <scratch dir> | probe <scratch dir> | probe-result <scratch dir>")
+        raise SystemExit("usage: layout_main.py place | route | check | pictures | fab | autoroute <scratch dir> | probe <scratch dir> | "
+                         "probe-result <scratch dir>")
     if sys.argv[1] == "probe":
         probe(os.path.abspath(sys.argv[2]))
     elif sys.argv[1] == "probe-result":

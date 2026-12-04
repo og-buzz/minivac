@@ -151,8 +151,15 @@ def vias_near(net, target, n=1, r=2.5, dia=0.6, drill=0.3, in_pad=None):
     VIA_REQ.append((net, target, n, r, dia, drill, in_pad))
 
 
-def track(net, layer, width, *pts):
+TAPS = []      # (net, layer, width, [points], why): thin copper of a power net that carries no load current (sense taps)
+
+
+def track(net, layer, width, *pts, tap=None):
+    """A track through the points. tap: why a power-class track may be narrower than its class (a sense tap, a test pad, an
+    IC pin's neck); such tracks are listed apart by the check, and KiCad's DRC still reports the ones its rules catch."""
     TRACKS.append((net, layer, width, list(pts)))
+    if tap:
+        TAPS.append((net, layer, width, list(pts), tap))
 
 
 # ---- planes and pours (the board's whole area)
@@ -170,6 +177,7 @@ zone("charger PGND", "GND", "B", 30, [
     padarea("chg.csys_hf", 2, 0.25), padarea("chg.cpmid_hf", 2, 0.25), padarea("chg.csys2", 2, 0.3),
     rect(169.0, 107.6, 169.5, 110.4), rect(175.9, 108.78, 176.6, 116.0), rect(173.2, 114.4, 176.6, 116.0),
     padarea("chg.cpmid2", 2, 0.3)], kind="gnd")
+vias_near("GND", (175.2, 115.2), 3, 1.5)    # the local power ground's vias to the In1 plane (8.4.1: cap grounds by 2 vias or more)
 zone("charger SYS", "VSYS", "B", 20, [
     padarea(U2, 25, 0.0), rect(167.2, 107.95, 168.2, 108.25),
     padarea("chg.csys_hf", 1, 0.3), padarea("chg.csys1", 1, 0.4), padarea("chg.csys2", 1, 0.4), padarea("chg.csys4", 1, 0.4),
@@ -192,14 +200,14 @@ track("CHG_SDRV", "B", 0.25, (162.55, 101.55), P("chg.q1", 4))
 # SW1 and SW2: vias under the IC (8.4.1 item 2, Figure 8-21), along In2 to vias beside the inductor's pads. Through vias must
 # miss the top-side pads above (XF2's two pads), so the SW2 vias stand between them, left of the inductor's SW2 pad.
 for net, pin, y in (("CHG_SW2", 26, 108.55), ("CHG_SW1", 28, 109.45)):
-    track(net, "B", 0.2, P(U2, pin, -0.5, 0.0), (165.6, y))
+    track(net, "B", 0.2, P(U2, pin, -0.5, 0.0), (165.6, y), tap="neck at the QFN pin, to its via under the IC")
     via(net, (165.6, y), 0.45, 0.2)
 via("CHG_SW2", (164.85, 108.3), 0.45, 0.2)
 via("CHG_SW1", (164.85, 109.7), 0.45, 0.2)
-track("CHG_SW2", "B", 0.3, (165.6, 108.55), (164.85, 108.3))
-track("CHG_SW1", "B", 0.3, (165.6, 109.45), (164.85, 109.7))
-track("CHG_SW2", "In2", 0.4, (164.85, 108.3), (165.6, 108.55), (167.3, 107.9))
-track("CHG_SW1", "In2", 0.4, (164.85, 109.7), (165.6, 109.45), (167.3, 110.1))
+track("CHG_SW2", "B", 0.3, (165.6, 108.55), (164.85, 108.3), tap="between vias under the IC")
+track("CHG_SW1", "B", 0.3, (165.6, 109.45), (164.85, 109.7), tap="between vias under the IC")
+track("CHG_SW2", "In2", 0.4, (164.85, 108.3), (165.6, 108.55), (167.3, 107.9), tap="under the IC, between its vias")
+track("CHG_SW1", "In2", 0.4, (164.85, 109.7), (165.6, 109.45), (167.3, 110.1), tap="under the IC, between its vias")
 track("CHG_SW2", "In2", 1.5, (167.3, 107.9), (171.6, 107.9), (171.6, 102.2), (172.35, 101.75))
 track("CHG_SW1", "In2", 1.5, (167.3, 110.1), (172.3, 110.1), (176.9, 105.5), (178.9, 103.4), (181.0, 103.4))
 for xy in ((172.85, 101.35), (172.85, 102.15), (171.85, 101.75), (171.85, 100.95)):
@@ -217,7 +225,7 @@ track("CHG_SW1", "In2", 1.5, (164.85, 109.7), P("chg.cbtst1", 2, 1.55, -1.6))
 track("CHG_SW1", "In2", 1.5, P("chg.cbtst1", 2, 1.55, -1.6), P("chg.cbtst1", 2, 1.55, 0.0))
 via("CHG_SW2", P("chg.cbtst2", 2, 0.3, 1.12), 0.6, 0.3)
 track("CHG_SW2", "B", 1.5, P("chg.cbtst2", 2, 0.3, 1.12), P("chg.cbtst2", 2, 0.0, 0.5))
-track("CHG_SW2", "In2", 0.8, (164.85, 108.3), (163.4, 108.3), P("chg.cbtst2", 2, 0.3, 1.12))
+track("CHG_SW2", "In2", 0.8, (164.85, 108.3), (163.4, 108.3), P("chg.cbtst2", 2, 0.3, 1.12), tap="bootstrap-capacitor link under the IC")
 # VSYS from the bottom SYS pour up to the top VSYS pour (and In2): six vias above the first SYS capacitor, clear of the XT30 peg
 vias_near("VSYS", (168.6, 103.5), 6, 1.6)
 
@@ -227,8 +235,10 @@ zone("PACK+ XT30 to shunt (top)", "PACK+", "F", 20, [padarea("pk.cn_pwr", 2, 0.4
 zone("PACK+ test pad (bottom)", "PACK+", "B", 21, [padarea("tp_pack_pos", 1, 0.1), band(P("tp_pack_pos", 1), P("pk.cn_pwr", 2), 2.0)])
 zone("BAT shunt to ship FET", "BAT", "B", 20, [rect(162.45, 94.45, 163.55, 98.3), padarea("mon.rs", 2, 0.2),
                                                 padarea("chg.q1", 5, 0.25), rect(162.45, 97.9, 165.9, 100.62)])
-track("BAT", "B", 0.25, (163.77, 95.5), (163.95, 95.68), (163.95, 97.35), (167.62, 97.35), P("mon.rfn", 1))   # Kelvin: BAT tap
-track("PACK+", "B", 0.25, (165.62, 95.5), (165.45, 95.67), (165.45, 96.85), (169.49, 96.85), P("mon.rfp", 1))  # Kelvin: PACK+ tap
+track("BAT", "B", 0.25, (163.77, 95.5), (163.95, 95.68), (163.95, 97.35), (167.62, 97.35), P("mon.rfn", 1),
+      tap="Kelvin sense line, shunt to the INA228's input filter")
+track("PACK+", "B", 0.25, (165.62, 95.5), (165.45, 95.67), (165.45, 96.85), (169.49, 96.85), P("mon.rfp", 1),
+      tap="Kelvin sense line, shunt to the INA228's input filter")
 # BAT sense taps (no current): the BAT test pad and the BATP filter resistor (100 ohm to the charger's BATP pin, data sheet
 # Figure 8-2) reach the BAT pour through vias at its left edge and a pour under the XT30's body on top
 vias_near("BAT", (162.85, 97.3), 2, 0.8)
@@ -238,8 +248,8 @@ zone("BAT taps (bottom)", "BAT", "B", 20, [rect(156.9, 98.5, 158.95, 100.0), rec
                                           padarea("chg.rbatp", 2, 0.25), padarea("tp_bat", 1, 0.1)])
 # the INA228's bus-voltage pin (VBUS, pin 8) on PACK+: a sense tap from the XT30's PACK+ pin across the top under the XT30's body
 via("PACK+", (162.0, 96.0), 0.45, 0.2)
-track("PACK+", "B", 0.25, P("mon.u1", 8), (161.5, 96.5), (162.0, 96.0))
-track("PACK+", "F", 0.25, (162.0, 96.0), (164.2, 93.8), P("pk.cn_pwr", 2, -1.6, 1.6))
+track("PACK+", "B", 0.25, P("mon.u1", 8), (161.5, 96.5), (162.0, 96.0), tap="INA228 bus-voltage pin (sense)")
+track("PACK+", "F", 0.25, (162.0, 96.0), (164.2, 93.8), P("pk.cn_pwr", 2, -1.6, 1.6), tap="INA228 bus-voltage pin (sense)")
 # filtered pair to the INA228's IN-/IN+ (pins 9, 10) and the filter capacitor, along In2 beside each other
 via("SENSE_N", P("mon.rfn", 2, 0.0, 0.85), 0.45, 0.2)
 via("SENSE_P", P("mon.rfp", 2, 0.0, 0.85), 0.45, 0.2)
@@ -257,11 +267,11 @@ track("SENSE_P", "B", 0.2, (160.6, 98.6), (159.75, 99.45), P("mon.cf", 1))
 # ---- system rail VSYS: bottom SYS pour at the charger -> vias -> top VSYS pour (under the XT30's rear half, to the two fuse
 # holders and the top SYS capacitors) -> a strip forward under the XT30's right side to the 5 V regulator -> In2 strip along the
 # front to the 3.3 V regulator (each regulator's input pins on the top layer, TPS62933 data sheet 12.1)
-zone("VSYS top", "VSYS", "F", 20, [rect(150.8, 100.5, 177.6, 107.0), rect(168.6, 107.0, 177.6, 110.3),
+zone("VSYS top", "VSYS", "F", 20, [rect(150.8, 100.5, 177.6, 107.0), rect(168.6, 107.0, 171.2, 110.3), rect(175.1, 107.0, 176.9, 108.5),
                                     rect(177.0, 103.5, 179.9, 107.0), padarea("tp_vsys", 1, 0.3),
                                     rect(168.3, 87.6, 171.4, 101.0), rect(169.9, 83.95, 172.0, 85.2),
                                     padarea("vis5.cin1", 1, 0.3), rect(170.9, 85.2, 174.9, 88.4)])
-track("VSYS", "F", 0.22, P("vis5.u1", 3, 0.2, 0.0), P("vis5.cin_hf", 1))   # VIN pin to its 0.1 uF (12.1), one segment from the pin
+track("VSYS", "F", 0.22, P("vis5.u1", 3, 0.2, 0.0), P("vis5.cin_hf", 1), tap="neck at the SOT-583 VIN pin")   # VIN pin to its 0.1 uF (12.1), one segment from the pin
 vias_near("VSYS", (173.2, 87.9), 3, 1.5)
 zone("VSYS 5V input (bottom)", "VSYS", "B", 20, [padarea("vis5.cin2", 1, 0.3), rect(171.0, 85.0, 172.6, 87.0)])
 vias_near("VSYS", (171.8, 86.2), 2, 1.0)
@@ -298,30 +308,51 @@ vias_near("VMOT", (128.8, 104.4), 2, 1.5)
 zone("VMOT C44 (top)", "VMOT", "F", 20, [padarea("mot.ch_b.cbulk", 1, 0.3), rect(120.4, 100.3, 122.6, 101.6)])
 vias_near("VMOT", (121.3, 101.0), 2, 1.5)
 # left driver U6 (bottom) and its bulk capacitor C49 (top)
-zone("VMOT U6 (bottom)", "VMOT", "B", 20, [padarea("mot.ch_l.u", 5, 0.0), rect(111.5, 102.4, 113.0, 109.3),
-                                         padarea("mot.ch_l.cvm1", 1, 0.3), padarea("mot.ch_l.cvm2", 1, 0.3)])
+zone("VMOT U6 (bottom)", "VMOT", "B", 20, [padarea("mot.ch_l.u", 5, 0.0), rect(111.5, 102.4, 113.0, 105.0),
+                                         padarea("mot.ch_l.cvm1", 1, 0.3), padarea("mot.ch_l.cvm2", 1, 0.3),
+                                         band(P("mot.ch_l.u", 5), P("mot.ch_l.cvm1", 1), 1.0), band(P("mot.ch_l.u", 5), P("mot.ch_l.cvm2", 1), 1.0)])
 vias_near("VMOT", (112.6, 105.5), 2, 1.5)
 zone("VMOT C49 (top)", "VMOT", "F", 20, [padarea("mot.ch_l.cbulk", 1, 0.3), rect(110.4, 104.6, 113.0, 106.8)])
 
 # ---- charge input: USB-C VBUS_RAW -> fuse XF1 (top); VBUS: fuse -> TVS D1 (bottom, under it) -> In2 down the right side -> top
 # strip along the rear edge (behind H2, under the XT30's plug) -> vias -> the charger's VBUS pins 2, 3 and their 0.1 uF
-zone("VBUS_RAW top", "VBUS_RAW", "F", 20, [padarea("chg_in.j1", "A4", 0.25), padarea("chg_in.j1", "A9", 0.25),
-                                          band(P("chg_in.j1", "A9"), (190.4, 94.0), 1.6), band(P("chg_in.j1", "A4"), (192.2, 94.0), 1.6),
-                                          padarea("chg_in.f1", 1, 0.3)])
+# The receptacle's pads lie in a row at 145 degrees; "behind" a pad (away from the plug) is (-0.573, 0.819). VBUS_RAW leaves the
+# two VBUS pads straight behind them, 1.5 mm wide; the CC lines leave their pads behind too and go down by vias beside the bands
+# to the 5.1 k, 47 k and the ESD diode underneath (TI ESD2CAN24 and the receptacle's own layout: short, no stubs).
+BH = (-0.573, 0.819)
+ROW = (0.819, 0.573)
+
+
+def _j1(pad, back, along=0.0):
+    return P("chg_in.j1", pad, back * BH[0] + along * ROW[0], back * BH[1] + along * ROW[1])
+
+
+zone("VBUS_RAW top", "VBUS_RAW", "F", 20, [padarea("chg_in.j1", "A4", 0.1), padarea("chg_in.j1", "A9", 0.1),
+                                          band(P("chg_in.j1", "A4"), _j1("A4", 5.0), 1.5), band(P("chg_in.j1", "A9"), _j1("A9", 4.0), 1.5),
+                                          band(_j1("A9", 4.0), (189.6, 94.2), 1.5), padarea("chg_in.f1", 1, 0.3)])
+track("CC1", "F", 0.2, P("chg_in.j1", "A5"), _j1("A5", 1.0))
+via("CC1", _j1("A5", 1.0), 0.45, 0.2)
+track("CC1", "B", 0.2, _j1("A5", 1.0), P("chg_in.desd", 1))
+track("CC1", "B", 0.2, _j1("A5", 1.0), P("chg_in.rcc1", 1))
+track("CC1", "B", 0.2, P("chg_in.desd", 1), P("chg_in.rsns1", 1))
+track("CC2", "F", 0.2, P("chg_in.j1", "B5"), _j1("B5", 0.6), _j1("B5", 2.0, 0.7))
+via("CC2", _j1("B5", 2.0, 0.7), 0.45, 0.2)
+track("CC2", "B", 0.2, _j1("B5", 2.0, 0.7), P("chg_in.desd", 2))
+track("CC2", "B", 0.2, _j1("B5", 2.0, 0.7), P("chg_in.rcc2", 1))
 zone("VBUS top at the fuse", "VBUS", "F", 20, [padarea("chg_in.f1", 2, 0.3), rect(188.9, 103.8, 192.4, 105.0)])
 vias_near("VBUS", (190.6, 104.4), 4, 1.5)
 zone("VBUS at TVS (bottom)", "VBUS", "B", 20, [rect(190.5, 99.9, 191.35, 105.0), rect(188.9, 103.8, 192.4, 105.0),
                                              padarea("chg.cvbus2", 1, 0.3), padarea("chg.rsnub", 1, 0.3),
                                              rect(190.5, 97.9, 192.8, 99.95)])
 zone("VBUS In2 right", "VBUS", "In2", 20, [rect(186.4, 103.6, 192.6, 116.3)])
-zone("VBUS top rear strip", "VBUS", "F", 20, [rect(159.3, 113.9, 192.6, 116.4), rect(186.4, 112.0, 192.6, 116.4),
+zone("VBUS top rear strip", "VBUS", "F", 20, [rect(159.3, 113.9, 188.3, 116.4), rect(186.4, 112.0, 188.3, 116.4),
                                              rect(159.3, 112.2, 161.2, 113.9), rect(166.4, 113.0, 168.4, 113.9)])
 vias_near("VBUS", (188.0, 114.6), 4, 1.6)
 vias_near("VBUS", (167.2, 113.75), 2, 0.9)
 zone("VBUS at the charger (bottom)", "VBUS", "B", 20, [rect(165.55, 110.9, 166.45, 112.9), rect(165.55, 112.9, 167.9, 114.3)])
 zone("VBUS first 10 uF (bottom)", "VBUS", "B", 20, [padarea("chg.cvbus1", 1, 0.25), rect(159.4, 111.0, 161.0, 113.5)])
 vias_near("VBUS", P("chg.cvbus1", 1, 0.0, 2.2), 1, 1.0)
-track("VBUS", "B", 0.25, P(U2, 8, -0.05, 0.25), P("chg.cvbus1", 1))    # VAC (pins 8, 9): one segment from inside the IC's courtyard
+track("VBUS", "B", 0.25, P(U2, 8, -0.05, 0.25), P("chg.cvbus1", 1), tap="charger VAC1/VAC2 sense pins")
 
 # ---- 3.3 V and 5 V regulators (TPS62933, data sheet 12.1): switch node from pin 5 to the inductor on the top layer, output
 # capacitors at the inductor's output end; feedback from the output capacitor
@@ -538,8 +569,9 @@ def draw_prerouted(bd):
     return resolve_via_requests(bd)
 
 
-def draw_routed(bd, path=ROUTED_FILE):
+def draw_routed(bd, path=None):
     """The autorouter's tracks and vias, from the stored table (not locked)."""
+    path = path or ROUTED_FILE
     if not os.path.exists(path):
         return 0, 0
     d = json.load(open(path))
@@ -561,5 +593,275 @@ def build(board, routed=True):
     bd = Board(board)
     draw_prerouted(bd)
     nt, nv = draw_routed(bd) if routed else (0, 0)
+    ns = stitch(bd) if routed and nt else 0
     fill(board)
-    return dict(zones=len(ZONES), pre_vias=len(VIAS), pre_tracks=sum(len(p) - 1 for *_, p in TRACKS), routed_tracks=nt, routed_vias=nv)
+    return dict(zones=len(ZONES), pre_vias=len(VIAS), pre_tracks=sum(len(p) - 1 for *_, p in TRACKS), routed_tracks=nt, routed_vias=nv,
+                stitch=ns)
+
+
+# ---------------------------------------------------------------------------------------------- autorouter
+FR_CMD = os.path.expanduser("~/.local/bin/freerouting-offline")
+AUTOROUTE_IGNORE = ["PWR_5A", "PWR_3A"]        # drawn by script (above); the router must not add to them
+AUTOROUTE_PRIORITY = ["MOTOR_1A", "SENSE"]     # routed first in every pass, the others may not rip them up
+
+
+def autoroute(board_file, out, passes=20, threads=3, extra=(), store=True):
+    """Route the signals with Freerouting in a scratch copy `out` (outside the repository) and store the result in ROUTED_FILE.
+    The copy holds the pre-routed copper (locked, so exported as fixed wiring), the In1 ground plane and the power pours as planes,
+    but not the outer-layer ground pours (they are filled after routing; the router connects ground pads to In1 by vias).
+    The tracks and vias the router adds (everything not locked after the SES import) are written to ROUTED_FILE."""
+    import shutil
+    import subprocess
+    import time
+    os.makedirs(out, exist_ok=True)
+    base = os.path.splitext(board_file)[0]
+    for ext in (".kicad_pcb", ".kicad_pro", ".kicad_dru"):
+        shutil.copy(base + ext, os.path.join(out, "ar" + ext))
+    shutil.copy(os.path.join(os.path.dirname(board_file), "fp-lib-table"), os.path.join(out, "fp-lib-table"))
+    pcb = os.path.join(out, "ar.kicad_pcb")
+    pro = os.path.join(out, "ar.kicad_pro")
+    d = json.load(open(pro))
+    for c in d["net_settings"]["classes"]:
+        c["clearance"] = round(c["clearance"] + 0.03, 3)      # a margin for the router only: its clearance model is not KiCad's
+    json.dump(d, open(pro, "w"), indent=2)
+    b = pcbnew.LoadBoard(pcb)
+    clear_copper(b)
+    bd = Board(b)
+    draw_prerouted(bd)
+    for z in list(b.Zones()):
+        if z.GetZoneName() in ("GND pour top", "GND pour bottom"):
+            b.RemoveNative(z)
+    fill(b)
+    # the router sees a zone by its outline: give each power zone the outline of its filled copper (holes cut open by
+    # Fracture), so that the router's obstacle is the copper KiCad will keep, not the generous outline drawn in the tables
+    for z in list(b.Zones()):
+        if z.GetIsRuleArea() or z.GetZoneName() == "GND plane In1":
+            continue
+        lay = z.GetLayer()
+        if not z.HasFilledPolysForLayer(lay):
+            continue
+        f = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(lay))
+        f.Fracture()
+        ol = z.Outline()
+        ol.RemoveAllContours()
+        for i in range(f.OutlineCount()):
+            o = f.Outline(i)
+            ol.NewOutline()
+            for k in range(o.PointCount()):
+                ol.Append(o.CPoint(k).x, o.CPoint(k).y)
+    b.Save(pcb)
+    b = pcbnew.LoadBoard(pcb)
+    dsn = os.path.join(out, "ar.dsn")
+    ses = os.path.join(out, "ar.ses")
+    if os.path.exists(ses):
+        os.remove(ses)
+    pcbnew.ExportSpecctraDSN(b, dsn)
+    cmd = [FR_CMD, "-de", dsn + "+" + os.path.join(out, "ar.kicad_pro") + "+" + pcb, "-do", ses,
+           f"--router.autorouter.max_passes={passes}", f"--router.max_threads={threads}",
+           "--router.optimizer.enabled=false",
+           "--router.autorouter.ignore_net_classes=" + ",".join(AUTOROUTE_IGNORE),
+           "--router.autorouter.priority_net_classes=" + ",".join(AUTOROUTE_PRIORITY),
+           "--router.plane_as_obstacle=true",
+           "--router.layers.routable=true,false,true,true",
+           "--router.copper_to_edge_clearance_um=400"] + list(extra)
+    t0 = time.time()
+    with open(os.path.join(out, "freerouting.out"), "w") as log:
+        r = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT)
+    print(f"freerouting exit {r.returncode}, {time.time() - t0:.0f} s; log {os.path.join(out, 'freerouting.out')}")
+    if not os.path.exists(ses):
+        raise SystemExit("no session file written")
+    b = pcbnew.LoadBoard(pcb)
+    pre = {(round(mm(t.GetStart().x), 3), round(mm(t.GetStart().y), 3), round(mm(t.GetEnd().x), 3), round(mm(t.GetEnd().y), 3))
+           for t in b.GetTracks() if t.GetClass() != "PCB_VIA"}
+    pre_v = {(t.GetNetname(), round(mm(t.GetPosition().x), 3), round(mm(t.GetPosition().y), 3))
+             for t in b.GetTracks() if t.GetClass() == "PCB_VIA"}
+    pcbnew.ImportSpecctraSES(b, ses)
+    tracks, vias = [], []
+    names = {pcbnew.F_Cu: "F.Cu", pcbnew.In1_Cu: "In1.Cu", pcbnew.In2_Cu: "In2.Cu", pcbnew.B_Cu: "B.Cu"}
+    for t in b.GetTracks():
+        if t.GetClass() == "PCB_VIA":
+            if (t.GetNetname(), round(mm(t.GetPosition().x), 3), round(mm(t.GetPosition().y), 3)) in pre_v:
+                continue
+            vias.append([t.GetNetname(), round(mm(t.GetPosition().x), 4), round(mm(t.GetPosition().y), 4),
+                         round(mm(t.GetWidth(pcbnew.F_Cu)), 4), round(mm(t.GetDrill()), 4)])
+        else:
+            key = (round(mm(t.GetStart().x), 3), round(mm(t.GetStart().y), 3), round(mm(t.GetEnd().x), 3), round(mm(t.GetEnd().y), 3))
+            if key in pre or (key[2], key[3], key[0], key[1]) in pre:
+                continue
+            tracks.append([t.GetNetname(), names[t.GetLayer()], round(mm(t.GetWidth()), 4), round(mm(t.GetStart().x), 4),
+                           round(mm(t.GetStart().y), 4), round(mm(t.GetEnd().x), 4), round(mm(t.GetEnd().y), 4)])
+    tracks.sort()
+    vias.sort()
+    dest = ROUTED_FILE if store else os.path.join(out, "layout_routed.json")
+    with open(dest, "w") as f:
+        json.dump({"source": "Freerouting 2.6.0, " + " ".join(c for c in cmd[5:] if c.startswith("--router")),
+                   "tracks": tracks, "vias": vias}, f, indent=0)
+    print(f"stored {len(tracks)} track segments and {len(vias)} vias in {dest}")
+
+
+# ---------------------------------------------------------------------------------------------- copper checks
+# design current of each class (SPEC.md; layout_main.py NETCLASSES) and its class width
+CLASS_CURRENT = {"PWR_5A": 3.0, "PWR_3A": 3.0, "RAIL_2A": 2.0, "MOTOR_1A": 1.0}
+CU_THICK_MIL = {pcbnew.F_Cu: 1.378, pcbnew.B_Cu: 1.378, pcbnew.In1_Cu: 0.598, pcbnew.In2_Cu: 0.598}   # 1 oz outer, 0.5 oz inner
+
+
+def ipc2221_rise(current, width_mm, layer):
+    """Temperature rise (C) of a track by IPC-2221: I = k * dT^0.44 * A^0.725, A in mil2; k = 0.048 outer, 0.024 inner."""
+    k = 0.048 if layer in (pcbnew.F_Cu, pcbnew.B_Cu) else 0.024
+    area = width_mm / 0.0254 * CU_THICK_MIL[layer]
+    return (current / (k * area ** 0.725)) ** (1 / 0.44)
+
+
+def check_copper(board, classes):
+    """classes: net name -> net class name (layout_main.NETCLASSES). Prints the copper checks; returns a dict of numbers."""
+    import numpy as np
+    res = {}
+    tracks = [t for t in board.GetTracks() if t.GetClass() != "PCB_VIA"]
+    vias = [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
+    on_in1 = [t for t in tracks if t.GetLayer() == pcbnew.In1_Cu]
+    print(f"\n7. Copper: {len(tracks)} track segments, {len(vias)} vias, {len(list(board.Zones()))} zones; tracks on In1 (the ground plane): {len(on_in1)}")
+    res["tracks_in1"] = len(on_in1)
+    sizes = {}
+    for v in vias:
+        k = (round(mm(v.GetWidth(pcbnew.F_Cu)), 2), round(mm(v.GetDrill()), 2))
+        sizes[k] = sizes.get(k, 0) + 1
+    print("   vias by size (pad / drill mm): " + ", ".join(f"{a}/{b}: {n}" for (a, b), n in sorted(sizes.items())))
+    res["vias"] = len(vias)
+    wmin = min(mm(t.GetWidth()) for t in tracks) if tracks else 0
+    print(f"   narrowest track anywhere: {wmin:.3f} mm (board minimum 0.1 mm; JLCPCB 0.09 mm)")
+    res["min_track"] = wmin
+    # power nets: narrowest track outside the courtyards of the parts it connects, against the class width and current
+    court = {}
+    for fp in board.GetFootprints():
+        for lay in (pcbnew.F_CrtYd, pcbnew.B_CrtYd):
+            c = fp.GetCourtyard(lay)
+            if c.OutlineCount():
+                court.setdefault(fp.GetReference(), []).append(c)
+    widths = {}
+    for name, w, *_ in __import__("layout_main").NETCLASSES:
+        widths[name] = w
+    bd = Board(board)
+    tapkeys = {}
+    for net, layer, width, pts, why in TAPS:
+        xy = [bd.xy(p) for p in pts]
+        for a, b_ in zip(xy, xy[1:]):
+            tapkeys[(net, round(a[0], 2), round(a[1], 2), round(b_[0], 2), round(b_[1], 2))] = why
+
+    def tap_of(t):
+        a, b_ = t.GetStart(), t.GetEnd()
+        return tapkeys.get((t.GetNetname(), round(mm(a.x), 2), round(mm(a.y), 2), round(mm(b_.x), 2), round(mm(b_.y), 2)))
+    print("   power nets (class width / design current): narrowest track that is not a sense tap, where, and the IPC-2221 rise of that")
+    print("   width at the class current (outer layers 1 oz: k = 0.048; inner 0.5 oz: k = 0.024; dT = (I / (k A^0.725))^(1/0.44), A in mil2)")
+    rows = []
+    for net in sorted({t.GetNetname() for t in tracks if classes.get(t.GetNetname()) in CLASS_CURRENT}):
+        cls = classes[net]
+        ts = [t for t in tracks if t.GetNetname() == net and not tap_of(t)]
+        if not ts:
+            print(f"     {net:12s} {cls:9s}: pours only (no track except sense taps)")
+            continue
+        t = min(ts, key=lambda x: x.GetWidth())
+        w = mm(t.GetWidth())
+        inside = [r for r, cs in court.items() if any(c.Collide(pcbnew.SEG(t.GetStart(), t.GetEnd())) for c in cs)]
+        rise = ipc2221_rise(CLASS_CURRENT[cls], w, t.GetLayer())
+        rows.append((net, cls, w, t.GetLayer(), inside))
+        where = f"within the courtyard of {', '.join(inside)}" if inside else "outside every courtyard"
+        flag = "" if w >= widths[cls] - 1e-6 else ("  (neck at a pin)" if inside else "  (NARROWER THAN THE CLASS)")
+        print(f"     {net:12s} {cls:9s} {widths[cls]:.1f} mm / {CLASS_CURRENT[cls]:.0f} A: {w:.2f} mm on {board.GetLayerName(t.GetLayer())}, "
+              f"{where}; rise at {CLASS_CURRENT[cls]:.0f} A: {rise:.0f} C{flag}")
+    res["power_rows"] = rows
+    taps = [t for t in tracks if tap_of(t)]
+    print(f"   sense taps and pin necks of power nets (no load current; KiCad's track-width rule reports those outside the power ICs' courtyards): {len(taps)} segments")
+    summ = {}
+    for t in taps:
+        k = (t.GetNetname(), tap_of(t))
+        summ.setdefault(k, []).append(mm(t.GetWidth()))
+    for (net, why), ws in sorted(summ.items()):
+        print(f"     {net:10s} {len(ws)} x {min(ws):.2f} mm  {why}")
+    print("   power pours: zones carry the high-current paths (layout_route.py); their minimum width setting is 0.2 mm, the widths drawn are in the tables")
+    # Kelvin pair: the BAT and PACK+ tracks from the shunt's pads to the filter resistors
+    fps = {fp.GetFieldByName("atopile_address").GetText(): fp for fp in board.GetFootprints() if fp.HasFieldByName("atopile_address")}
+    rs = fps.get("mon.rs")
+    if rs:
+        print("   Kelvin pair from the shunt " + rs.GetReference() + ":")
+        for net in ("BAT", "PACK+"):
+            ts = [t for t in tracks if t.GetNetname() == net and mm(t.GetWidth()) < 0.5 and t.GetLayer() == pcbnew.B_Cu]
+            ln = sum(mm(t.GetLength()) for t in ts)
+            # does any pour of the same net touch the thin tracks away from the shunt pad?
+            touch = 0
+            pad = [p for p in rs.Pads() if p.GetNetname() == net][0]
+            pb = pad.GetBoundingBox()
+            for z in board.Zones():
+                if z.GetNetname() != net or z.GetLayer() != pcbnew.B_Cu or not z.HasFilledPolysForLayer(pcbnew.B_Cu):
+                    continue
+                fpoly = z.GetFilledPolysList(pcbnew.B_Cu)
+                for t in ts:
+                    a, b = t.GetStart(), t.GetEnd()
+                    for k in range(21):
+                        x = a.x + (b.x - a.x) * k // 20
+                        y = a.y + (b.y - a.y) * k // 20
+                        p = pcbnew.VECTOR2I(int(x), int(y))
+                        if pb.GetInflated(nm(0.25)).Contains(p):
+                            continue
+                        if fpoly.Collide(p, int(t.GetWidth() / 2)):
+                            touch += 1
+            print(f"     {net:6s}: {len(ts)} segments, {ln:.1f} mm, width {min((mm(t.GetWidth()) for t in ts), default=0):.2f} mm; "
+                  f"points touching a {net} pour away from the shunt pad: {touch}")
+            res["kelvin_" + net] = (ln, touch)
+        for net in ("SENSE_P", "SENSE_N"):
+            ts = [t for t in tracks if t.GetNetname() == net]
+            print(f"     {net}: {len(ts)} segments, {sum(mm(t.GetLength()) for t in ts):.1f} mm (filter resistor to the INA228 and its capacitor)")
+    # switch-node copper of the charger (radiating area, 8.4.1 item 2)
+    for net in ("CHG_SW1", "CHG_SW2", "AON_SW", "V5_SW"):
+        area = 0.0
+        for z in board.Zones():
+            if z.GetNetname() == net:
+                for lay in (pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+                    if z.IsOnLayer(lay) and z.HasFilledPolysForLayer(lay):
+                        area += z.GetFilledPolysList(lay).Area() / 1e12
+        area += sum(mm(t.GetLength()) * mm(t.GetWidth()) for t in tracks if t.GetNetname() == net)
+        print(f"   switch node {net}: about {area:.0f} mm2 of copper (pours and tracks, pads not counted)")
+    return res
+
+
+# ---------------------------------------------------------------------------------------------- ground stitching
+STITCH_PITCH = 2.5      # mm grid of ground vias joining the outer ground pours to the In1 plane
+STITCH_EDGE = 1.0       # mm from the board edge
+
+
+def stitch(bd):
+    """Ground vias on a regular grid wherever a 0.6/0.3 via fits: clear of every pad, track and via (all layers), of the board
+    edge, and outside every power pour (so that no power pour is perforated). Deterministic. Returns the number placed."""
+    import numpy as np
+    obs = Obstacles(bd)
+    shr = pcbnew.SHAPE_POLY_SET(bd.edge)
+    shr.Deflate(nm(STITCH_EDGE), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.01))
+    keep_out = []
+    for z in bd.b.Zones():
+        if z.GetIsRuleArea() or z.GetNetname() == "GND":
+            continue
+        o = pcbnew.SHAPE_POLY_SET(z.Outline())
+        o.Inflate(nm(0.5), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.01))
+        keep_out.append(o)
+    bb = bd.edge.BBox()
+    x0, y0, x1, y1 = mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom())
+    xs = np.arange(x0 + STITCH_EDGE, x1, STITCH_PITCH)
+    ys = np.arange(y0 + STITCH_EDGE, y1, STITCH_PITCH)
+    gx, gy = np.meshgrid(xs, ys)
+    cx, cy = gx.ravel().round(3), gy.ravel().round(3)
+    code = bd.net("GND").GetNetCode()
+    n = 0
+    for chunk in range(0, len(cx), 400):
+        sx, sy = cx[chunk:chunk + 400], cy[chunk:chunk + 400]
+        okm = obs.ok(sx, sy, 0.6, 0.3, code)
+        for i in np.nonzero(okm)[0]:
+            x, y = float(sx[i]), float(sy[i])
+            p = pcbnew.VECTOR2I(nm(x), nm(y))
+            if not shr.Contains(p) or any(k.Contains(p) for k in keep_out):
+                continue
+            # re-check against the vias placed in this chunk
+            if not obs.ok(np.array([x]), np.array([y]), 0.6, 0.3, code)[0]:
+                continue
+            add_via(bd, "GND", (x, y), 0.6, 0.3)
+            obs.place(x, y, 0.6, code, 0.3)
+            n += 1
+    return n
