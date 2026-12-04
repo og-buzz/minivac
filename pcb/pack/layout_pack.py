@@ -2,8 +2,10 @@
 """Lay out the pack board: design rules, placement of every footprint, tracks, vias, zones, zone fill.
 
 Order of use:  ato build  ->  python3 outline_rect.py  ->  python3 layout_pack.py
-(outline_rect.py draws the outline and places and locks the holes h1 and h2; this script checks that the
-outline is the one it expects and stops otherwise.)
+               (then, as needed: python3 readback.py, python3 check_pack.py, python3 fab_pack.py)
+outline_rect.py draws the outline and places and locks the holes h1 and h2; this script checks that the
+outline is the one it expects and stops otherwise. Run it after every `ato build`: a build keeps the tracks,
+vias and zones but not the zone fills' match with changed pads, and it resets the labels (README "Rebuild").
 
 What it does, every run, from whatever state the board is in:
   * writes the design rules: the rule values and net classes into layouts/default/default.kicad_pro, and
@@ -33,7 +35,7 @@ PRO_FILE = os.path.join(LAYOUT_DIR, "default.kicad_pro")
 DRU_FILE = os.path.join(LAYOUT_DIR, "default.kicad_dru")
 
 X0, Y0 = 100.0, 100.0          # top-left corner of the outline (outline_rect.py)
-W, H = 56.5, 22.0              # outline size (outline_rect.py)
+W, H = 56.5, 22.3              # outline size (outline_rect.py)
 TAG_COMMENT = 7                # title-block comment 8: "layout_pack.py: <uuid>,<uuid>,..."
 TAG_PREFIX = "layout_pack.py: "
 
@@ -100,10 +102,10 @@ FUSE_ZONE = (XC - 5.45 - 1.0, YC + 5.0, XC + 5.45 + 1.0, H)
 PLACE = {
     # left end: the two power wires from the cells, hole h1 between them, test pads PACK+ and PACK-
     "W2": ("w_bpos", 2.3, 2.5, 0),        # B+
-    "W1": ("w_bneg", 2.1, 19.9, 0),       # B-
+    "W1": ("w_bneg", 2.3, 19.6, 0),       # B-
     "H1": ("h1", 4.2, 11.0, 0),
     "TP6": ("tp_pack_pos", 2.3, 6.0, 0),
-    "TP5": ("tp_pack_neg", 2.3, 15.8, 0),
+    "TP5": ("tp_pack_neg", 1.9, 15.65, 0),
     # sense wires along the top edge, S- C1 C2 S+ from the left
     "W7": ("w_sneg", 7.8, 1.75, 0),       # S-
     "W3": ("w_c1", 10.9, 1.75, 0),        # C1
@@ -113,7 +115,7 @@ PLACE = {
     "R6": ("prot.rin0", 7.8, 5.6, 270),
     "R7": ("prot.rin1", 10.9, 5.6, 270),
     "R8": ("prot.rin2", 14.0, 5.6, 270),
-    "R9": ("prot.rin3", 17.1, 5.6, 270),
+    "R9": ("prot.rin3", 16.9, 5.6, 270),
     # cell-input filter capacitors CIN
     "C4": ("prot.cin_32", 15.55, 8.0, 180),
     "C3": ("prot.cin_21", 12.45, 8.0, 180),
@@ -121,7 +123,7 @@ PLACE = {
     "C5": ("prot.cin_g0", 9.35, 9.75, 180),
     # the protector IC and its supply parts
     "U1": ("prot.u1", XU, YU, 0),
-    "C1": ("prot.cavdd", 18.7, 6.35, 90),
+    "C1": ("prot.cavdd", 18.47, 6.35, 90),
     "C9": ("prot.cvdd", 22.2, 4.4, 0),
     "R17": ("prot.rvdd", 22.2, 2.7, 180),
     # current sense filter (SRP, SRN): the resistors right above the sense resistor
@@ -169,7 +171,7 @@ TRACKS = [
     ("PACK-_SNS", MID, "F", [(7.8, 1.75), (7.8, 4.85)]),
     ("CELL1", MID, "F", [(10.9, 1.75), (10.9, 4.85)]),
     ("CELL2", MID, "F", [(14.0, 1.75), (14.0, 4.85)]),
-    ("PACK+_SNS", MID, "F", [(17.1, 1.75), (17.1, 4.85)]),
+    ("PACK+_SNS", MID, "F", [(17.1, 1.75), (17.1, 3.4), (16.9, 3.8), (16.9, 4.85)]),
     # filtered cell inputs to U1 (nested, each turns right into its pin)
     ("PROT_VC0", SIG, "F", [(7.8, 6.35), (7.8, 10.975), (20.3, 10.975)]),
     ("PROT_VC0", SIG, "F", [(8.65, 9.75), (7.8, 9.75)]),
@@ -177,13 +179,13 @@ TRACKS = [
     ("PROT_VC1", SIG, "F", [(10.05, 8.0), (11.75, 8.0)]),
     ("PROT_VC2", SIG, "F", [(14.0, 6.35), (14.0, 9.675), (20.3, 9.675)]),
     ("PROT_VC2", SIG, "F", [(13.15, 8.0), (14.85, 8.0)]),
-    ("PROT_VC3", SIG, "F", [(17.1, 6.35), (17.1, 9.025), (20.3, 9.025)]),
-    ("PROT_VC3", SIG, "F", [(16.25, 8.0), (17.1, 8.0)]),
+    ("PROT_VC3", SIG, "F", [(16.9, 6.35), (16.9, 9.025), (20.3, 9.025)]),
+    ("PROT_VC3", SIG, "F", [(16.25, 8.0), (16.9, 8.0)]),
     ("PROT_VC3", SIG, "F", [(20.3, 7.725), (20.3, 9.025)]),          # VC5 and VC4 tied to VC3 at the pins
     ("PACK-", MID, "F", [(8.65, 8.0), (9.35, 8.875), (10.05, 9.75)]),  # C2 and C5 to their via
     # supply of U1
-    ("PROT_AVDD", MID, "F", [(18.7, 7.05), (20.3, 7.075)]),
-    ("PACK-", MID, "F", [(18.7, 5.65), (19.7, 5.3)]),
+    ("PROT_AVDD", MID, "F", [(18.47, 7.05), (20.3, 7.075)]),
+    ("PACK-", MID, "F", [(18.47, 5.65), (19.45, 5.65)]),
     ("PROT_VDD", MID, "F", [(21.2, 6.4), (21.2, 5.3), (21.5, 5.0), (21.5, 2.7)]),
     ("PACK+", 0.4, "F", [(22.95, 2.7), (22.95, 1.6)]),
     # U1 ground pins into the zone under U1
@@ -220,10 +222,11 @@ TRACKS = [
     ("PROT_DSG_G", MID, "B", [(13.75, 16.6), (13.5, 16.85), (7.3, 16.85)]),      # to test pad TP2
     ("PROT_DSG_G", MID, "F", [(7.3, 16.85), (6.6, 16.15)]),
     ("PROT_SNS_OUT", MID, "F", [(14.7, 17.195), (15.3, 16.595), (15.85, 16.045), (15.85, 15.45)]),
-    # current sense: Kelvin pair from the sense resistor's inner pad corners to the 100 ohm filter resistors,
-    # then SRP and SRN side by side to U1; C8, C6 to the quiet ground, C7 across the pair at the pins
-    ("PACK-", MID, "F", [(7.85, 17.6), (8.7, 16.5), (8.7, 15.35)]),
-    ("PROT_SNS_OUT", MID, "F", [(10.55, 17.6), (10.4, 16.5), (10.4, 15.35)]),
+    # current sense: Kelvin pair taken off the inner edges of the sense resistor's pads (into the 1.27 mm gap
+    # between them), up to the 100 ohm filter resistors, then SRP and SRN side by side to U1;
+    # C8, C6 to the quiet ground, C7 across the pair at the pins
+    ("PACK-", MID, "F", [(8.3, 19.2), (8.8, 19.2), (8.8, 16.5), (8.7, 16.0), (8.7, 15.35)]),
+    ("PROT_SNS_OUT", MID, "F", [(10.1, 19.2), (9.6, 19.2), (9.6, 16.5), (10.4, 15.7), (10.4, 15.35)]),
     ("PROT_SRP", SIG, "F", [(8.7, 13.85), (8.7, 12.275), (20.3, 12.275)]),
     ("PROT_SRP", SIG, "F", [(12.0, 13.09), (12.0, 12.275)]),
     ("PROT_SRN", SIG, "F", [(10.4, 13.85), (10.4, 13.9), (15.7, 13.9), (15.7, 12.925), (20.3, 12.925)]),
@@ -231,6 +234,7 @@ TRACKS = [
     ("PACK-", MID, "F", [(17.1, 13.835), (17.55, 14.3), (18.0, 14.3)]),
     # the quiet ground's one link to the power ground, at the B- pad (TI: "use BAT- as the mutual point")
     ("PACK-", LINK, "B", [(8.8, 11.6), (6.6, 13.8), (3.0, 17.4), (2.4, 18.7)]),
+    ("PACK-", 2.0, "B", [(2.3, 19.6), (4.6, 19.6)]),               # B- pad to the bottom copper under R14
 ]
 
 # Vias: (net, x, y, drill, diameter)
@@ -238,18 +242,18 @@ V6, V8 = (0.3, 0.6), (0.4, 0.8)
 VIAS = [
     # quiet ground (PACK- of U1 and its capacitors) to the bottom-layer quiet zone
     ("PACK-", 9.35, 8.875) + V6, ("PACK-", 14.4, 13.09) + V6, ("PACK-", 18.0, 14.3) + V6,
-    ("PACK-", 19.7, 5.3) + V6, ("PACK-", 30.85, 11.3) + V6,
-    ("PACK-", 23.6, 7.4) + V6, ("PACK-", 23.6, 9.6) + V6, ("PACK-", 23.6, 11.8) + V6, ("PACK-", 23.6, 13.6) + V6,
+    ("PACK-", 19.45, 5.65) + V6, ("PACK-", 30.85, 11.3) + V6,
+    ("PACK-", 23.6, 8.3) + V6, ("PACK-", 23.6, 9.6) + V6, ("PACK-", 23.6, 11.8) + V6, ("PACK-", 23.6, 13.6) + V6,
     # DSG gate through the bottom layer
     ("PROT_DSG_G", 18.3, 16.3) + V6, ("PROT_DSG_G", 7.3, 16.85) + V6, ("PROT_DSG_G", 13.75, 21.2) + V6,
     # power ground B- to R14: the bottom-layer copper under them
-    ("PACK-", 4.41, 19.4) + V6, ("PACK-", 4.41, 20.6) + V6, ("PACK-", 6.65, 21.35) + V6, ("PACK-", 8.6, 21.35) + V6,
+    ("PACK-", 4.5, 19.4) + V6, ("PACK-", 4.5, 20.6) + V6, ("PACK-", 6.2, 21.4) + V6, ("PACK-", 7.9, 21.4) + V6,
     # OUT-: Q1 sources, R10, D2, R3 to the bottom layer; stitching under the fuse
     ("OUT-", 30.0, 14.8) + V6,
     ("OUT-", 27.95, 19.1) + V6, ("OUT-", 27.95, 20.3) + V6, ("OUT-", 27.95, 21.4) + V6,
     ("OUT-", 30.0, 21.3) + V6, ("OUT-", 32.4, 19.0) + V6, ("OUT-", 32.4, 20.2) + V6, ("OUT-", 32.4, 21.3) + V6,
 ] + [("OUT-", x, y) + V8 for x in (35.5, 38.0, 40.5, 43.0, 45.5) for y in (15.0, 17.5, 20.0)] + [
-    ("OUT-", x, y) + V8 for x, y in ((48.5, 16.0), (48.5, 19.0), (51.0, 16.0), (51.0, 19.0))] + [
+    ("OUT-", x, y) + V8 for x, y in ((48.5, 16.0), (48.5, 21.3), (51.0, 16.0), (51.0, 21.3))] + [
     # PACK+: top copper to the bottom-layer PACK+ zone
     ("PACK+", 19.0, 1.1) + V6, ("PACK+", 20.5, 1.1) + V6,
     ("PACK+", 25.0, 1.4) + V8, ("PACK+", 27.0, 1.4) + V8, ("PACK+", 29.0, 1.4) + V8, ("PACK+", 31.0, 1.4) + V8,
@@ -257,7 +261,7 @@ VIAS = [
     ("PACK+", 33.5, 4.0) + V8, ("PACK+", 33.5, 7.0) + V8, ("PACK+", 33.5, 10.0) + V8,
     ("PACK+", 4.6, 1.3) + V8, ("PACK+", 4.6, 4.5) + V8,
     # OUT+: stitching
-    ("OUT+", 47.5, 3.0) + V8, ("OUT+", 47.5, 6.0) + V8, ("OUT+", 47.5, 9.0) + V8, ("OUT+", 50.5, 3.0) + V8,
+    ("OUT+", 47.5, 3.0) + V8, ("OUT+", 47.5, 6.0) + V8, ("OUT+", 47.5, 9.0) + V8, ("OUT+", 49.6, 1.3) + V8,
 ]
 
 # Zones: (name, net, layer, outline, kind); kind "power": 0.3 mm clearance, thermal spokes on through-hole
@@ -269,33 +273,33 @@ ZONES = [
     ("PACK+ holder", "PACK+", "F", [(24.0, 0.3), (40.0, 0.3), (40.0, 13.4), (31.6, 13.4), (31.6, 5.7), (24.0, 5.7)], "power"),
     ("OUT+ holder", "OUT+", "F", [(41.0, 0.3), (56.2, 0.3), (56.2, 7.5), (49.6, 7.5), (49.6, 13.4), (41.0, 13.4)], "power"),
     ("OUT- fuse", "OUT-", "F", [(26.8, 17.8), (33.8, 17.8), (33.8, 13.8), (49.6, 13.8), (49.6, 14.5), (56.2, 14.5),
-                                (56.2, 21.7), (26.8, 21.7)], "power"),
-    ("FET_MID", "PROT_FET_MID", "F", [(15.5, 16.6), (26.5, 16.6), (26.5, 21.7), (15.5, 21.7)], "power"),
+                                (56.2, 22.0), (26.8, 22.0)], "power"),
+    ("FET_MID", "PROT_FET_MID", "F", [(15.5, 16.6), (26.5, 16.6), (26.5, 22.0), (15.5, 22.0)], "power"),
     ("SNS_OUT bridge", "PROT_SNS_OUT", "F", [(11.6, 17.0), (15.3, 17.0), (15.3, 20.35), (11.6, 20.35)], "power"),
-    ("PACK- B- to R14", "PACK-", "F", [(0.3, 14.6), (4.9, 14.6), (4.9, 17.3), (9.6, 17.3), (9.6, 21.7), (0.3, 21.7)], "power"),
+    ("PACK- B- to R14", "PACK-", "F", [(0.3, 14.6), (4.9, 14.6), (4.9, 17.0), (8.45, 17.0), (8.45, 22.0), (0.3, 22.0)], "power"),
     ("PACK- quiet, under U1", "PACK-", "F", [(21.75, 3.9), (24.0, 3.9), (24.0, 5.6), (25.45, 5.6), (25.45, 14.0),
                                              (21.75, 14.0)], "quiet"),
     # bottom layer
-    ("PACK+ bottom", "PACK+", "B", [(0.3, 0.3), (40.0, 0.3), (40.0, 13.2), (31.7, 13.2), (31.7, 5.6), (20.8, 5.6),
-                                    (20.8, 4.4), (18.2, 4.4), (18.2, 7.9), (0.3, 7.9)], "power"),
-    ("PACK- quiet, bottom", "PACK-", "B", [(8.4, 8.3), (18.6, 8.3), (18.6, 4.8), (20.4, 4.8), (20.4, 6.0), (31.3, 6.0),
-                                           (31.3, 12.6), (28.6, 12.6), (28.6, 15.6), (13.4, 15.6), (13.4, 12.0),
-                                           (8.4, 12.0)], "quiet"),
+    ("PACK+ bottom", "PACK+", "B", [(0.3, 0.3), (40.0, 0.3), (40.0, 13.2), (31.7, 13.2), (31.7, 7.3), (20.3, 7.3),
+                                    (20.3, 4.8), (18.6, 4.8), (18.6, 11.2), (10.8, 11.2), (10.8, 7.9), (0.3, 7.9)], "power"),
+    ("PACK- quiet, bottom", "PACK-", "B", [(8.4, 8.3), (10.4, 8.3), (10.4, 11.6), (19.0, 11.6), (19.0, 5.2), (19.9, 5.2),
+                                           (19.9, 7.7), (31.3, 7.7), (31.3, 12.6), (28.6, 12.6), (28.6, 15.6),
+                                           (8.4, 15.6)], "quiet"),
     ("OUT- bottom", "OUT-", "B", [(27.3, 16.9), (29.4, 16.9), (29.4, 14.2), (31.6, 14.2), (31.6, 13.6), (49.6, 13.6),
-                                  (49.6, 14.5), (56.2, 14.5), (56.2, 21.7), (27.3, 21.7)], "power"),
+                                  (49.6, 14.5), (56.2, 14.5), (56.2, 22.0), (27.3, 22.0)], "power"),
     ("OUT+ bottom", "OUT+", "B", [(40.4, 0.3), (56.2, 0.3), (56.2, 7.5), (49.6, 7.5), (49.6, 13.2), (40.4, 13.2)], "power"),
-    ("PACK- B- to R14, bottom", "PACK-", "B", [(0.3, 18.8), (9.6, 18.8), (9.6, 21.7), (0.3, 21.7)], "power"),
+    ("PACK- B- to R14, bottom", "PACK-", "B", [(4.0, 18.6), (9.6, 18.6), (9.6, 22.0), (4.0, 22.0)], "power"),
 ]
 KEEPOUT_R = 3.2                # no copper within this radius of a hole centre (M3 screw head 5.6 mm plus margin)
 
 LABELS = {   # silkscreen text: reference -> (text, dx, dy, rotation) from the footprint position
-    "W2": ("B+", 2.9, 0.0, 0), "W1": ("B-", 0.0, -2.3, 0),
+    "W2": ("B+", 2.9, 0.0, 0), "W1": ("B-", 0.0, -2.15, 0),
     "W7": ("S-", 0.0, 1.75, 0), "W3": ("C1", 0.0, 1.75, 0), "W4": ("C2", 0.0, 1.75, 0), "W8": ("S+", 0.0, 1.75, 0),
     "W6": ("OUT+", -3.9, 0.0, 0), "W5": ("OUT-", -3.9, 0.0, 0),
     "TP6": ("P+", 2.4, 0.0, 0), "TP5": ("P-", 0.0, -1.9, 0), "TP4": ("O+", -2.4, 0.0, 0), "TP3": ("O-", -2.4, 0.0, 0),
     "TP1": ("GC", 0.0, -2.0, 0), "TP2": ("GD", 0.0, -2.1, 0),
 }
-REFS_SHOWN = {"U1": (0.0, 0.0, 90), "R14": (0.0, 0.0, 90), "XF1": (0.0, 0.0, 0)}  # reference -> (dx, dy, rotation); the other references are hidden
+REFS_SHOWN = {"U1": (0.0, 0.0, 90), "XF1": (0.0, 0.0, 0)}  # reference -> (dx, dy, rotation); the other references are hidden
 
 
 def mm(v):
@@ -381,6 +385,8 @@ def main():
             r.SetTextThickness(pcbnew.FromMM(0.15))
             r.SetPosition(pt(PLACE[ref][1] + dx, PLACE[ref][2] + dy))
             r.SetTextAngleDegrees(rot)
+            r.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER)
+            r.SetVertJustify(pcbnew.GR_TEXT_V_ALIGN_CENTER)
         else:
             r.SetVisible(False)
         v = fp.Value()
@@ -393,6 +399,8 @@ def main():
             v.SetTextThickness(pcbnew.FromMM(0.15))
             v.SetPosition(pt(PLACE[ref][1] + dx, PLACE[ref][2] + dy))
             v.SetTextAngleDegrees(rot)
+            v.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER)
+            v.SetVertJustify(pcbnew.GR_TEXT_V_ALIGN_CENTER)
         elif v.GetLayer() == pcbnew.F_SilkS:
             v.SetVisible(False)
 
@@ -447,7 +455,7 @@ def main():
             z.SetMinThickness(pcbnew.FromMM(0.3))
             z.SetPadConnection(pcbnew.ZONE_CONNECTION_THT_THERMAL)
             z.SetThermalReliefGap(pcbnew.FromMM(0.5))
-            z.SetThermalReliefSpokeWidth(pcbnew.FromMM(1.0))
+            z.SetThermalReliefSpokeWidth(pcbnew.FromMM(1.2))
         else:
             z.SetLocalClearance(pcbnew.FromMM(0.25))
             z.SetMinThickness(pcbnew.FromMM(0.25))
