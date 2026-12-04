@@ -8,7 +8,7 @@ and `REVIEW-control.md`; `netlist.md` lists every part, pad and net.
 
 ## The board as laid out
 
-**Not ready to order.** The layout is unfinished (open connections and rule errors, see below), so there are no manufacturing files: the
+**Not ready to order.** The layout is unfinished (5 connections are still open, see below; KiCad's check shows no error), so there are no manufacturing files: the
 folder `fab/` was taken out of the repository because the files in it came from a board with open connections. `layout_main.py fab`
 refuses to write anything while KiCad's design-rule check shows any unconnected item or any error. The board is not ready to order until
 `fab/` exists again.
@@ -38,16 +38,24 @@ preview. The thermal paths of the charger and the three motor drivers (underneat
 calculated. The 6-layer stackup is the one JLCPCB's impedance page lists as "No requirement" (no stackup chosen); that the order form
 gives exactly this build when nothing is chosen was not checked.
 
-**The board is not finished: 10 signal connections are still open (3 at the supervisor U12, 2 at the charger U2, 2 at the 3.3 V
-regulator U1, 1 at the 5 V regulator U15, CHG_INT and MUX7_SCL), and KiCad's DRC reports 0 errors. It must not be ordered as it is.**
+**The board is not finished: 5 signal connections are still open, and KiCad's check reports 5 unconnected items and 0 errors. It must
+not be ordered as it is.** Every part is placed and all six copper layers are drawn. The open connections (`NOTES.md`, "Open connections
+(stage 5)", gives pads and coordinates):
+
+- `ENC_R_B`, the right encoder's B signal: from pin 57 of the supervisor U12 to the resistor R61.
+- `MUX7_SCL`, a clock line of the sensor multiplexer: from pin 20 of the multiplexer U9 to the test pad TP16.
+- `MUX_RST`, the multiplexer's reset: from pin 33 of U12 to a routed track.
+- `SWDIO`, the programming line: from pin 2 of the Tag-Connect J16 to pin 45 of U12.
+- `V5_BST`, the bootstrap pin of the 5 V regulator: from pin 6 of U15 to the resistor R109.
+
 Stage 4 (`NOTES.md`, "Layout, stage 4") went to six copper layers, moved the motor rail and the VBUS strip into a second ground plane
-(In4) so that In2 and In3 are free for signals, and routed again (stage 3 on four layers ended with 62 open items and 1 error); the
-list of what is open and what to try next is there.
+(In4) so that In2 and In3 are free for signals, and routed again (stage 3 on four layers ended with 62 open items and 1 error; stage 4
+ended with 10 open and 0 errors). Stage 5 closed five of those ten by hand. What is open and what to try next is in `NOTES.md`.
 
 Pictures (2000 px, white): `layout_top.png` and `layout_bottom.png` (assembly views: pads, silkscreen, fabrication outlines; the bottom seen
 from below), the copper layers seen from above, `render_top.png` and `render_bottom.png` (KiCad's 3D view; only the parts whose models are
-in this checkout show). **The pictures in this folder are still stage 3's (four layers, `copper_1_top` to `copper_4_bottom`)**: they are
-redrawn (`copper_1_top` to `copper_6_bottom`) only once the board is finished.
+in this checkout show). The pictures are of the board as it stands now, with six copper layers: `copper_1_top`, `copper_2_in1`,
+`copper_3_in2`, `copper_4_in3`, `copper_5_in4` and `copper_6_bottom` (`python3 layout_main.py pictures` redraws them).
 
 ### Size, stack and rules
 
@@ -66,11 +74,10 @@ redrawn (`copper_1_top` to `copper_6_bottom`) only once the board is finished.
   tracks 0.1 mm minimum (signals 0.2, power classes 0.5 to 2.0 mm outside the power ICs' courtyards), clearance 0.1 mm board minimum,
   0.15 mm signals, 0.2 mm power classes; vias 0.45/0.2, 0.6/0.3 mm; plated holes 0.3 mm from copper on the inner layers (stage 4);
   copper 0.3 mm from every edge; silkscreen text 1.0 mm.
-- **Result (stage 4):** 3242 track segments (F.Cu 744, In2.Cu 678, In3.Cu 446, B.Cu 1374), 714 vias (514 of 0.6/0.3 mm, 200 of
-  0.45/0.2 mm), 50 zones (four are rule areas round the PACK+ and BAT sense taps); no track on In1 or In4. KiCad's DRC
-  (`--severity-all`): 10 unconnected items; 0 errors; warnings: 102 silk overlap, 55 silk over copper, 2 silk to edge, 1 dangling track
-  and 9 dangling vias (stubs of connections still open), 2 footprints that differ from their library copy. Narrowest track 0.1 mm
-  (signals).
+- **Result (stage 5, from `layout_main.py check`):** 3322 track segments (F.Cu 751, In2.Cu 711, In3.Cu 461, B.Cu 1399), 725 vias (512 of
+  0.6/0.3 mm, 213 of 0.45/0.2 mm), 50 zones (four are rule areas round the PACK+ and BAT sense taps); no track on In1 or In4. KiCad's DRC
+  (`--severity-all`): 5 unconnected items; 0 errors; warnings: 102 silk overlap, 55 silk over copper, 2 silk to edge, 8 dangling vias
+  (stubs of connections still open), 2 footprints that differ from their library copy. Narrowest track 0.1 mm (signals).
   The copper checks of `layout_main.py check` (IPC-2221 rise of every power path, rail necks, Kelvin pair, switch-node areas) are in
   `NOTES.md`.
 
@@ -92,6 +99,10 @@ The routes are stored (`layout_escape.json`: the pins' escapes; `layout_preroute
 placement or of the drawn copper: `escape`, `preroute`, `autoroute <scratch dir>` (Freerouting, 10 passes by default; stage 4 used 20,
 about an hour), `finish` (half an hour to an hour; `FINISH_RIP_PASSES=0` for a quick pass; stage 4's settings
 `FINISH_RIP_PASSES=6 FINISH_RIP_NETS=3 FINISH_R_LOCAL=4`), `route` (see `NOTES.md`, "Layout, stage 4").
+
+To route by hand in KiCad: open the board, route with the interactive router, save, then `python3 layout_main.py adopt` (writes the
+copper into `layout_routed.json`; refused if a footprint or net changed), `route`, `check`. Without `adopt` the next `route` draws the
+board again from the stored files and the hand work is lost (`NOTES.md`, "Hand routing in KiCad and `adopt`").
 
 ### How to order (JLCPCB)
 
