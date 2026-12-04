@@ -486,6 +486,8 @@ via("CHG_BTST2", (164.5, 105.65), 0.45, 0.2)
 track("CHG_BTST2", "In2", 0.15, (164.5, 105.65), (164.05, 105.2), (161.6, 105.2), (161.2, 105.6), (161.2, 106.05))
 via("CHG_BTST2", (161.2, 106.05), 0.45, 0.2)
 track("CHG_BTST2", "B", 0.2, (161.2, 106.05), P("chg.cbtst2", 1))
+# ILIM's routed way out (layout_routed.json) took the spot of the ground via of C8's and C10's pour island: its via here instead
+via("GND", (162.1, 106.25), 0.45, 0.2)
 
 # ---- (stage 3) J19 pin 1 (fan signal ground, through hole): routed tracks close by cut its spokes into the bottom pour (KiCad's
 # starved-thermal error). A ground via beside it and a 0.4 mm tie on both outer layers give it a real second connection.
