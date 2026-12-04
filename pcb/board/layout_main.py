@@ -1444,7 +1444,7 @@ def _drop_reported(data, items):
     vias, tracks = set(), []
     for it in items:
         d = it["description"]
-        m = re.match(r"(Via|Track) \[([^\]]+)\] on (\S+)(?: - \S+)?(?:, length ([\d.]+) mm)?", d)
+        m = re.match(r"(Via|Track) \[([^\]]+)\] on ([^\s,]+)(?: - [^\s,]+)?(?:, length ([\d.]+) mm)?", d)   # (stage 3: no comma in the layer)
         if not m:
             continue
         x, y = it["pos"]["x"], it["pos"]["y"]
@@ -1453,11 +1453,19 @@ def _drop_reported(data, items):
         else:
             tracks.append((m.group(2), m.group(3), x, y, float(m.group(4) or 0)))
     n0 = len(data["tracks"]) + len(data["vias"])
+    # (stage 3) KiCad reports some items (copper-to-edge, for example) at their nearest point, not at an end: such a track is found
+    # by net, layer and length when exactly one stored track of that net and layer has that length and lies under the point
+    def under(tr, x, y):
+        vx, vy = tr[5] - tr[3], tr[6] - tr[4]
+        l2 = vx * vx + vy * vy
+        t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((x - tr[3]) * vx + (y - tr[4]) * vy) / l2))
+        return math.hypot(x - tr[3] - t * vx, y - tr[4] - t * vy) <= tr[2] / 2 + 0.01
+
     def hit(tr):
         ln = math.hypot(tr[5] - tr[3], tr[6] - tr[4])
         for net, lay, x, y, l in tracks:
             if tr[0] == net and tr[1] == lay and abs(ln - l) < 0.002 and (
-                    math.hypot(tr[3] - x, tr[4] - y) < 0.006 or math.hypot(tr[5] - x, tr[6] - y) < 0.006):
+                    math.hypot(tr[3] - x, tr[4] - y) < 0.006 or math.hypot(tr[5] - x, tr[6] - y) < 0.006 or under(tr, x, y)):
                 return True
         return False
     data["tracks"] = [tr for tr in data["tracks"] if not hit(tr)]
@@ -1467,9 +1475,10 @@ def _drop_reported(data, items):
 
 def finish():
     """Close what the autorouter left open: route the board (layout_route.build with the stored autorouter result), list the open
-    connections with KiCad's DRC, route each with the grid router of layout_finish.py (signals 0.2 mm; RAIL_2A nets at their class
-    width 0.8 mm where it fits, else 0.4 then 0.2 mm, reported; ground pads by a short track to a via into the In1 plane), append the
-    result to layout_routed.json and route again. Repeatable: a second run finds nothing to do."""
+    connections with KiCad's DRC, route each with the grid router of layout_finish.py (signals 0.2 mm; ground pads by a short track
+    to a via into the In1 plane), append the result to layout_routed.json and route again. Since stage 3 it never routes a net of
+    the power, rail or motor classes (those are drawn by the tables and `preroute` at their class widths; one left open is reported).
+    Repeatable: a second run finds nothing to do."""
     import shutil
     import tempfile
     import layout_route as R
@@ -1544,7 +1553,7 @@ def finish():
         allnets = allnets or {str(k) for k in board.GetNetsByName().keys()}
         ok, bad = F.finish(base + ".kicad_pcb", js, lambda n: wr if n in rail else 0.2, R.ROUTED_FILE, power=power,
                            log=lambda s: None, only_nets=allnets - {"GND"} - power, ripup=rip)   # (stage 3) never the power, rail or motor nets
-        what = (f"rip-up, search margin {F.MARGIN} mm" if rip else f"RAIL_2A at {wr} mm, search margin {F.MARGIN} mm")
+        what = (f"rip-up, search margin {F.MARGIN} mm" if rip else f"free routing, search margin {F.MARGIN} mm")
         print(f"finish pass {attempt + 1} (signals, {what}): {n_open} open before, {ok} routed, {len(bad)} still open")
         shutil.rmtree(tmpd)
     else:

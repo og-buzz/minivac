@@ -239,7 +239,7 @@ zone("charger SW2 (In2)", "CHG_SW2", "In2", 25, SW2_IN2)
 zone("charger SW1 (In2)", "CHG_SW1", "In2", 25, SW1_IN2)
 for xy in ((172.85, 101.35), (172.85, 102.15), (171.85, 101.75), (171.85, 100.95), (170.9, 103.0), (171.7, 103.0), (170.9, 103.8)):
     via("CHG_SW2", xy, 0.6, 0.3)
-zone("charger SW2 at L2", "CHG_SW2", "B", 25, [padarea("chg.l1", 2, 0.05), rect(170.4, 100.55, 173.6, 104.3)])
+zone("charger SW2 at L2", "CHG_SW2", "B", 25, [padarea("chg.l1", 2, 0.05), rect(170.4, 100.55, 173.6, 103.75)])
 for xy in ((179.4, 103.35), (180.2, 103.35), (181.0, 103.35), (177.8, 103.4), (178.6, 103.4)):
     via("CHG_SW1", xy, 0.6, 0.3)
 zone("charger SW1 at L2", "CHG_SW1", "B", 25, [padarea("chg.l1", 1, 0.05), rect(177.3, 102.5, 181.4, 104.0)])
@@ -265,6 +265,12 @@ via("GND", (173.0, 107.75))
 track("GND", "F", 0.4, (173.0, 107.75), P("chg.csys3", 2, 0.0, -0.45))
 via("GND", (167.1, 111.85))
 track("GND", "B", 0.3, (167.1, 111.85), P("chg.cvbus_hf", 2))
+# the first SYS 10 uF's ground pad (C19.2): its pour island lost its via to the SW2 copper; a via between the SW2 via field and
+# C19, left of XF2's VSYS pad on top, and a tie (on In2 it stands in the SW2 pour's via field, where the current already divides)
+via("GND", (171.8, 104.25))
+track("GND", "B", 0.4, (171.8, 104.25), P("chg.csys1", 2))
+# the charger's PGND pin 27 joined to the local ground strip by a track along it (the strip alone may not reach the pin's end)
+track("GND", "B", 0.2, P(U2, 27, 0.3, 0.0), (169.25, 109.0))
 # VSYS from the bottom SYS pour up to the top VSYS pour (and In2): six vias above the first SYS capacitor, clear of the XT30 peg
 # (stage 3) in two rows at the top-left corner of the SYS pour (In2 beneath is clear of the SW2 strip there)
 # five 0.6/0.3 (0.6 A each at 3 A), clear of the XT30's locating peg (169.28, 101.9) and of SDRV's In2 leg

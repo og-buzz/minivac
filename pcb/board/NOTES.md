@@ -2,7 +2,7 @@
 
 The MAIN board of three (SPEC.md "Three boards"; the pack protector went to `pcb/pack/`, the vision processor and camera light to `pcb/camera/`), built with atopile 0.15.9 into a KiCad 9 board: the power side (XT30 pack input, pack monitor, charger and power path, USB-C charge input, the always-on 3.3 V regulator)
 and the control side (supervisor, motor drive, sensing, fan connections and the 5-pin camera lead, the switched 5 V regulator), 272 footprints with the four holes and 23 test pads, plus the board outline (drawn into the same board by `../outline.py`).
-Since stage 1 of the layout (2026-12-03) every footprint is placed, on both sides of a 4-layer board, by `layout_main.py`; since stage 2 (2026-12-04) the board is routed by script (`layout_route.py`, `layout_finish.py`, Freerouting) and has its manufacturing files (see "Layout", the last two sections, and `README.md`).
+Since stage 1 of the layout (2026-12-03) every footprint is placed, on both sides of a 4-layer board, by `layout_main.py`; since stage 2 (2026-12-04) the board is routed by script (`layout_route.py`, `layout_finish.py`, Freerouting); stage 3 (2026-12-04) drew the power copper and the pins' escapes before routing and stopped the manufacturing files until the board is finished (see "Layout", the last three sections, and `README.md`).
 The text below was written for the power side first, then grew block by block; where it says "regulator", "two regulators", "130 footprints" or "287 footprints" it describes that stage, and the protector, XIAO module and camera light it mentions are no longer on this board.
 Read the "Traps" and "Unknown" sections before you start.
 
@@ -44,10 +44,10 @@ Read the "Traps" and "Unknown" sections before you start.
     ato build                                # offline: every part is a ready-made component (see "Ready-made components")
     python3 ../outline.py                    # outline, markings, holes at PCB_BOSS (locked), aux origin
     python3 layout_main.py place             # since the layout (stage 1): stackup, rules, and every footprint's side, rotation and place (about 10 s; see "Layout")
-    python3 layout_main.py route             # since stage 2: all copper from the tables and the stored routes, fills (see "Layout, stage 2")
+    python3 layout_main.py route             # since stage 2: all copper from the tables, escapes, pre-routes and stored routes, fills (see "Layout, stage 3")
     python3 layout_main.py check             # the placement and copper checks and kicad-cli DRC
     python3 layout_main.py pictures          # layout_*.png, copper_*.png, render_*.png
-    python3 layout_main.py fab               # fab/: Gerbers, drill, BOM, placement, hand-fitted list
+    python3 layout_main.py fab               # fab/: Gerbers, drill, BOM, placement, hand-fitted list; refused while the DRC shows an open connection or an error
     python3 readback.py                      # optional: rewrites netlist.md from the board (no build needed)
     # place_new.py (parking, no layout) is superseded by layout_main.py; `place_new.py --repark` would throw the layout away
     # after a change of part prefixes or renumbering wanted:  ato build --no-keep-designators
@@ -729,7 +729,7 @@ Parts keep 1.0 mm from the slot itself (0.7 mm from the cut-out; JLCPCB asks 0.3
   differed by 0.1 mm2 in 10251 mm2: the filler's rounding). Repeated on commit f946fcc (2702 tracks, 630 vias): the same, and the
   filled area identical. So after an `ato build` the order stays `outline.py`, `place`, `route`.
 
-### Open connections (the state committed)
+### Open connections (stage 2's state, kept for the record; stage 3 below supersedes it)
 
 KiCad's DRC lists 53 unconnected items: 51 signal connections on 38 nets and 2 ground islands. Coordinates are board millimetres
 (KiCad's, Y down); "track" and "via" are the ends of routes already drawn. Each line: net, the two items that are not joined.
@@ -807,3 +807,254 @@ What would fix them:
 - Also to widen by hand: the RAIL_2A tracks the autorouter necked to 0.1 mm (+3V3_AON, +5V_VIS at J4, and V5_SW on B.Cu, the 5 V
   regulator's switch node, which carries the inductor current).
 - J19 pin 1 (fan signal ground, underneath): its spokes into the bottom pour are cut by routes close by; a tie to a via did not fit.
+
+## Layout, stage 3: power copper and escapes before routing, routed again (2026-12-04)
+
+Stage 2 left 53 open connections, power copper the autorouter had necked to 0.1 mm, switch-node strips far too hot at a 3 A input
+and manufacturing files from that unfinished board. Stage 3 stopped the files, drew the power copper and a way out of every fine-pitch
+pin by script before any routing, routed again from there and settled the non-routing errors where a rule can say what is meant.
+
+### Order of use (since stage 3)
+
+    python3 ../outline.py                    # after every ato build
+    python3 layout_main.py place             # stackup, rules (.kicad_pro, .kicad_dru), every footprint
+    python3 layout_main.py escape            # ONLY if the placement or the tables changed: pin escapes -> layout_escape.json
+    python3 layout_main.py preroute          # ONLY then: motor outputs and the regulator rails -> layout_preroute.json
+    python3 layout_main.py autoroute <dir>   # ONLY then: Freerouting, 10 passes (about an hour) -> layout_routed.json
+    python3 layout_main.py finish            # ONLY after autoroute: the finisher (signals and ground only) -> layout_routed.json
+    python3 layout_main.py route             # all copper: tables, escapes, pre-routes, stored routes, stitching, fill
+    python3 layout_main.py check             # placement and copper checks, kicad-cli DRC
+    python3 layout_main.py pictures
+    python3 layout_main.py fab               # refused (nothing written) while the DRC shows an unconnected item or an error
+
+The order matters: the tables' vias (`vias_near`) are resolved first, then the escapes are drawn, then the pre-routes, then the late
+vias with ties (`via_tie`, J19); each later step is computed on a board that holds the earlier ones, so none of them moves when the
+board is rebuilt.
+
+### Manufacturing files stopped
+
+`layout_fab.py` (and so `layout_main.py fab`) runs KiCad's DRC first (all severities, the project's rules) and writes nothing while it
+shows any unconnected item or any error; warnings (silkscreen, library mismatch) do not stop it. The old `fab/` came from a board with
+53 open connections and was taken out of the repository; `README.md` says the board is not ready to order until `fab/` exists again.
+
+### Charger switch nodes (CHG_SW1, CHG_SW2)
+
+- The problem: in stage 2 each ran 10 to 15 mm on In2 as a 2.0 mm track. In2 is 0.5 oz (0.598 mil); IPC-2221 for an inner layer
+  (I = 0.024 dT^0.44 A^0.725, A in mil2) gives about 102 C rise at 3 A. The input can be set to 3 A (SPEC.md, charging) and in boost mode
+  the inductor carries the input current.
+- 20 C at 3 A needs A = 127 mil2 on In2, a strip 5.4 mm wide. Neither node can have a parallel path on another layer here: F.Cu above
+  the charger is the VSYS pour that feeds both fuse holders, B.Cu is the capacitor column of Figure 8-21 between the IC and the
+  inductor, In1 is the ground plane. So each node is now an In2 POUR (`SW2_IN2`, `SW1_IN2` in `layout_route.py`):
+  - SW2: from under the IC to a via field left of and between XF2's pads (on top) beside the inductor's SW2 pad; 5.4 mm tall where it
+    runs along (x 168.2 to 172.3). Rise 20 C at 3 A by IPC-2221.
+  - SW1: from under the IC along under the PMID/SYS capacitor column (6.7 mm tall, less the two PMID vias' 1.0 mm holes = 5.7 mm),
+    then a leg 5.7 mm wide up to a via field under the inductor's SW1 pad (H2's hole limits the leg on the right). 18 to 20 C.
+  - To make room the six VSYS vias moved to the top-left corner of the bottom SYS pour (five now, 0.6 A each, clear of the XT30's
+    locating peg), SDRV's In2 leg moved west of SW2, the third PMID capacitor's two vias moved to the left end of the top PMID zone,
+    and the SW2 bootstrap capacitor's via moved to the left of C12 (its link is a 0.5 mm In2 track from under the IC).
+- Where each pour leaves the IC's edge it is narrower for a short way: SW2 2.05 mm wide for 1.8 mm (SDRV's In2 leg and via above it),
+  SW1 about 4.5 mm for 1.4 mm (the two VBUS vias and C27's ground via in it). Under the IC the copper is what the QFN allows: the pin
+  (0.2 mm wide) to its two vias. IPC-2221 is a long-track model and says nothing useful about these short necks beside the IC; they are
+  the weak spot of this stage and are listed here, not hidden.
+- Vias: under the IC two 0.45/0.2 per node (all there is room for between the QFN's four pin rows). JLCPCB's capabilities page gives an
+  average hole plating of 18 um; applying IPC-2221's outer-layer formula to the barrel (A = pi (d + t) t = 19 mil2) gives 19 C at
+  1.5 A each. At the inductor 0.6/0.3 vias (A = 28 mil2): SW2 seven (0.43 A each, under 1 C), SW1 five (0.6 A each, about 1 C).
+- New switch-node area (check, pours and tracks, pads not counted): SW1 about 154 mm2, SW2 about 60 mm2 (stage 2: 53 and 41 mm2). It is
+  the price of 20 C at 3 A on 0.5 oz copper; the pours lie on In2 under the bottom side's ground and power pours (0.21 mm away) and
+  above the core, In1's ground plane beyond. If the input current is held to 1.5 A by firmware the 2 mm strips of stage 2 would have
+  been 21 C; the pours make the board independent of that setting.
+
+### Regulator rails (RAIL_2A: AON_SW, V5_SW, +3V3_AON, +5V_VIS)
+
+- Stage 2 let the autorouter route them, and its "necked retry" took parts of +3V3_AON, +5V_VIS and V5_SW (the 5 V regulator's
+  switch node, on B.Cu) down to 0.1 mm.
+- Now `preroute` routes every rail connection with a dual-width grid router (`layout_finish.finish_rails`): 0.8 mm (the class width)
+  with 0.6/0.3 vias, except within 1.0 mm of a pad, where the track may neck to 0.2 mm (0.45/0.2 via) where 0.8 mm does not fit (an
+  IC pin at 0.5 mm pitch, a 0402 pad). No via on a pad of its own net. The routes are stored in `layout_preroute.json` and drawn locked.
+  The rail pins get no escape (they neck straight from the pad).
+- `check` lists every run of rail copper narrower than 0.8 mm, joined through vias, with the pad it starts at: 32 runs, all 0.2 mm; 30 are 1.0 mm or shorter, two are longer: 1.52 mm between U10's pins 8 and 10 (round its
+  no-connect pin 9, LGA at 0.5 mm pitch) and 1.31 mm at R3 (the 3.3 V regulator's feedback divider). Both carry only small currents
+  (U10's supply, a divider) but are reported, not excused. All 50 rail connections are routed.
+- The autorouter ignores RAIL_2A as well as PWR_5A, PWR_3A and MOTOR_1A; the finisher routes signals and ground only. A power, rail or
+  motor connection left open stays open and is reported, it is never routed thin.
+
+### Escapes (`layout_main.py escape`, `layout_escape.json`)
+
+- For every pin with a net of U12, U2, U9, U10, U15, U5, U6 and U7 (not power, rail or motor nets, not single-pad nets, not the
+  middle thermal pads, not pins already joined to drawn copper): a stub from the pin and a 0.45/0.2 tented via, found by a greedy
+  search straight out first (0.35 to 2.5 mm beyond the pad's tip), then sideways; each via must clear every pad, track, via, hole,
+  other net's pour (all layers), the board edge, and the bodies of leadless packages (QFN, LGA, SON) on either side. With 0.5 mm pitch
+  this staggers the vias in two rows by itself.
+- Result (pins that needed one): U12 46 of 51, U2 4 of 15, U9 20 of 24, U10 7 of 10, U15 2 of 6, U5 0 of 5, U6 2 of 5, U7 5 of 5
+  (83 escaped). No room: U12 15, 24, 27, 32, 47; U2 1, 4, 11, 13, 14, 16, 17, 18, 19, 20, 27 (the QFN is hemmed in by its own
+  capacitors and the power pours); U9 13, 15, 16, 20; U10 12, 13, 14; U15 2, 6, 7, 8; U5 1, 2, 3, 4, 7 (its passives and VMOT pour).
+- In the router's copy only, each escaped pin gets a keep-out (no track, no via, any net) on the IC's own layer from its pad's tip to
+  just beyond its via, so that passing tracks can no longer fill the fan-out band (what boxed in 22 of U12's pins in stage 2).
+
+### Ground and thermals
+
+- C21 (third SYS 10 uF, top) and C27 (VBUS 0.1 uF, 0402 by U2) had their ground pads on pour islands with no via. C21: a ground via
+  above its ground pad (between the two switch-node pours on In2, into the bottom PGND strip and In1) and a 0.4 mm tie. C27: a ground
+  via at its ground pad, below the corner pin STAT.
+- J19 pin 1 (fan signal ground, through hole): routes near it cut its spokes into the bottom pour. `via_tie` puts a ground via beside
+  it (after the escapes and pre-routes, so it cannot land on them) and a 0.4 mm tie to it on both outer layers.
+
+### The errors that are not routing
+
+- Sense taps of PACK+ and BAT: they carry no current and are meant to be 0.25 mm. `layout_route.sense_tap_areas` draws a rule area
+  "Sense taps PACK+ BAT" that hugs exactly those tracks (0.1 mm round each); the .kicad_dru rule "PACK+ and BAT sense taps (no load
+  current) at least 0.25 mm" applies to a PACK+ or BAT track entirely inside it. Any other PACK+ or BAT track still has to be 2.0 mm.
+  The 12 track-width errors are gone for that reason; a sense tap drawn thinner than 0.25 mm would still be reported.
+- Q1's gate-to-source pad gap: 0.14 mm, the stock KiCad footprint `VSON-8_3.3x3.3mm_P0.65mm_NexFET` itself (pads 3 and 4 at 0.64 mm
+  pitch, 0.50 mm wide). JLCPCB's capabilities page (read 2026-12-04, https://jlcpcb.com/capabilities/pcb-capabilities) gives "SMD pad to
+  pad clearance (different nets) 0.15mm". The land pattern is 0.01 mm under the fab's figure, so a rule allowing it would be wrong. NOT
+  settled: the footprint needs pads 3 and 4 trimmed to 0.49 mm (or TI's own land pattern for the CSD17575Q3), a footprint change this
+  stage was not allowed to make. The DRC error (against the power class's 0.2 mm) stays.
+- J19 pin 1 starved thermal: see "Ground and thermals"; gone from the DRC.
+
+### Quick checks (reported, nothing changed)
+
+- J2, J6, J17 at the rear edge (KiCad y 117.0; the fan scroll is 2.2 mm behind it at Y 0, more further out: about 8 mm behind J2 and
+  5 to 6 mm behind J17). Measured from the footprints and the STEP models:
+  - J2 and J17 (JST S2B-PH-K-S): pads at y 109.58, body by the footprint's silkscreen y 108.06 to 115.91, so the mating face is
+    1.1 mm INSIDE the rear edge. The 3D model (HR-PH2.0-WI-2P, a clone's model) is placed with a 2.42 mm offset: in the 3D view its
+    pins land 2.42 mm behind the pads and its body reaches y 118.25, 1.25 mm past the edge. Without the offset the model's pins sit on
+    the pads and its body spans y 108.13 to 115.83, matching the silkscreen. So the 3D view is wrong, the placement is not.
+  - J6 (JST SM06B-SRSS-TB): pins along y 108.85 to 113.85, mounting pads at y 107.55 and 115.15, silkscreen y 107.22 to 115.47: 1.5 mm
+    inside the edge. Its model (SR1.00-WS-6P) has its origin at one end of the pin row, 2.5 mm off the footprint's: in the 3D view J6
+    reaches y 117.85 (0.85 mm past) and J7, mirrored, looks 2.5 mm short instead.
+  - Fix, if wanted: the model offsets in those footprints (not a placement number). The mated plugs and the leads' bends behind the
+    edge were not measured (no plug models).
+- XT30 polarity: J3 pad 1 = GND, pad 2 = PACK+ (footprint silkscreen "-" beside pad 1, "+" beside pad 2). AMASS's drawing of the
+  XT30PW-M (LCSC C431092 datasheet, 3 pages: product overview, specification, installation drawing) shows the outline, the pin and peg
+  holes (2 x 1.90 mm at 5.00 mm, 2 x 1.00 mm pegs at 11.00 mm, the pins 3.0 mm from each peg: the footprint matches) and the housing's
+  chamfered end, but no "+"/"-" marking and no pin numbers; the hole pattern is symmetric. It cannot be settled from the drawing. The
+  pack board has no XT30: its lead leaves from wire pads OUT+ and OUT- (`pcb/pack`), and the female XT30 is put on the lead's end by
+  hand, so plus-to-plus depends on how that lead is made. Check the real receptacle's moulded marks and the lead with a meter (README,
+  bring-up step 3), as before.
+- V5_BST "R109.1 - U15.6 at the same coordinates": R109 (vis5.rbst, the bootstrap resistor, 0402) is auto-placed UNDERNEATH with its
+  pad 1 exactly below U15's pin 6 on top (both at 167.86, 84.05: the placer's rule pulls that pad onto the pin). It is a real open
+  connection between a top pad and a bottom pad stacked on each other; it needs a via beside the two pads (a via in either pad is not
+  allowed). Fix by placement: give R109 a FIXED place 1 mm or so aside (not done: it would change the placement under the pre-routes).
+
+### Routing again from the escapes (one full attempt)
+
+- Freerouting 2.6.0, fresh from the pre-routed board (tables, escapes, motor outputs, rails, all locked), 10 passes, the options of
+  stage 2 plus RAIL_2A ignored and the escape keep-outs. Unrouted after passes 1 to 10: 149, 143, 135, 126, 133, 123, 119, 115, 111,
+  112 (stage 2, without escapes, 12 passes: 152 ... 94). About 30 minutes (2.5 to 5 minutes a pass). Its fan-out stage escaped
+  627 of 802 SMD pins (the rest go by the drawn escapes).
+- KiCad after the import: 87 unconnected items, 21 copper-to-edge errors (the router's tracks 0.18 to 0.29 mm from the boss holes'
+  circles and the wire-slot cut-outs: its copper_to_edge setting does not cover inner edges).
+- Finisher (`FINISH_RIP_PASSES=4`): free pass 88 -> 59 open signal connections; rip-up passes 60 -> 55, 58 -> 55, 56 -> 54, 56 -> 54
+  (each pass's repair reopens some); kept 56; ground 3 open, none routed.
+- The repair step had never matched a track by its report: KiCad writes "on In2.Cu, length ..." and the pattern took the comma into
+  the layer name, so only vias were ever taken out. Fixed (and a track reported at its nearest point, as the edge errors are, is now
+  found by net, layer, length and position). The next `finish` took out the 19 tracks too near the edges; their connections did not
+  all route again: 61 open signal connections. That is the state kept: more open connections, no copper-to-edge error.
+- A second autorouter attempt was not made (time); the finisher's rip-up passes gain 2 to 5 connections each, as in stage 2.
+
+### The state committed (stage 3)
+
+`python3 layout_main.py check` (2026-12-04, rules unchanged except the sense-tap rule above):
+
+- Placement: 0 overlaps, 0 outline or keep-out problems, 0 heights over the limits (no part moved in stage 3).
+- Copper: 2649 track segments, 659 vias (231 of 0.45/0.2, 428 of 0.6/0.3), 49 zones (4 of them the sense-tap rule areas); no
+  track on In1; narrowest track 0.10 mm (signals only: the autorouter's necked retries on signal nets).
+- KiCad's DRC (`--severity-all`): 62 unconnected items: 60 signal connections on 49 nets and 2 ground islands. Errors: 1 (Q1's own
+  pads, 0.14 mm, see above). Warnings: 103 silk overlap, 55 silk over copper, 2 silk to edge, 4 dangling tracks and 33 dangling vias
+  (escape stubs and vias whose connection is still open), 2 footprints that differ from their library copy.
+- Ground islands with no room for a via (`route` lists them; two of them are the two open ground items): J14 pin 2 (top), U2 pin 27
+  (a sliver of the bottom pour between the SW pins; the pin also has a track to the PGND strip), C69 pin 2 and C70 pin 2 (bottom,
+  the CC sense filter capacitors under U12's bottom pin row).
+- So stage 3 ends with MORE open connections than stage 2 (62 against 53), but with the power copper at its class widths, the
+  switch nodes at about 20 C, no copper-to-edge error and 1 error instead of 14. Stage 2's count was reached partly by routing
+  the rails at 0.1 mm.
+
+### Open connections (stage 3)
+
+From KiCad's DRC on a copy with unique UUIDs (`unique_uuids`; the board's own report names wrong pad copies). Board millimetres,
+KiCad's Y down; "track" is the end of an escape stub or of a route already drawn (x 142.8 / 154.2 and y 86.8 / 98.2 are U12's
+pin rows: those "tracks" are U12's escapes).
+
+```
++3V3_SNS: R77.1 (158.6,70.4) - track (141.0,72.7)
++3V3_SNS: track (108.4,114.5) - track (107.5,91.8)
+AON_BST: R1.1 (146.1,82.5) - U1.6 (146.3,80.2)
+AON_SS: C7.1 (140.3,78.5) - U1.7 (146.3,79.8)
+BUMP_L: track (137.3,105.3) - track (142.8,93.2)
+BUZZ: track (142.8,89.2) - R119.1 (137.2,108.8)
+CC2_SNS: track (150.8,98.2) - R45.2 (193.7,84.3)
+CHG_BTST2: C12.1 (161.3,107.2) - U2.19 (164.6,107.1)
+CHG_CE: track (148.8,98.2) - U2.13 (163.1,108.8)
+CHG_PROG: R12.1 (151.2,108.8) - U2.20 (165.0,107.1)
+CHG_QON: track (105.4,91.5) - track (139.9,110.9)
+CHG_REGN: R11.1 (186.7,109.7) - track (165.0,110.9)
+CHG_STAT: R14.2 (162.1,87.3) - U12.1 (142.8,88.8)
+CHG_STAT: U2.1 (166.6,110.9) - LED1.1 (181.5,105.1)
+CHG_STAT: U2.1 (166.6,110.9) - R14.2 (162.1,87.3)
+DROP_R_SCL: R76.2 (163.5,81.8) - U9.11 (134.1,81.1)
+DROP_R_SDA: U9.10 (134.1,81.7) - R77.2 (160.1,70.4)
+ENC_L_B: track (152.2,85.9) - R57.2 (124.8,107.3)
+ENC_L_SW: U8.6 (110.3,111.8) - D11.2 (112.9,112.0)
+ENC_R_A: R60.2 (169.5,91.9) - U12.47 (154.2,89.2)
+ENC_R_A_CN: R60.1 (169.5,93.4) - J7.2 (189.6,112.8)
+ENC_R_B: track (151.0,77.2) - R61.2 (167.8,88.8)
+ENC_R_B_CN: R61.1 (169.3,88.8) - R59.2 (190.5,105.4)
+FAN_THR: D20.3 (138.0,113.8) - U12.62 (145.8,86.8)
+FAN_TLM_BUF: U13.2 (139.3,92.0) - track (122.8,105.1)
+FLOW_INT: U12.4 (142.8,90.2) - R81.2 (174.9,86.8)
+GND: Zone 'GND pour bottom' (156.9,67.9) - Zone 'GND plane In1' (156.9,67.9)
+GND: Zone 'GND pour bottom' (156.9,67.9) - Zone 'GND pour bottom' (156.9,67.9)
+IMU_INT: via (148.1,94.8) - U12.21 (146.8,98.2)
+LED_STAT: U12.34 (154.2,95.8) - LED2.2 (139.7,98.2)
+MON_ALERT: track (131.9,104.6) - U12.32 (152.2,98.2)
+MOT_B_IN2: U12.15 (142.8,95.8) - U5.2 (124.4,97.0)
+MOT_B_IN2: U5.2 (124.4,97.0) - R43.1 (120.6,100.5)
+MOT_B_IPROPI: track (123.1,96.0) - track (158.2,88.5)
+MOT_L_IN1: track (111.9,94.9) - U12.38 (154.2,93.8)
+MOT_R_IN1: U12.27 (149.8,98.2) - track (185.3,98.5)
+MOT_R_IN2: U7.2 (184.1,97.5) - U12.28 (150.2,98.2)
+MOT_VREF: track (114.0,97.2) - track (126.9,97.0)
+MOT_VREF: track (131.9,96.1) - R62.1 (130.1,91.3)
+MUX7_SCL: TP16.1 (117.9,77.5) - U9.20 (139.9,85.0)
+MUX_RST: U12.33 (154.2,96.2) - U9.3 (134.1,86.3)
+SCL: U12.60 (146.8,86.8) - U3.5 (156.3,95.5)
+SCL: U2.14 (163.1,108.4) - U3.5 (156.3,95.5)
+SCL: track (139.9,86.3) - TP11.1 (128.3,83.8)
+SCL: track (146.8,85.2) - R38.2 (157.6,81.7)
+SNS_EN: track (140.1,95.7) - Q7.1 (127.9,85.1)
+SPI_MISO: track (147.8,86.8) - via (146.4,95.2)
+SPI_MISO: track (167.4,79.6) - track (148.1,83.8)
+SPI_MOSI: U10.14 (149.5,96.5) - R83.1 (178.7,87.2)
+SPI_MOSI: track (147.2,86.8) - U10.14 (149.5,96.5)
+SPI_SCK: R84.1 (167.3,79.5) - U10.13 (150.0,96.5)
+SUP_BUZZ_PZ: R119.2 (135.7,108.8) - BUZZER1.1 (144.5,81.9)
+SUP_QON_RD: track (139.1,110.8) - track (142.8,89.8)
+SWCLK: U12.46 (154.2,89.8) - J16.4 (121.1,78.3)
+SWDIO: J16.2 (121.1,79.5) - U12.45 (154.2,90.2)
+TOF_INT: U12.20 (146.2,98.2) - R87.2 (128.8,73.2)
+TOF_LPN: R88.1 (142.1,70.2) - track (154.2,91.2)
+V5_BST: U15.6 (167.9,84.0) - R109.1 (167.9,84.0)
+VIS_EN: R112.1 (184.3,79.7) - U15.2 (169.3,84.5)
+VIS_EN: U15.2 (169.3,84.5) - U12.13 (142.8,94.8)
+VIS_RX: U12.41 (154.2,92.2) - R102.1 (129.2,109.2)
+VIS_TX: track (154.2,92.8) - R104.1 (184.8,83.7)
+```
+
+Where they end: U12 (by pad or by its escape stub) 28 of the 60 signal items, U2 6 (pins 1 twice, 13, 14, 19, 20), U9 4, U10 3, U15 3 (pins 2 twice
+and 6), U1 2 (the 3.3 V regulator's BST and SS: U1 was not in the escape list), U5 2, U3 2; the rest are long signals across the
+board.
+
+### What I would try next
+
+1. U12 is still the knot: its escapes exist, but the vias' ways out on In2 and B.Cu are taken by passing tracks round the ring.
+   Draw, by script, a second ring: from each escape via a short In2 or B.Cu stub outward to a "breakout" via 1.5 to 2 mm further
+   out (four sides, alternating layers), and keep the router out of the whole band on all layers in its copy.
+2. Move small parts out of the centre (the task allowed it; not done in stage 3 for lack of time): the CC filter (C69, C70, R44,
+   R45) and the motor-current filters (mot.ch_x.cf/rf) under U12's pin rows, the I2C pull-ups and test pads round U9 and J16, toward
+   the empty wings. Each move frees a corridor for the U12 and U9 nets and needs a FIXED line in `layout_main.py`.
+3. U2: give C12 (BTST2), C17 (REGN) and C27 (VBUS 0.1 uF) FIXED places that leave the left and bottom pin rows open, and put
+   R109 (V5_BST) beside, not under, U15's pin 6 (the V5_BST "open at one point" is that: a top pad over a bottom pad).
+4. Add aon.u1 (U1) to the escape list (BST and SS are open).
+5. Then one more fresh autorouter run (the notes above: about 30 minutes for 10 passes) and `finish` with 4 rip-up passes.
+6. Q1: trim pads 3 and 4 of the NexFET footprint to 0.49 mm (gap 0.15 mm, JLCPCB's figure) or take TI's land pattern.
