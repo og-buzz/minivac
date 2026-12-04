@@ -466,9 +466,8 @@ track("AON_SS", "F", 0.2, (147.6, 83.3), (146.74, 83.3))
 via("AON_FB", (141.55, 79.2), 0.45, 0.2)
 track("AON_FB", "B", 0.2, (141.55, 79.2), P("aon.rfbt", 2))
 track("AON_FB", "In2", 0.15, (141.55, 79.2), (142.25, 79.9), (145.95, 79.9), (146.34, 79.51), (146.34, 78.75))
-# U15 V5_BST: pin 6 to a via under U15's body (between its pin rows, 0.18 mm to the pins), down to R109's pad 1 underneath. VIS_EN
-# (pin 2), which left under the body before, now leaves to the right past pin 1 to a via below the VSYS input copper.
-#U15PLACEHOLDER
+# U15 V5_BST: still open. A via under U15's body (between its pin rows) closes it but takes VIS_EN's only way out; tried and not
+# kept (NOTES.md, stage 5).
 # (stage 5) the charger's top pin row: pins 17 (ILIM) and 19 (BTST2) stood between the escape vias of 16 (NTC), 18 (BATP) and 20
 # (PROG), 0.35 mm apart, with no way out. NTC's and PROG's escapes are redrawn here (ESCAPE_REDRAWN: their stored escapes are not
 # drawn): NTC's via 0.15 mm left and 0.1 mm up, PROG's 0.1 mm right and 0.4 mm up (its stub clear of pin 21). ILIM then goes straight
