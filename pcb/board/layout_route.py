@@ -144,6 +144,60 @@ VIAS = []      # (net, point, diameter, drill)
 TRACKS = []    # (net, layer, width, [points])
 
 
+# (stage 6) Distinct priorities. Pours of different nets and equal priority that overlap or come within clearance are settled by
+# KiCad with the zones' random identifiers, so the fills differed from one `route` to the next. A zone's priority is now
+# old priority x 100 + its place in POUR_ORDER (below: by old priority, then the order of the committed board's fills, where a later
+# one wins a meeting). Every zone must be listed; a new zone is added at the place in its level where it is to win or yield.
+POUR_ORDER = [
+    "GND plane In4",
+    "GND pour top",
+    "GND pour bottom",
+    "GND plane In1",
+    "VMOT In4",
+    "VMOT C44 (top)",
+    "BAT shunt to ship FET",
+    "VSYS 5V input (bottom)",
+    "charger PMID",
+    "PACK+ XT30 to shunt (top)",
+    "VMOT U5 (bottom)",
+    "VBUS_RAW top",
+    "VBUS first 10 uF (bottom)",
+    "VMOT U7 (bottom)",
+    "VBUS top rear strip",
+    "VBUS In4 right",
+    "VSYS 3V3 second input cap (bottom)",
+    "VBUS at TVS (bottom)",
+    "charger SYS",
+    "VMOT right top",
+    "charger BAT_IC",
+    "VSYS 3V3 input",
+    "BAT taps (bottom)",
+    "VSYS csys5 (bottom)",
+    "VSYS top",
+    "VBUS top at the fuse",
+    "BAT taps under the XT30 (top)",
+    "+5V_VIS cout2 (bottom)",
+    "PMID third capacitor (top)",
+    "VMOT U6 (bottom)",
+    "VSYS front strip In2",
+    "VMOT C49 (top)",
+    "PACK+ XT30 to shunt",
+    "PACK+ test pad (bottom)",
+    "VBUS at the charger (bottom)",
+    "+5V_VIS at L3",
+    "V5_SW",
+    "+3V3_AON at L1",
+    "AON_SW",
+    "+5V_VIS to the camera lead",
+    "charger SW1 at L2",
+    "charger SW2 (In2)",
+    "charger SW1 (In2)",
+    "charger SW2 at L2",
+    "SW2 at C12",
+    "charger PGND",
+]
+
+
 def zone(name, net, layer, prio, shapes, kind="power", clearance=None, min_w=0.2):
     ZONES.append(dict(name=name, net=net, layer=layer, prio=prio, shapes=shapes, kind=kind, clearance=clearance, min_w=min_w))
 
@@ -550,7 +604,7 @@ def add_zone(bd, spec):
     z.SetThermalReliefGap(nm(0.3))
     z.SetThermalReliefSpokeWidth(nm(0.5))
     z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
-    z.SetAssignedPriority(spec["prio"])
+    z.SetAssignedPriority(spec["prio"] * 100 + POUR_ORDER.index(spec["name"]))   # distinct: see POUR_ORDER
     b.Add(z)
     return z
 
