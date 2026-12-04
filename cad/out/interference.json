@@ -1,6 +1,6 @@
 [
   {
-    "boolean_ms": 4789.479,
+    "boolean_ms": 5166.359,
     "budget_exceeded": false,
     "budget_s": 240.0,
     "checked": 30,
@@ -271,7 +271,7 @@
         "volume_mm3": 3.680915009578719
       }
     ],
-    "ms": 2731.271,
+    "ms": 2882.591,
     "pairs_candidate": 70,
     "pairs_cleared": 49,
     "pairs_excluded": 0,
@@ -281,58 +281,58 @@
     "slowest": [
       {
         "a": "Base",
-        "b": "Glide_F",
-        "boolean_ms": 240.367,
-        "ms": 717.31,
+        "b": "Ref_Motor_L",
+        "boolean_ms": 747.689,
+        "ms": 747.694,
         "tessellate_ms": 0.0
       },
       {
         "a": "Base",
         "b": "Ref_Motor_R",
-        "boolean_ms": 675.513,
-        "ms": 675.518,
+        "boolean_ms": 732.244,
+        "ms": 732.249,
         "tessellate_ms": 0.0
       },
       {
         "a": "Base",
-        "b": "Ref_Motor_L",
-        "boolean_ms": 654.717,
-        "ms": 654.722,
+        "b": "Glide_F",
+        "boolean_ms": 236.604,
+        "ms": 719.418,
         "tessellate_ms": 0.0
       },
       {
         "a": "Impeller",
         "b": "Ref_FanMotor",
-        "boolean_ms": 497.069,
-        "ms": 497.074,
-        "tessellate_ms": 0.0
-      },
-      {
-        "a": "Base",
-        "b": "Top",
-        "boolean_ms": 459.019,
-        "ms": 459.044,
+        "boolean_ms": 527.933,
+        "ms": 527.939,
         "tessellate_ms": 0.0
       },
       {
         "a": "Base",
         "b": "VortexTube",
-        "boolean_ms": 418.948,
-        "ms": 418.952,
+        "boolean_ms": 513.695,
+        "ms": 514.126,
         "tessellate_ms": 0.0
       },
       {
-        "a": "Glide_R",
-        "b": "Tank",
-        "boolean_ms": 221.962,
-        "ms": 398.96,
+        "a": "Base",
+        "b": "Top",
+        "boolean_ms": 421.213,
+        "ms": 421.453,
         "tessellate_ms": 0.0
       },
       {
         "a": "Top",
         "b": "Lid",
-        "boolean_ms": 328.899,
-        "ms": 328.904,
+        "boolean_ms": 416.365,
+        "ms": 416.37,
+        "tessellate_ms": 0.0
+      },
+      {
+        "a": "Glide_R",
+        "b": "Tank",
+        "boolean_ms": 220.578,
+        "ms": 398.6,
         "tessellate_ms": 0.0
       }
     ],

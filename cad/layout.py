@@ -324,9 +324,16 @@ SCROLL_R0, SCROLL_R1 = 35.2, 45.2      # inner (air) face radius grows over 360 
 SCROLL_A0 = 90.0                       # tongue angle about FAN_C; the exit runs towards -X
 EXIT_DIV_X = -35.5                     # behind cell A's tray the exit channel's outer wall
 EXIT_SLOPE = 0.145                     # swings outward at this slope, as a diffuser
+# Motor for the first build: EMAX ECO II 2207. Sellers state: 27.5 mm diameter, 33.2 mm or 32.6 mm
+# long including the shaft, M5 propeller shaft, 12N14P, about 31 to 33.5 g. Still assumptions, to be
+# measured on the real motor before the lid and impeller are printed: the bell diameter, the distance
+# from the mounting face to the propeller seat (the design allows 19.5 mm), the length of the M5 stub
+# (the design uses 8 mm) and the depth of the M3 threads in the base (an M3 x 5 screw through the
+# 2 mm lid enters 3 mm; a screw that goes deeper can reach the windings).
 FANMOTOR_BELL_R = 13.95
 FANMOTOR_BELL_Z0, FANMOTOR_BELL_Z1 = 54.0, 69.5
 FANMOTOR_STUB_Z0 = 46.0                # M5 stub trimmed to 8 mm
+FANMOTOR_M3_X, FANMOTOR_M3_Y = 16.0, 16.0   # opposite M3 holes apart on X and Y (EMAX ECO II 2207, from sellers' text: check with calipers)
 LID_BOSS_D = INSERT_BOSS_D
 LID_BOSS_EDGE = [(50.0, 50.0), (50.0, -50.0), (-50.0, 55.0), (-50.0, -55.0)]
 LID_BOSS_A = (45.0, 140.0, 225.0, 315.0)   # four more against the scroll wall, to stiffen the
@@ -739,6 +746,8 @@ if __name__ == "__main__":
                                                 and WIRE_Y0 - r < abs(p[1]) < WIRE_Y1 + r))
     check("rotor to tongue gap 2 mm", SCROLL_R0 - THIN - IMP_R >= 2.0)
     check("fan nose inside the vortex tube", IMP_CUP_R1 < VT_RI)
+    check("motor screw heads inside the bell radius",
+          hypot(FANMOTOR_M3_X / 2, 0) + CS_D / 2 < FANMOTOR_BELL_R and hypot(0, FANMOTOR_M3_Y / 2) + CS_D / 2 < FANMOTOR_BELL_R)
     bl = impeller_blade()
     print(f"impeller: {N_BLADES} blades, {IMP_BETA1:.0f} to {IMP_BETA2:.0f} deg, each wraps {-bl[-1][1]:.0f} deg;"
           f" inlet blockage {N_BLADES * IMP_BLADE_T / sin(radians(IMP_BETA1)) / (2 * pi * IMP_BLADE_R0) * 100:.0f} %")

@@ -4,7 +4,7 @@ import json
 from math import pi
 
 HOLES = lid_bosses()
-MOTOR_M3 = [(FAN_C[0] + dx, FAN_C[1] + dy) for dx, dy in ((8, 0), (-8, 0), (0, 9.5), (0, -9.5))]
+MOTOR_M3 = [(FAN_C[0] + dx, FAN_C[1] + dy) for dx, dy in ((FANMOTOR_M3_X / 2, 0), (-FANMOTOR_M3_X / 2, 0), (0, FANMOTOR_M3_Y / 2), (0, -FANMOTOR_M3_Y / 2))]
 CENTRE_D = 7.0
 
 
