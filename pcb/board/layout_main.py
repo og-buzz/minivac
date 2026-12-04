@@ -217,7 +217,7 @@ FIXED = [
                                                     # that the 1.5 mm switch-node track can end on it (the class width)
     # (stage 4) the SW2 bootstrap capacitor C12 lies above the IC's top-left corner, BTST2 pad (1) toward pin 19, its switch-node pad
     # and via to the west: stage 3 had it left of the corner, beside pins 14 and 15, whose way out it blocked
-    ("chg.cbtst2", "B", 160.7, 106.47, 180),
+    ("chg.cbtst2", "B", 160.7, 106.68, 180),        # (0.2 mm box gap to the BAT capacitors C8, C9 above it)
     # pack monitor: shunt right under the XT30's PACK+ pin; INA228 beside it, its sense pins toward the shunt (Kelvin)
     ("mon.rs", "B", 164.7, 95.5, 180),
     ("mon.u1", "B", 158.5, 96.5, 0),
@@ -1566,6 +1566,7 @@ def finish():
     allnets = None
     n_rip = int(os.environ.get("FINISH_RIP_PASSES", "8"))       # FINISH_RIP_PASSES=0: repair, the free passes, ground, tidy
     F.RIP_NETS = int(os.environ.get("FINISH_RIP_NETS", str(F.RIP_NETS)))   # (stage 4) victims a rip-up may take out (default 1)
+    F.R_LOCAL = float(os.environ.get("FINISH_R_LOCAL", str(F.R_LOCAL)))   # (stage 4) mm from the ends where it may rip (default 2.5)
     passes = [(wr, m, False) for wr, m in widths] + [(0.4, 8.0, True)] * n_rip
     best, best_n, stale = None, None, 0
     for attempt, (wr, F.MARGIN, rip) in enumerate(passes):

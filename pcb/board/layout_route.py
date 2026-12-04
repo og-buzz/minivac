@@ -371,12 +371,14 @@ vias_near("VMOT", (187.4, 101.6), 2, 1.0)
 zone("VMOT U7 (bottom)", "VMOT", "B", 20, [rect(186.3, 100.75, 190.0, 103.6), padarea("mot.ch_r.cvm1", 1, 0.3),
                                          rect(186.4, 103.6, 187.7, 105.8), padarea("mot.ch_r.u", 5, 0.0)])
 VMOT_IN4 = [rect(171.8, 95.6, 174.9, 97.2),       # round the vias between XF2's VMOT pad and the slot cut-out (L2's courtyard from y 97.38)
-            rect(157.2, 95.6, 173.3, 99.0),       # west under the shunt, the INA228's filter and the ship FET
+            rect(157.2, 95.6, 173.3, 100.6),      # west under the shunt, the INA228's filter and the ship FET (5 mm: the sense and BAT tap
+                                                  # vias of the tables stand in it at x 160.6..163.4 and take up to 1.7 mm of it)
             rect(155.3, 96.9, 159.5, 100.6),      # the turn: below U12's last right-hand escapes, between its corner and the XT30 peg
             rect(153.5, 99.3, 157.2, 102.9),      # past the corner (no escape vias there)
             rect(142.65, 100.75, 156.0, 104.5),   # west behind U12's lower escape vias, east of J19's pin 3, north of the BAT capacitors
-            rect(142.65, 100.75, 146.5, 107.6),   # down between J19 and the VFAN via
-            rect(111.5, 104.3, 146.5, 107.6),     # west behind J19's pins to the left driver's vias (south of U5 and U6)
+            rect(142.65, 100.75, 146.5, 108.4),   # down between J19 and the VFAN via
+            rect(111.5, 104.3, 146.5, 108.4),     # west behind J19's pins to the left driver's vias (south of U5 and U6); 4.1 mm
+                                                  # because the autorouter's vias of other nets stand in it (each takes about 1.1 mm)
             rect(127.0, 103.3, 131.2, 104.3),     # the brush driver's bottom-pour vias
             rect(119.6, 100.4, 121.85, 104.3)]    # the brush driver's bulk capacitor (C44, top) vias
 zone("VMOT In4", "VMOT", "In4", 18, VMOT_IN4)
@@ -1247,7 +1249,8 @@ POUR_PATHS = [
     ("VSYS front strip to the 3.3 V regulator", "VSYS", pcbnew.In2_Cu, 2.2, 0.3, "In2"),
     ("fan rail", "VFAN", pcbnew.F_Cu, 2.0, 3.0, "track XF3 -> J18"),
     ("motor rail right", "VMOT", pcbnew.F_Cu, 4.4, 1.0, "XF2 -> C67, U7"),
-    ("motor rail west", "VMOT", pcbnew.In4_Cu, 3.1, 2.0, "In4 strip to U5 and U6 (two drivers, 1 A limit each); 3.1 at the turn by U12's corner, 3.3 to 3.85 elsewhere"),
+    ("motor rail west", "VMOT", pcbnew.In4_Cu, 3.1, 2.0, "In4 strip to U5 and U6 (two drivers, 1 A limit each); 3.1 at the turn by U12's corner, "
+     "3.75 to 5 elsewhere as drawn; other nets' vias in it leave 2.4 to 3.75 mm of copper across it (see NOTES.md)"),
     ("USB VBUS_RAW", "VBUS_RAW", pcbnew.F_Cu, 1.5, 3.0, "receptacle -> fuse"),
     ("USB VBUS down the right side", "VBUS", pcbnew.In4_Cu, 6.2, 3.0, "In4 under J7 (stage 4; In2 before)"),
     ("USB VBUS along the rear edge", "VBUS", pcbnew.F_Cu, 2.5, 3.0, "top strip behind H2 and under the XT30's plug"),
@@ -1392,7 +1395,9 @@ def check_copper(board, classes):
     strips4 = [z for z in board.Zones() if not z.GetIsRuleArea() and z.IsOnLayer(pcbnew.In4_Cu) and z.GetNetname() != "GND"]
     if gnd4 and gnd4[0].HasFilledPolysForLayer(pcbnew.In4_Cu):
         g = gnd4[0].GetFilledPolysList(pcbnew.In4_Cu)
-        print(f"   In4 ground plane: {g.OutlineCount()} piece(s), {g.Area() / 1e12:.0f} mm2; strips in it: " +
+        pieces = sorted((pcbnew.SHAPE_POLY_SET(g.Outline(i)).Area() / 1e12 for i in range(g.OutlineCount())), reverse=True)
+        print(f"   In4 ground plane: {g.OutlineCount()} piece(s), {g.Area() / 1e12:.0f} mm2 (largest {pieces[0]:.0f} mm2; the others "
+              f"{', '.join(f'{a:.2f}' for a in pieces[1:]) or 'none'} mm2: rings round ground vias inside the strips); strips in it: " +
               ", ".join(f"{z.GetZoneName()} ({z.GetNetname()}, {z.GetFilledPolysList(pcbnew.In4_Cu).Area() / 1e12:.0f} mm2)" for z in strips4))
         res["in4_pieces"] = g.OutlineCount()
     bad4 = []
