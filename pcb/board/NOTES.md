@@ -2,7 +2,7 @@
 
 The MAIN board of three (SPEC.md "Three boards"; the pack protector went to `pcb/pack/`, the vision processor and camera light to `pcb/camera/`), built with atopile 0.15.9 into a KiCad 9 board: the power side (XT30 pack input, pack monitor, charger and power path, USB-C charge input, the always-on 3.3 V regulator)
 and the control side (supervisor, motor drive, sensing, fan connections and the 5-pin camera lead, the switched 5 V regulator), 272 footprints with the four holes and 23 test pads, plus the board outline (drawn into the same board by `../outline.py`).
-The board is a netlist with a holding area of footprints, not a layout (see "place_new.py and the holding rows" for how much of it fits the outline).
+Since stage 1 of the layout (2026-12-03) every footprint is placed, on both sides of a 4-layer board, by `layout_main.py`; nothing is routed yet (see "Layout", the last section).
 The text below was written for the power side first, then grew block by block; where it says "regulator", "two regulators", "130 footprints" or "287 footprints" it describes that stage, and the protector, XIAO module and camera light it mentions are no longer on this board.
 Read the "Traps" and "Unknown" sections before you start.
 
@@ -27,7 +27,10 @@ Read the "Traps" and "Unknown" sections before you start.
     layouts/default/default.kicad_pcb   THE board (the only one). atopile creates and edits it on every build, outline.py and place_new.py edit it too. Commit it.
     layouts/default/default.kicad_pro   minimal KiCad project file (see below)
     layouts/default/fp-lib-table        written by atopile, points at ../../parts (relative)
-    place_new.py              moves footprints still at atopile's drop position into the board, inside the real outline (not a layout)
+    layout_main.py            the layout, stage 1: stackup, rules, placement of every footprint, checks, pictures, routability probe (see "Layout")
+    layout_top.png, layout_bottom.png   pictures of the placed board (`layout_main.py pictures`)
+    layouts/default/default.kicad_dru   design rules the project file cannot hold (written by layout_main.py place)
+    place_new.py              moves footprints still at atopile's drop position into the board, inside the real outline (not a layout; superseded)
     readback.py, netlist.md   reads the board with pcbnew and writes netlist.md: per component (reference, address, part, pad -> net) and per net (reference.pad); stable between runs
     outline.svg, outline.png  picture of the board: outline, markings, footprints (see "Order of use")
     build/                    generated (BOM, variable report, pinout, manifest, backups, part download cache). Ignored by git.
@@ -40,14 +43,16 @@ Read the "Traps" and "Unknown" sections before you start.
     cd pcb/board
     ato build                                # offline: every part is a ready-made component (see "Ready-made components")
     python3 ../outline.py                    # outline, markings, holes at PCB_BOSS (locked), aux origin
-    python3 place_new.py                     # only after new parts were added: moves new footprints into the board
-    python3 place_new.py --repark            # (a few minutes now: the outline is bigger) re-parks EVERY unlocked footprint (throws away hand placement; the locked holes stay); prints inside/outside counts and the courtyard-area figure
+    python3 layout_main.py place             # since the layout (stage 1): stackup, rules, and every footprint's side, rotation and place (about 10 s; see "Layout")
+    python3 layout_main.py check             # the placement checks and kicad-cli DRC
+    python3 layout_main.py pictures          # layout_top.png, layout_bottom.png
     python3 readback.py                      # optional: rewrites netlist.md from the board (no build needed)
+    # place_new.py (parking, no layout) is superseded by layout_main.py; `place_new.py --repark` would throw the layout away
     # after a change of part prefixes or renumbering wanted:  ato build --no-keep-designators
     # after renaming a net in a .ato:                           ato build --no-keep-net-names, then a plain ato build
     # (the integration of the four control blocks: one --no-keep-net-names build and one plain build were enough; the offline build then passed)
 
-Run `ato build` then `outline.py` whenever the .ato files or `cad/layout.py` change. Both can be repeated in any order:
+Run `ato build` then `outline.py` whenever the .ato files or `cad/layout.py` change, then `layout_main.py place` (a build loses the holes' lock and the mask colour; see "Re-build behaviour"). Build and outline can be repeated in any order:
 tested build, outline, build, outline, build, outline: footprint positions, lock flags, drawing count (47, 8 on Edge.Cuts; now 57 with the wings, boss holes and notes), Edge.Cuts bounding box and aux origin were identical after each outline run.
 (The aux origin is reset to 0,0 by every build; only outline.py sets it. A board that has been built but not outlined still has its drawings and holes, only the aux origin is wrong.)
 The board opens with `pcbnew layouts/default/default.kicad_pcb`; `kicad-cli pcb drc layouts/default/default.kicad_pcb` works on it.
@@ -281,6 +286,14 @@ For BQ25798, BQ7791501, INA228, TPS62933, CSD17581Q5A (two) and the USB-C recept
 - The auxiliary (grid) origin: RESET to 0,0 on every build.
 - A new part in the .ato gets a new footprint at the default position. Existing ones do not move.
 - Every build also leaves a backup copy in `build/builds/default/backups/`.
+- With the placed 4-layer board (tested 2026-12-03 on a scratch copy of this folder: offline `ato build`, then compared footprint by footprint):
+  side (181 footprints on the bottom), rotation, position, pads and nets, and the reference text (place, size, visibility) of all 272 footprints: KEPT.
+  4 copper layers, the layer types (In1.Cu "power", In2.Cu "mixed") and the stackup's thicknesses and materials: KEPT, but the solder-mask colour in the stackup came back as "Black".
+  `default.kicad_pro` (net classes, net-class patterns, rule minimums) and `default.kicad_dru`: not touched. Edge.Cuts and user drawings (57): KEPT.
+  The lock flag of the four holes h1..h4: LOST (the older note above that locks are kept no longer holds for them). Aux origin: reset, as before.
+  `../outline.py` re-locks the holes and sets the aux origin; `layout_main.py place` then rewrites the stackup (colour included) and changes nothing else:
+  after build, outline.py, place, every footprint matched the committed board (side, rotation, position, reference text); only outline.py's drawings carry new UUIDs.
+  So the order after any build is: `ato build`, `python3 ../outline.py`, `python3 layout_main.py place`.
 
 ## Unknown / not done
 
@@ -403,3 +416,155 @@ The three soldered 5 A fuses (Littelfuse 0451005.MRL: charge input `chg_in.f1`, 
 - Changing the part at an existing address stopped nothing this time because the three footprints were removed with pcbnew first (`RemoveNative`, selected by the `atopile_address` field), as described in the section on replacing parts, then `ato build --no-keep-net-names`, a plain `ato build`, `../outline.py`, `place_new.py --repark` (4.7 minutes), `readback.py`.
   Offline build (closed proxy) succeeded; DRC: silk items, 499 unconnected, and the two known `lib_footprint_mismatch` warnings.
 - Area: courtyard sum 4530 mm2 = 94.9 % of the 4773 mm2 board area (was 4456 mm2 = 93.4 %): the three holders (courtyard 11.1 x 5.5 mm each) cost 74 mm2 net of the removed fuses. 78 footprints inside the outline, 194 in the holding area.
+
+## Layout (stage 1: stackup, floorplan, placement; 2026-12-03)
+
+**Placements that may be wrong.** The XT30 pack connector (J3) does not fit at the rear edge, so its plug lies on the board and the pack lead leaves over the rear edge where the fan scroll is only about 5 mm behind it; whether a real XT30 plug with 18 AWG wires bends into that gap is untested, and the plug's length beyond the receptacle face (taken as 10 mm) is an estimate. The fan power header J18 (JST VH, top entry) is 16.5 mm tall when mated and the bay has 12.3 mm: it does not fit as drawn (see Findings). The second-button lead J17 leaves at the rear edge with 4.6 to 6.2 mm to the scroll behind it, tight for a PH plug. The USB-C receptacle J1 has its front on the board edge, 2.6 mm inside the shell's outer surface, behind a hole that is too small for a USB-C plug (see Findings). The sensor connectors are grouped at the two deck slots, but the slots lie under the board and the leads need a way up (a cut-out over each slot is assumed). The charger's power stage is underneath, packed round the XT30's locating peg: the 0.1 uF PMID and SYS capacitors are at the pins (1.9 and 1.8 mm), but the first 10 uF on PMID and on SYS are 6.0 and 6.3 mm from their pins, the BAT capacitors 7.5 and 7.9 mm and the VBUS 10 uF 9.7 mm; with good copper that may be enough, but it is looser than TI's example. The right drive-motor driver (U7) sits under its bulk capacitor, 12 mm from its connector J7. The three motor drivers and the charger are underneath (bottom side, reflowed twice; their heat goes into the planes and the 6 mm air gap above the deck, not measured). Every ESD array is underneath its connector, one via away from the pins it protects, rather than beside it on top. The sounder is underneath and faces the deck. The gyro is under the supervisor at the centre of the four bosses; whether that is the stiffest and quietest place has not been measured. The forward-sensor and camera connectors assume the carriers sit at the windows of `cad/SPEC.md` (the roadmap wants the forward sensor moved to the centre line). Heights of the parts without a 3D model here (USB-C, XT30, SH headers, LQFP, QFN, TSSOP, SOT-583, SOT-23) are catalogue or package figures, not measured.
+
+### Stackup and sides
+
+- 4 layers, JLCPCB's standard 1.6 mm build JLC04161H-7628 (their "no requirement" default, https://jlcpcb.com/impedance): 1 oz outer copper (35 um), 0.5 oz inner (15.2 um),
+  7628 prepreg 0.2104 mm (Er 4.4) between each outer layer and its inner neighbour, core 1.065 mm (Er 4.6). ENIG finish (flat pads for the 0.4 mm-pitch QFN of the charger and the LGA gyro and barometer).
+  Layers: F.Cu parts and signals; In1.Cu solid ground plane (type "power"), 0.21 mm under the top; In2.Cu power pours (VSYS, VMOT, BAT) and signals; B.Cu parts and signals.
+  Why 4: two sides of parts at about 48 % and 36 % of the board's area (boxes), a 750 kHz buck-boost charger with 0.4 mm pins, two bucks and three H-bridges beside a gyro, two barometers and a 5 mohm current shunt;
+  a ground plane next to the top layer gives every switching loop and every sensor a short return and the routing of 499 connections needs more than two layers.
+- Copper: 1 oz outer is enough for the currents with the widths below (2 oz outer would raise JLCPCB's minimum track and gap from 0.09 to 0.15 mm, too coarse for the 0.4 mm QFN fan-out). Inner 0.5 oz is JLCPCB's default.
+- Both sides carry parts (JLCPCB "Standard PCBA" only; the price page, read 2026-12-03, gives setup 51.12 USD and stencil 16.42 USD double-sided against 25.56 and 8.21 single-sided).
+  Everything taller than 3.5 mm, every connector, the fuse holders (changed by hand) and the test and debug pads are on top; underneath only parts up to 3.2 mm (L2 3.2, sounder 3.0).
+- Free height, from `cad/layout.py`: 12.3 mm above the board everywhere (board top Z 61.2 to the lid's underside Z_FANTOP 73.5; nothing hangs from the lid over the board, the two lid bosses pass through the board's holes);
+  6.0 mm below (board underside PCB_BOSS_Z1 59.6 to the deck top Z_INLET 53.6), except 0 mm on the four boss circles (dia 8.4 under H1..H4) and the open wire slots (X 55..61, |Y| 22..36), where leads come up.
+  In front of the board the camera module stands in the notch (X 76.5..83, Z 60..68) and the forward sensor's carrier stands behind its window (Y = -20); a zone there is kept free on top.
+  Limits used by the check: 11.8 mm on top including the mated plug, 3.5 mm underneath (leaves 2.5 mm above the deck).
+
+### Design rules and where each number comes from
+
+Written by `layout_main.py place` into `layouts/default/default.kicad_pro` (net classes, board minimums) and `layouts/default/default.kicad_dru` (rules KiCad's project cannot hold).
+JLCPCB figures: https://jlcpcb.com/capabilities/pcb-capabilities (multilayer, 1 oz outer), read 2026-12-03.
+
+| Rule | Value | Source |
+|---|---|---|
+| min track / clearance | 0.10 / 0.10 mm (classes use 0.15 or more) | JLCPCB multilayer 0.09/0.09 mm; pad to track 0.1 mm |
+| min via | hole 0.2, pad 0.45 mm | JLCPCB: preferred minimum hole 0.2 mm; pad under 0.45 mm costs extra; pad >= hole + 0.1 |
+| via sizes offered | 0.45/0.2, 0.6/0.3 (default), 0.8/0.4 mm | the above; 0.3 mm holes are the cheap standard |
+| via hole to track / hole to hole | 0.2 / 0.25 mm | JLCPCB 0.2 / 0.2 mm (vias), 0.45 mm (pad holes, in the .kicad_dru) |
+| plated hole to track | 0.28 mm (.kicad_dru) | JLCPCB 0.28 mm minimum, 0.35 recommended |
+| PTH annular ring | 0.15 mm (.kicad_dru) | JLCPCB 0.15 absolute minimum, 0.20 recommended |
+| copper to board edge | 0.3 mm | JLCPCB 0.2 mm routed edge; 0.3 mm asked for assembly (assembly FAQ) |
+| silkscreen | text 1.0 mm high, 0.15 mm line, 0.15 mm from pads | JLCPCB silkscreen minimums |
+| parts to board edge | 1.0 mm (boxes), 0.15 mm for the side-entry connectors whose plug enters at the edge, USB-C front on the edge | this script; JLCPCB asks 0.3 mm |
+| part to part | 0.2 mm between boxes (boxes include the silk outline, so pads are 0.5 mm or more apart) | this script |
+
+Net classes (IPC-2221 external-layer chart, 1 oz, 10 C rise at the continuous current of SPEC.md; the .kicad_dru enforces the width outside the ICs' courtyards, so a track may neck down at a pin):
+
+| Class | Nets | Track | Clearance | Why |
+|---|---|---|---|---|
+| PWR_5A | PACK+, BAT, CHG_BAT_IC, VSYS, VFAN | 2.0 mm | 0.2 | 3 A continuous needs 1.4 mm; 5 A for a second (fan start, stalled motor) |
+| PWR_3A | VBUS_RAW, VBUS, CHG_PMID, CHG_SW1, CHG_SW2, VMOT | 1.5 mm | 0.2 | USB input up to 3 A; inductor current; three drivers limited to 1 A each |
+| RAIL_2A | AON_SW, V5_SW, +3V3_AON, +5V_VIS | 0.8 mm | 0.2 | regulator outputs, loads under 2 A |
+| MOTOR_1A | MOT_x_A, MOT_x_B | 0.5 mm | 0.2 | motor outputs, 1 A limit (0.3 mm needed) |
+| SENSE | SENSE_P/N, IPROPI, ISNS, VSYS_SNS, NTC, CHG_BATP | 0.2 mm | 0.15 | analogue; route as pairs, away from switch nodes |
+| Default | everything else | 0.2 mm | 0.15 | |
+
+### Floorplan
+
+Robot frame (X forward, Y left; `kicad_x = 150 - Y`, `kicad_y = 150 - X`). The board is X 33..82, |Y| up to 72.6; the four boss holes H1..H4 are at (40, +-32) and (72, +-22), the deck's wire slots at X 55..61, |Y| 22..36.
+
+| Block | Where (robot X, Y) | Side | Why there |
+|---|---|---|---|
+| USB-C charge input: J1, fuse holder XF1, TVS D1, CC ESD D4, CC resistors | J1 on the front arc on the jack axis (325 deg, X 64.5, Y -45); XF1 right of the right slot (X 46..57, Y -38..-43); the small parts round them | J1, XF1 top; others bottom | the receptacle must face the hole in the shell; the fuse is changed by hand; TVS and ESD as close to the receptacle as the parts allow (TI layout guidelines) |
+| Pack input and monitor: XT30 J3, shunt R20, INA228 U3 | XT30 X 44..58, Y -9..-20, mating toward the rear, its plug lying on the board to the rear edge; shunt under the PACK+ pin, INA228 beside it | J3 top; R20, U3 bottom | the pack lead comes from the cells past the rear edge; shunt right at the connector, sense lines from its own pads (Kelvin) |
+| Charger BQ25798 with L2, ship FET Q1, capacitors, ILIM/PROG/TS parts | X 36..55, Y -10..-28, under the XT30 | bottom | one side for the whole power stage (TI 8.4.1); the top there is taken by the XT30 and its plug; between the pack input and the VSYS loads, 25 mm from the USB input |
+| Always-on 3.3 V (TPS62933, aon) | X 64..72, Y -6..+10, in front of the supervisor | top (IC, L1, input and output capacitors); bottom (bootstrap, soft start, divider) | feeds the supervisor and sensors next to it; TI 12.1 (one layer for the loop) |
+| Switched 5 V (TPS62933, vis5) | X 62..70, Y -7..-26 | top (IC, L3, capacitors); bottom (small parts) | beside the camera-lead connector J4, its only load |
+| Supervisor STM32G0B1 (U12), Tag-Connect J16, debug and test pads | U12 at X 51..64, Y -5..+8; J16 behind it at X 46..50, Y +9..+16; pads where there is room on top | top; decoupling under pins 6..9 underneath | the middle of the board, shortest reach to every block; debug and test from the top with the lid off |
+| Gyro LSM6DSV (U10) | X 54.5, Y 0 | bottom, under the supervisor | the centre of the four bosses (stiffest), on the centre line nearest the turning axis, away from edges, plugged connectors, inductors and drivers |
+| Bay barometer LPS27HHW (U11) | X 58.5, Y +41.5 | top | bay air; far from the charger, regulators and drivers (heat) |
+| I2C switch, sensor-rail switch, pull-ups, ESD arrays | under the left-front area and at each connector | bottom | between the supervisor's I2C pins and the sensor connectors; each ESD array within a few mm of its connector |
+| Motor drivers DRV8231A with bulk capacitors | left: U6 under C49 at X 45..54, Y +37..+43; brush: U5 under C44 at X 46..54, Y +20..+30; right: U7 under C67 at X 46..54, Y -30..-37, 12 mm from J7 | drivers bottom; 100 uF bulk capacitors top (7.7 mm tall) | each beside its motor lead; thermal pad into both ground layers |
+| Motor fuse XF2 | X 43..54, Y -21..-27 | top | VSYS to VMOT; hand access |
+| Fan: power J18, signal J19, fuse XF3, telemetry buffer | rear edge X 34..44, Y -7..+14; XF3 in front of J18 | top (connectors, fuse); bottom (small parts) | toward the fan's wire notch (Y 0) and the speed controller near the fan |
+| Drive-motor leads J6, J7 (SH side entry) | at the steps of the outline, X 36..42, Y +-38..+-44, opening outward | top | the leads come forward between the scroll and the cell trays; the opening clears the H1/H2 bosses |
+| Leads through the left slot: brush motor J5 (opening over the slot), drop sensors left J12 and centre J11, bumpers J9, J10, duct barometer J8 | round the left slot (X 47..67, Y +13..+43) | top | the leads come up through that slot; one ESD array (D5) serves both bumpers and the duct barometer, so those three sit together |
+| Leads through the right slot: drop sensor right J13, flow sensor J14 | in front of the right slot (X 62..73, Y -26..-36) | top | as above; D18 serves J13 and J14 |
+| Forward distance sensor J15, camera lead J4 | either side of the notch: J15 at X 73, Y +12; J4 at X 73, Y -11 | top | the forward sensor's lead must stay under 8 cm; the camera board sits at the window in the notch |
+| Thermistor J2, second button J17 (PH side entry) | rear edge, Y +24 and +18, opening backwards | top | leads from the cells and the shell come past the rear edge |
+| Sounder | X 62..74, |Y| < 6.4, under the front | bottom (3.0 mm tall) | area; no lead |
+
+### How the script works
+
+`layout_main.py` (run from `pcb/board`):
+
+- `place` loads the board, sets 4 copper layers and the layer types, then places every footprint except the four holes (outline.py owns them):
+  1. `FIXED` (about 55 entries): connectors at their leads, fuse holders, ICs, inductors, bulk and key power-stage capacitors, shunt, sounder, gyro, barometer, each with side, rotation and KiCad position. The comment beside each says why, with the data-sheet section where a layout rule decides it.
+  2. `AUTO` (about 135 entries), in order: a deterministic greedy search puts each part on the free spot (0.25 mm grid, rotation 0/90/180/270, the sides it may use in order of preference) where a cost is smallest.
+     Rule `pins`: the weighted distance from named pads of the part to named pins (the decoupling capacitor's supply pad to the IC's supply pin, the ESD array's channels to the connector's pins, the filter's resistor to the shunt's pad, and so on).
+     Rule `net`: the weighted distance from each pad to the nearest placed pad of its net (GND weighted 0.2).
+     A spot is free when the part's box clears every placed box on that side by GAP (0.2 mm), lies 1.0 mm inside the outline, clears the boss keep-outs (r 4.7 underneath, r 3.75 on top for the screw head; the same at the two wing boss places of outline.py), the wire slots plus 1.0 mm, and on top the plug zones (`TOP_ZONES`). Through-hole pads block the other side too. Parts over 3.5 mm tall cannot go underneath.
+     The search runs on a 0.1 mm occupancy grid with summed-area tables, so the whole board places in about 8 s.
+  Fan-out bands (`ESCAPE`, added after the first routability probe): a band round the pins of the supervisor (1.0 mm on top; under its pin rows underneath, 1.5 mm out and 2 mm in), the I2C switch (0.8 mm) and the charger (0.9 mm) is kept for tracks and vias; only the parts that must sit at those pins (their decoupling) may go into it.
+  3. Every footprint in neither table (small resistors and capacitors) by rule `net`, bottom first, in address order.
+  Then each reference text is set to the middle of its part, 1.0 mm high. The board is saved, the stackup block is written into the file, and the net classes and rules go into `default.kicad_pro` and `default.kicad_dru`.
+  The result depends only on the tables and the outline: two runs, and a run from the parked board of `place_new.py`, gave byte-identical files.
+- `check` prints the checks below and runs `kicad-cli pcb drc` (JSON in `build/layout_drc.json`).
+- `pictures` writes `layout_top.png` and `layout_bottom.png` (kicad-cli SVG of copper, silk, fab, edge and user layers, cropped to the board; inkscape to 2000 px on white). The bottom is drawn as seen from below.
+- `LAYOUT_BOARD=<copy>.kicad_pcb python3 layout_main.py place|check` works on a copy (its .kicad_pro next to it), for experiments.
+- To move a part: change its line in `FIXED` (or add one), run `place`, `check`, `pictures`. A part added to the .ato is placed by rule `net` until it gets a line.
+
+### Checks (`python3 layout_main.py check`)
+
+Results for the committed placement (`python3 layout_main.py check`, 2026-12-03):
+
+- Boxes: courtyard where the footprint has one, else its own box (pads and drawings, no text) plus 0.1 mm. Gap between boxes on one side at least 0.2 mm: **0 violations**; through-hole pads against parts on the other side: 0.
+- Outline: every box at least 1.0 mm inside the outline (boss holes included); the side-entry connectors whose plug enters at an edge may come to 0.15 mm (J2, J6, J7, J17) and the USB-C front sits on the edge (0.8 mm allowed outside): **0 violations**. Keep-outs (boss r 4.7 underneath and r 3.75 on top at H1..H4 and at the two wing boss places, wire slots plus 1.0 mm, top plug zones): **0 violations**.
+- Heights: 12.3 mm above (limit 11.8 including the mated plug), 6.0 below (limit 3.5); tallest underneath L2, 3.2 mm. **1 violation: J18 (VH header, 16.5 mm mated)**, see Findings.
+- Decoupling and power-stage capacitors, 56 pairs, distance from the capacitor's pad centre to the IC pin centre: median 2.45 mm, largest 9.7 mm. Over 3 mm (19):
+  aon: C2 input 10 uF 4.4, C3 second input 7.6, C1 bootstrap 4.2 (underneath), C7 soft start 6.1 (underneath); vis5: C81 input 10 uF 5.1;
+  charger: C27 VBUS 0.1 uF 3.5, C11/C12 bootstrap 4.1/3.2, C10 BATP 5.2, C8/C9 BAT 7.5/7.9, C13 first PMID 10 uF 6.0, C19 first SYS 10 uF 6.3, C25 VBUS 10 uF 9.7;
+  monitor: C29 supply 3.3, C28 input filter 5.6; supervisor: C39 VSYS_SNS filter 4.3 (underneath); left driver C47 VM 10 uF 5.0; C30 (camera ESD array VCC) 3.0.
+  At or under 3 mm: both regulators' 0.1 uF input capacitors (1.9, 2.0), the charger's 0.1 uF PMID and SYS capacitors (1.9, 1.8) and REGN (2.0), the supervisor's (0.2..2.0, under its pins), gyro, barometer, I2C-switch and ESD-array capacitors, every driver's 0.1 uF and VREF capacitor, the right driver's 10 uF. Bulk capacitors to their driver's VM pin: left 1.9 mm, brush 5.3, right (C67 on top, driver underneath) through vias.
+- Ratsnest (straight-line minimum spanning tree per net): 4.19 m in all, 3.61 m without GND, 647 connections. Longest: MOT_VREF 53 mm (one divider for three drivers), CC1_SNS 52 and CC2_SNS 45 (USB-C to the supervisor's ADC filter), VMOT 45, DROP_R_SCL 44 (right drop sensor to its pull-up near the I2C switch), MOT_L_IN1/IN2 41..42, MOT_L_IPROPI 39, SPI_SCK 38, ENC_L_A/B 36, MOT_R_IN1/IN2 32..34, BARO_B_SCL 34, NTC 34, MOT_R_IPROPI 32, TOF_INT 31, SPI_MOSI 30, CHG_STAT 30.
+- Per side: top 90 footprints, 2306 mm2 of boxes = 48.3 % of the board (4773 mm2); bottom 178 footprints, 1720 mm2 = 36.0 %. (The four holes are outline.py's.)
+- `kicad-cli pcb drc`: 499 unconnected items (nothing routed); no errors otherwise. Warnings: 199 silk_over_copper and 199 silk_overlap (reference texts centred on dense parts), 2 silk_edge_clearance (J1's silk at the edge), 2 lib_footprint_mismatch (J1 and J16, stock footprints, known).
+
+### Routability probe (Freerouting, scratch copies only)
+
+How (scratch copies outside the repository; nothing imported back): copy the board, project and rules; add a GND zone over the whole board on In1.Cu and fill it; set the power classes to 0.4 mm for the probe
+(Freerouting cannot neck a 2 mm track down to a 0.2 mm pin, so with the real widths the power pins of the QFN and SOT-583 parts would fail for that reason alone); `pcbnew.ExportSpecctraDSN`;
+`freerouting-offline -de x.dsn -do x.ses --router.autorouter.max_passes=8 --router.max_threads=2 --router.optimizer.enabled=false` (Freerouting 2.6.0; the optimizer, left on, ran for more than 10 minutes and was stopped);
+`pcbnew.ImportSpecctraSES` into the scratch copy (works), refill, `kicad-cli pcb drc` for the unconnected items. 8 passes take about 14 minutes here. `python3 layout_main.py probe <scratch dir>` makes the copy and the DSN, `python3 layout_main.py probe-result <scratch dir>` imports `probe.ses` and counts.
+
+Results (8 passes each; "unrouted" = connections left open; the routed copies also had 6..7 copper-to-edge errors, the router not knowing KiCad's 0.3 mm edge rule):
+
+| Placement | Unrouted after passes 1..8 | Left open: at the charger and XT30 / round the supervisor / elsewhere |
+|---|---|---|
+| 1. first placement (commit 4679129) | 112, 94, 76, 70, 60, 54, 59, **54** | 18 / 19 / 17 (VBUS 5, CHG_BAT_IC 3, SCL 3, VIS_RX 3, VBUS_RAW 2, and the supervisor's pins 2, 3, 4, 10, 16, 38, 39, 41: no room to escape) |
+| 2. fan-out bands round the supervisor (both sides), the I2C switch and the charger; sensor decoupling placed before the supervisor's | 121, 102, 80, 65, 53, 55, 45, **45** | 14 / 13 / 18 |
+| 3. = 2, plus: charger 1 mm away from the ship FET, its band closed to all but its pin capacitors, bootstrap capacitors underneath, monitor parts before the charger's, right driver under its bulk capacitor (the committed placement) | 121, 100, 80, 63, 61, 59, 56, **47** | 18 / 17 / 12 (GND 3, SDA 3, VBUS 3, CC2_SNS 2, CHG_BAT_IC 2, NRST 2, 35 nets with one each) |
+
+What the probe showed and what was changed: in placement 1 the router could not get out from between the supervisor's pins (parts and their vias stood right against the pin rows on both sides) nor from the charger's 0.4 mm pins (the ship FET 0.4 mm from its top edge, capacitors and resistors all round). The fan-out bands (ESCAPE) cut the open connections round the supervisor from 19 to 13..17; the charger area stays the hardest part (14..18 open). Placement 3 is kept rather than 2 (two more open connections) because it puts the right driver's capacitors and the charger's bootstrap capacitors at their pins (19 capacitors over 3 mm instead of 23).
+Freerouting escaped 741 of 806 SMD pins in its fan-out stage. 47 open of the 226 connections Freerouting started with (GND pads go to the plane by vias) after 8 passes, with a 4-layer board and 0.4 mm power tracks, says the placement is routable with hand work, mostly at the charger and the supervisor; it is a probe, not a routing.
+
+### Findings: body, netlist and parts (reported, not changed)
+
+- **XT30 (J3) cannot sit at the rear edge.** Mating toward the rear it needs 14.4 mm of edge (its courtyard; body 9.9 mm) and about 25 mm behind the edge for the plug and the bend of the lead. Behind the rear edge the fan scroll is 2.2 mm away at Y 0, 5.9 at Y -16, 10.5 at Y -24, 18 at Y -32 and 24..34 mm at |Y| 36..44; but at |Y| > 27 the bosses H1/H2 at (40, +-32) leave only 6.6 mm of edge between their keep-out and the step at |Y| 44.8. Placed instead: receptacle face 12 mm inside the rear edge at Y -9..-19, plug on the board (top kept free), lead over the edge at Y -14 (about 5 mm to the scroll). What would make it fit at the edge: the board boss H2 moved inward to |Y| <= 24, or forward to X >= 50 (cad/layout.py `PCB_BOSS`); the XT30 then goes to the rear edge at Y -31..-44 and the plug into the 24..34 mm gap behind it.
+- **Fan power header J18 (JST B2P-VH, top entry) is too tall.** JST's VH catalogue gives a mated mounting height of 16.5 mm; the bay has 12.3 mm above the board. Needs a side-entry header (JST S2P-VH) at the rear edge, or a lower connector rated for 5 A (part change, not made). The fan signal header J19 (XH, mated 9.8 mm) fits, with 2.5 mm left for the wires to bend.
+- **The deck's wire slots lie under the board** (X 55..61, |Y| 22..36; the board covers X 33..82). Leads coming up through them meet the board's underside 6 mm higher. The slot areas plus 1 mm are kept free on both sides, so a cut-out in the board over each slot (6 x 14 mm) would cost nothing; without it the leads must run under the board to an edge. Not drawn (outline.py is the place for it).
+- **USB-C (J1) and the shell.** The jack hole in the shell is dia 8.2 mm, a barrel-jack hole: a USB-C plug's shell is about 8.3 x 2.5 mm and its overmould about 12 x 6.5 mm. The receptacle's front is on the board edge (R 82.4), 1.0 mm behind the wall's inside and 2.6 mm behind its outside, so the overmould must enter the wall: the hole must become a slot at least the size of the overmould. The receptacle also sits on the part of the board nearest the unsupported right wing, 26 mm from the nearest boss (H4): plug forces bend the board until the wing boss (46, -62) marked by outline.py exists. Both are cad changes.
+- **Wing bosses.** The two places outline.py marks "needs a boss here" (46, +-62) are kept free of parts on both sides (r 4.7 underneath, 3.75 on top), so a boss and screw can be added without moving parts.
+- **One ESD array for three leads.** `sns.u5` (D5) protects BUMP_L, BUMP_R and the duct barometer's two lines; to keep it at its connectors, J9, J10 and J8 sit together at the left slot, so all three leads must come up through that slot. Not wrong, but it fixes the wiring inside the base.
+- **Footprint boxes.** Most parts (the EasyEDA-derived passives) have no courtyard; their box here is their silk outline plus 0.1 mm, which for 1206 parts is 5.5 x 2.5 mm. This makes the layout looser than it needs to be but is the honest box the files give. Several stock footprints have no 3D model in this checkout (USB-C, XT30, SH headers, LQFP-64, the QFN-29, TSSOP-24, SOT-583, SOT-23 of the FETs).
+- **LPS27HHW (U11)** centre pad (REVIEW-control.md finding 19) is unchanged; it is tied to GND in the netlist.
+- **Sounder underneath.** The PKLCS1212 sounds through its top face, which faces the deck 3 mm away. Untested how loud it is there; it could go on top (12.7 x 12.6 mm of top area).
+
+### Left for the routing stage
+
+- Zones: In1.Cu solid GND over the whole board (no splits); In2.Cu pours for VSYS (charger SYS to XF2, XF3 and both regulators), VMOT (XF2 to the three bulk capacitors and drivers), BAT (shunt to Q1), PMID; top and bottom GND pours stitched to In1 round the switching stages.
+- Power: route the 5 A paths (PACK+ from J3 to the shunt, BAT, CHG_BAT_IC, VSYS, VFAN) on the outer layers at 2.0 mm or as pours, with several 0.3 mm vias per layer change (about 1 A each); neck down only inside the IC courtyards (the .kicad_dru allows it there).
+- Charger: SW1 and SW2 from vias under U2 on In2 to L2, small copper area (TI 8.4.1 item 2); BATP and TS away from SW1/SW2; REGN and VBUS 0.1 uF grounds with two vias each; thermal vias under U2's GND pin and the ship FET.
+- Regulators: keep the FB trace (U1, U15 pin 8) away from SW and shielded by ground (TI 12.1); input loop on top only.
+- Shunt: SENSE_P and SENSE_N as a pair from R20's own pads through R17/R18 to U3 (Kelvin); VBUS of U3 (pin 8) from the PACK+ pad.
+- Drivers: thermal vias in each PowerPAD into In1; bulk capacitor to VM with a short wide path (the bulk capacitors are on top, the drivers underneath).
+- Motor current readings (IPROPI) run 30..40 mm to the supervisor's ADC pins, where the RC filters sit: route them over the ground plane, away from the motor outputs.
+- Silkscreen: references are centred on their parts at 1.0 mm and overlap in dense areas (DRC silk warnings); move or hide them.
+- Fab outputs: not started (gerbers, drill, position files, BOM for JLCPCB double-sided assembly).
+- The four body changes above (H2 or the XT30, J18's part, the slot cut-outs, the USB-C hole and the wing bosses) are better settled before routing.

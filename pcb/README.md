@@ -24,6 +24,7 @@ Nothing here has been built or bench-tested.
   Touches nothing else (footprints, tracks and zones stay).
 - `board/`: the atopile project. `board/NOTES.md` is the working reference (how atopile behaves here, traps, picked parts). `board/parts/README.md` says where the part files come from and their licences.
 - `board/layouts/default/default.kicad_pcb`: the board. `default.kicad_pro` (minimal project file) and `fp-lib-table` sit next to it, so KiCad opens it as a project.
+- `board/layout_main.py`: the layout, stage 1 (stackup, design rules, placement of every footprint on both sides, checks, pictures `board/layout_top.png` and `board/layout_bottom.png`); see `board/NOTES.md` "Layout".
 - `board/place_new.py`: moves freshly added footprints from atopile's drop position (y = 0, off the board) into rows inside the outline at the rear edge, and what does not fit into rows behind the rear edge, outside the outline.
   Prints how many are inside and outside and the sum of the courtyard areas as a percentage of the board's area (connectors and parts over 4 mm tall listed apart). Not a layout; never moves a footprint that was placed by hand.
 - `board/outline.svg`, `outline.png`: picture of the board (outline, markings, footprints).
@@ -34,8 +35,10 @@ Nothing here has been built or bench-tested.
     cd pcb/board
     ato build                    # parts and nets into the board; works offline (every part is stored in board/parts/)
     python3 ../outline.py        # outline, markings, holes, aux origin  (after EVERY build: a build resets the aux origin)
-    python3 place_new.py         # only when new parts were added (--repark parks everything again)
+    python3 layout_main.py place # stage-1 layout: 4-layer stackup, rules, every footprint's side and place (see board/NOTES.md "Layout")
+    python3 layout_main.py check # placement checks and DRC; `pictures` redraws layout_top.png and layout_bottom.png
     python3 readback.py          # rewrites board/netlist.md from the board
+    # place_new.py only parks footprints; since the layout it is not used (its --repark would undo the layout)
 
 `outline.py` prints each assertion (rear edge against the fan scroll, wing against the cell trays, outline against `R_UP_IN`, every lid and board boss against the copper, the mounting holes against every edge) and the board area. It stops with a message when the board file or one of the holes h1...h4 is missing (run `ato build` first).
 It finds its own drawings again through their UUIDs, listed in the board's title-block comment 9 (survives `ato build`), removes them and draws them anew,
@@ -99,7 +102,6 @@ The lid bosses at (50, +-50) pass through the board in the holes drawn round the
 
 ## Not decided
 
-- Schematic, final placement of components, routing, layer count and stack-up (atopile writes a 2-layer, 1.6 mm stackup).
-- Design rules (clearances, track widths) and any copper keep-out areas: the markings are drawings only.
+- Schematic and routing. Placement, the 4-layer stackup (JLCPCB JLC04161H-7628) and the design rules are stage 1 of the layout (`board/layout_main.py`, `board/NOTES.md` "Layout"); copper keep-out areas: the markings are still drawings only.
 - The exact fan-wire, jack and sensor positions on the board; only their axes and points are marked.
 - Board corner radii and edge treatment.

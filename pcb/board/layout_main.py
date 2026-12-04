@@ -3,10 +3,14 @@
 
     python3 layout_main.py place    set the 4-layer stackup, write the net classes and rules into the project
                                     (layouts/default/default.kicad_pro and default.kicad_dru), and place all
-                                    272 footprints on both sides from the tables below; saves the board
+                                    footprints but the four holes (outline.py's) on both sides from the tables
+                                    below; saves the board
     python3 layout_main.py check    read the board and print the checks (overlaps, outline, keep-outs,
                                     heights, decoupling distances, ratsnest, area per side), then run
                                     `kicad-cli pcb drc` and print what it found
+    python3 layout_main.py pictures layout_top.png and layout_bottom.png
+    python3 layout_main.py probe <dir>         scratch copy for a Freerouting routability probe (outside the repository)
+    python3 layout_main.py probe-result <dir>  unrouted connections after the router has written <dir>/probe.ses
 
 Order of use:  ato build  ->  python3 ../outline.py  ->  python3 layout_main.py place  ->  python3 layout_main.py check
 `place` gives the same board however often it is run and from whatever arrangement the footprints are in
@@ -21,7 +25,8 @@ How placement works
      weighted length of its connections to already placed pads is smallest. For a decoupling or power-stage
      part the connections that count are named in the table (its pad -> an IC pin), so it lands at that pin.
      A spot is free when the part's box clears every placed box on that side by GAP, stays EDGE_MARGIN inside
-     the outline and clears the keep-outs (mounting bosses, the wire slots, the plug zones of the connectors).
+     the outline and clears the keep-outs (mounting bosses, the wire slots, the plug zones of the connectors) and the
+     fan-out bands round the fine-pitch ICs (ESCAPE; only their decoupling may go there).
 Boxes: the courtyard where the footprint has one, else the footprint's own box (pads and drawings, no text)
 grown by NO_COURTYARD_GROW. Through-hole pads block the other side as well.
 """
@@ -37,9 +42,10 @@ import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAYOUT_DIR = os.path.join(HERE, "layouts", "default")
-BOARD_FILE = os.path.join(LAYOUT_DIR, "default.kicad_pcb")
-PRO_FILE = os.path.join(LAYOUT_DIR, "default.kicad_pro")
-DRU_FILE = os.path.join(LAYOUT_DIR, "default.kicad_dru")
+# LAYOUT_BOARD=<path to a copy of the .kicad_pcb, with its .kicad_pro next to it> runs on a scratch copy instead
+BOARD_FILE = os.environ.get("LAYOUT_BOARD", os.path.join(LAYOUT_DIR, "default.kicad_pcb"))
+PRO_FILE = os.path.splitext(BOARD_FILE)[0] + ".kicad_pro"
+DRU_FILE = os.path.splitext(BOARD_FILE)[0] + ".kicad_dru"
 sys.path.insert(0, os.path.join(HERE, "..", "..", "cad"))
 import layout as L  # noqa: E402  (cad/layout.py: bosses, wire slots, heights)
 
@@ -157,11 +163,11 @@ FIXED = [
     # charger power stage (BQ25798 8.4.1 and Figure 8-21): IC, inductor and every capacitor on one side; SW1/SW2 reach the inductor
     # through vias under the IC; power pins (PMID, SW1, GND, SW2, SYS) face the inductor, VBUS pins face the rear, BAT pins face the
     # ship FET and the shunt
-    ("chg.u1", "B", 165.0, 105.0, 90),
+    ("chg.u1", "B", 165.0, 106.0, 90),             # 1.2 mm below the ship FET: room for the fan-out vias of its top pins
     ("chg.l1", "B", 173.0, 107.2, 90),
     ("chg.q1", "B", 164.5, 99.7, 180),
-    ("chg.csys_hf", "B", 168.45, 104.0, 270),       # 0.1 uF between SYS and GND pins and the inductor (8.4.1 item 1)
-    ("chg.cpmid_hf", "B", 168.45, 106.3, 90),       # 0.1 uF between PMID and GND pins
+    ("chg.csys_hf", "B", 168.45, 105.0, 270),       # 0.1 uF between SYS and GND pins and the inductor (8.4.1 item 1)
+    ("chg.cpmid_hf", "B", 168.45, 107.3, 90),       # 0.1 uF between PMID and GND pins
     ("chg.csys1", "B", 171.6, 99.6, 90),            # SYS 10 uF above the inductor, right of the XT30 peg
     ("chg.csys2", "B", 174.4, 99.6, 90),
     ("chg.csys3", "B", 177.2, 99.6, 90),
@@ -173,7 +179,7 @@ FIXED = [
     # motor drivers under their bulk capacitors (DRV8231A 8.5.1: bulk and bypass close; thermal pad to the ground planes)
     ("mot.ch_l.u", "B", 110.0, 100.6, 0),
     ("mot.ch_b.u", "B", 125.0, 99.75, 0),
-    ("mot.ch_r.u", "B", 190.45, 110.5, 0),          # under J7, beside the boss
+    ("mot.ch_r.u", "B", 183.3, 99.9, 0),            # under its bulk capacitor C67 (VM through vias); outputs run 12 mm to J7
     # sounder under the front of the board (3.0 mm tall), I2C switch near the sensor connectors, gyro at the centre
     ("sup.bz1", "B", 150.0, 81.9, 0),
     ("sns.u2", "B", 137.0, 84.0, 0),
@@ -181,6 +187,16 @@ FIXED = [
     # bay barometer on top at the left end of the left slot, far from the charger, regulators and drivers
     ("sns.u4", "F", 108.5, 91.5, 0),
 ]
+
+# ESCAPE: bands kept free round the pins of the fine-pitch ICs for their fan-out (address, side, grow, inner shrink or None,
+# allowed: True = parts whose rule names the IC may sit in the band, or the list of the only parts that may).
+ESCAPE = [
+    ("sup.u1", "F", 1.0, None, True),     # LQFP-64: 1.0 mm round its pins on top
+    ("sup.u1", "B", 1.5, 2.0, True),      # and underneath, the band under its pin rows (vias), its own capacitors allowed
+    ("sns.u2", "B", 0.8, None, True),     # TSSOP-24 I2C switch
+    ("chg.u1", "B", 0.9, None, ["chg.creg", "chg.cvbus_hf", "chg.cbtst1", "chg.cbtst2", "chg.cbatp", "chg.cbat1", "chg.cvbus1"]),   # BQ25798:
+                                          # 0.9 mm round its pins kept for vias; only the capacitors that must sit at a pin go there
+]                                         # (added after the first routability probe: see NOTES.md "Layout")
 
 # AUTO: (atopile address, sides in order of preference, rule). Rules:
 #   ("pins", [(own pad, other address, other pad, weight), ...])   cost = weighted distance between those pads
@@ -212,16 +228,21 @@ def _esd(a, conns):
 
 AUTO = (
     _reg("aon") + _reg("vis5") + [
+    # pack monitor: supply capacitor at VS; filter resistors from the shunt's own pads to IN+/IN-, capacitor across IN+/IN- (INA228 10.1)
+    ("mon.cvs", ["B"], _pins(("1", "mon.u1", "6", 3.0), ("2", "mon.u1", "7", 1.0))),
+    ("mon.rfp", ["B"], _pins(("1", "mon.rs", "1", 1.0), ("2", "mon.u1", "10", 1.0))),
+    ("mon.rfn", ["B"], _pins(("1", "mon.rs", "2", 1.0), ("2", "mon.u1", "9", 1.0))),
+    ("mon.cf", ["B"], _pins(("1", "mon.u1", "10", 1.0), ("2", "mon.u1", "9", 1.0))),
     # charger (BQ25798 8.4.1, in its order of priority): 0.1 uF PMID and SYS capacitors on the IC's side right at the pins, one 10 uF
     # beside each; REGN capacitor close; 0.1 uF at VBUS; BAT capacitors at BAT; the BTST capacitors may sit on the other side
     ("chg.creg", ["B"], _pins(("1", "chg.u1", "5", 3.0))),
     ("chg.cvbus_hf", ["B"], _pins(("1", "chg.u1", "8", 3.0))),
+    ("chg.cbtst1", ["B"], _pins(("1", "chg.u1", "4", 2.0), ("2", "chg.u1", "28", 1.0))),   # (the top above U2 is the XT30)
+    ("chg.cbtst2", ["B"], _pins(("1", "chg.u1", "19", 2.0), ("2", "chg.u1", "26", 1.0))),
     ("chg.cbat1", ["B"], _pins(("1", "chg.u1", "22", 2.0), ("1", "chg.q1", "2", 1.0))),
     ("chg.cbat2", ["B"], _pins(("1", "chg.u1", "23", 2.0), ("1", "chg.q1", "2", 1.0))),
     ("chg.cbatp", ["B"], _pins(("1", "chg.u1", "18", 3.0))),
     ("chg.rbatp", ["B"], _pins(("1", "chg.cbatp", "1", 1.0), ("2", "chg.q1", "6", 0.5))),
-    ("chg.cbtst1", ["F", "B"], _pins(("1", "chg.u1", "4", 2.0), ("2", "chg.u1", "28", 1.0))),
-    ("chg.cbtst2", ["F", "B"], _pins(("1", "chg.u1", "19", 2.0), ("2", "chg.u1", "26", 1.0))),
     ("chg.cpmid3", ["B"], _pins(("1", "chg.u1", "29", 1.0))),
     ("chg.csys4", ["B"], _pins(("1", "chg.u1", "25", 1.0))),
     ("chg.csys5", ["B"], _pins(("1", "chg.u1", "25", 1.0))),
@@ -234,11 +255,12 @@ AUTO = (
     ("chg.rprog", ["B"], _pins(("1", "chg.u1", "20", 2.0))),
     ("chg.rt2", ["B"], _pins(("1", "chg.u1", "16", 2.0))),
     ("chg.rt1", ["B"], _pins(("2", "chg.u1", "16", 2.0))),
-    # pack monitor: supply capacitor at VS; filter resistors from the shunt's own pads to IN+/IN-, capacitor across IN+/IN- (INA228 10.1)
-    ("mon.cvs", ["B"], _pins(("1", "mon.u1", "6", 3.0), ("2", "mon.u1", "7", 1.0))),
-    ("mon.rfp", ["B"], _pins(("1", "mon.rs", "1", 1.0), ("2", "mon.u1", "10", 1.0))),
-    ("mon.rfn", ["B"], _pins(("1", "mon.rs", "2", 1.0), ("2", "mon.u1", "9", 1.0))),
-    ("mon.cf", ["B"], _pins(("1", "mon.u1", "10", 1.0), ("2", "mon.u1", "9", 1.0))),
+    # sensing ICs' decoupling
+    ("sns.c_mux", ["B"], _pins(("1", "sns.u2", "24", 3.0), ("2", "sns.u2", "21", 1.0))),
+    ("sns.c_imu1", ["B"], _pins(("1", "sns.u3", "8", 3.0), ("2", "sns.u3", "6", 1.0))),
+    ("sns.c_imu2", ["B"], _pins(("1", "sns.u3", "5", 3.0), ("2", "sns.u3", "6", 1.0))),
+    ("sns.c_bar1", ["F", "B"], _pins(("1", "sns.u4", "1", 3.0), ("2", "sns.u4", "3", 1.0))),
+    ("sns.c_bar2", ["F", "B"], _pins(("1", "sns.u4", "6", 3.0), ("2", "sns.u4", "5", 1.0))),
     # supervisor decoupling at pins 6..9 (DS13560 Figure 15: as close as possible, "or below the pins on the underside")
     ("sup.c_vdd_a", ["B", "F"], _pins(("1", "sup.u1", "8", 3.0), ("2", "sup.u1", "9", 3.0))),
     ("sup.c_vref", ["B", "F"], _pins(("1", "sup.u1", "7", 3.0), ("2", "sup.u1", "9", 1.0))),
@@ -249,12 +271,6 @@ AUTO = (
     ("c_vs", ["B", "F"], _pins(("1", "sup.u1", "23", 2.0))),
     ("r_vs_b", ["B", "F"], _pins(("1", "c_vs", "1", 1.0))),
     ("r_vs_t", ["B", "F"], _pins(("2", "c_vs", "1", 1.0))),
-    # sensing ICs' decoupling
-    ("sns.c_mux", ["B"], _pins(("1", "sns.u2", "24", 3.0), ("2", "sns.u2", "21", 1.0))),
-    ("sns.c_imu1", ["B"], _pins(("1", "sns.u3", "8", 3.0), ("2", "sns.u3", "6", 1.0))),
-    ("sns.c_imu2", ["B"], _pins(("1", "sns.u3", "5", 3.0), ("2", "sns.u3", "6", 1.0))),
-    ("sns.c_bar1", ["F", "B"], _pins(("1", "sns.u4", "1", 3.0), ("2", "sns.u4", "3", 1.0))),
-    ("sns.c_bar2", ["F", "B"], _pins(("1", "sns.u4", "6", 3.0), ("2", "sns.u4", "5", 1.0))),
     # motor drivers (DRV8231A 8.5.1): VM capacitors as close as possible; IPROPI resistor and VREF capacitor at their pins
     ] + [x for ch in ("l", "r", "b") for x in (
         (f"mot.ch_{ch}.cvm1", ["B"], _pins(("1", f"mot.ch_{ch}.u", "5", 3.0), ("2", f"mot.ch_{ch}.u", "7", 2.0))),
@@ -508,7 +524,7 @@ def model_height(fp):
             return v
     models = fp.Models()
     if models.size():
-        path = models[0].m_Filename.replace("${KIPRJMOD}", LAYOUT_DIR).replace("${KICAD9_3DMODEL_DIR}", "/usr/share/kicad/3dmodels")
+        path = models[0].m_Filename.replace("${KIPRJMOD}", LAYOUT_DIR)   # the parts' models, relative to the project.replace("${KICAD9_3DMODEL_DIR}", "/usr/share/kicad/3dmodels")
         if path not in _step_cache:
             h = None
             if os.path.exists(path) and path.lower().endswith((".step", ".stp")):
@@ -544,6 +560,9 @@ class Placer:
         for z in TOP_ZONES.values():
             fill_rect(self.grid["F"], *z)
         self.sat = {}
+        self.ring = {"F": np.zeros(self.shape, dtype=bool), "B": np.zeros(self.shape, dtype=bool)}
+        self.ring_owner = []
+        self.ring_allowed = set()
         self.netpads = {}      # net -> list of (x, y) of placed pads
         self.padpos = {}       # address -> {pad number: [(x, y), ...]}
         self.done = {}         # address -> (side, x, y, rot)
@@ -557,13 +576,33 @@ class Placer:
             self._geom[key] = local_geometry(fp)
         return self._geom[key]
 
-    def _sat(self, side):
-        if side not in self.sat:
-            g = self.grid[side].astype(np.int32)
+    def _sat(self, side, ring=False):
+        key = (side, ring)
+        if key not in self.sat:
+            g = self.grid[side] | self.ring[side] if ring else self.grid[side]
+            g = g.astype(np.int32)
             s = np.zeros((g.shape[0] + 1, g.shape[1] + 1), dtype=np.int32)
             s[1:, 1:] = g.cumsum(0).cumsum(1)
-            self.sat[side] = s
-        return self.sat[side]
+            self.sat[key] = s
+        return self.sat[key]
+
+    def escape_ring(self, a, side, grow, inner=None, allowed=True):
+        """Keep the band round an IC's pins free for its fan-out (tracks and vias) on `side`: the box of its pads grown by `grow`,
+        minus the box shrunk by `inner` if given. allowed = True: parts whose rule names this IC (its decoupling) may still go
+        there; allowed = a list of addresses: only those (and parts placed before, from FIXED)."""
+        pts = [q for lst in self.padpos[a].values() for q in lst]
+        x0, y0 = min(p[0] for p in pts), min(p[1] for p in pts)
+        x1, y1 = max(p[0] for p in pts), max(p[1] for p in pts)
+        r = np.zeros(self.shape, dtype=bool)
+        fill_rect(r, x0 - grow, y0 - grow, x1 + grow, y1 + grow)
+        if inner is not None:
+            fill_rect(r, x0 + inner, y0 + inner, x1 - inner, y1 - inner, False)
+        self.ring[side] |= r
+        if allowed is True:
+            self.ring_owner.append(a)
+        else:
+            self.ring_allowed.update(allowed)
+        self.sat = {}
 
     def put(self, a, side, x, y, rot):
         fp = self.fps[a]
@@ -586,8 +625,7 @@ class Placer:
                 r = max(hx, hy) + GAP + 0.2
                 fill_rect(self.grid[other], wx - r, wy - r, wx + r, wy + r)
         self.padpos[a] = pp
-        self.sat.pop(side, None)
-        self.sat.pop(other, None)
+        self.sat = {}
         self.done[a] = (side, x, y, rot)
 
     def auto(self, a, sides, rule, rmax=16.0):
@@ -615,6 +653,7 @@ class Placer:
             if len(rule) > 1 and rule[1]:
                 tgt = rule[1]
         best = None
+        use_ring = not (a in self.ring_allowed or (rule[0] == "pins" and any(t_[1] in self.ring_owner for t_ in rule[1])))
         for radius in (rmax, 2.5 * rmax, 120.0):
             n = int(radius / 0.25)
             off = np.arange(-n, n + 1) * 0.25
@@ -624,7 +663,7 @@ class Placer:
             cy = tgt[1] + oy[keep]
             for si, side in enumerate(sides):
                 box, pads = self.geom(a, side)
-                s = self._sat(side)
+                s = self._sat(side, use_ring)
                 for rot in (0, 90, 180, 270):
                     pr = rect_poly(box, 0.0, 0.0, rot)
                     bx0, by0, bx1, by1 = poly_aabb(pr)
@@ -796,8 +835,9 @@ def write_project_rules(ics):
                             {"diameter": 0.6, "drill": 0.3}, {"diameter": 0.8, "drill": 0.4}]
     json.dump(d, open(PRO_FILE, "w"), indent=2, sort_keys=True)
     open(PRO_FILE, "a").write("\n")
-    open(DRU_FILE, "w").write(DRU_TEXT.replace("{ics}", "|".join(ics)) if False else DRU_TEXT.replace(" && !A.intersectsCourtyard('{ics}')",
-                              "".join(f" && !A.intersectsCourtyard('{r}')" for r in ics)))
+    # one intersectsCourtyard() term per power IC: a power track may neck down inside an IC's courtyard
+    open(DRU_FILE, "w").write(DRU_TEXT.replace(" && !A.intersectsCourtyard('{ics}')",
+                                               "".join(f" && !A.intersectsCourtyard('{r}')" for r in ics)))
 
 
 def tidy_reference(fp):
@@ -1061,6 +1101,99 @@ def drc(board):
         pass
 
 
+# ------------------------------------------------------------------------------------------------ pictures
+def pictures():
+    """layout_top.png and layout_bottom.png: kicad-cli pcb export svg (footprint copper, silk, fab, edge, user layers), the page
+    cropped to the board, a title added, then inkscape to a 2000 px wide PNG on white. The bottom is drawn as seen from below."""
+    board = pcbnew.LoadBoard(BOARD_FILE)
+    bb = board.ComputeBoundingBox(True)   # Edge.Cuts only
+    x0, y0, x1, y1 = mm(bb.GetLeft()) - 6, mm(bb.GetTop()) - 9, mm(bb.GetRight()) + 9, mm(bb.GetBottom()) + 3
+    tmp = os.path.join(HERE, "build")
+    os.makedirs(tmp, exist_ok=True)
+    for side, name, layers, title in (
+            ("F", "layout_top", "F.Cu,F.SilkS,F.Fab,Edge.Cuts,Dwgs.User,Cmts.User",
+             "Main board, top side, seen from above (robot front at the top)"),
+            ("B", "layout_bottom", "B.Cu,B.SilkS,B.Fab,Edge.Cuts,Dwgs.User,Cmts.User",
+             "Main board, bottom side, seen from below (front at the top, robot left on the right)")):
+        svg = os.path.join(tmp, name + ".svg")
+        cmd = ["kicad-cli", "pcb", "export", "svg", "--layers", layers, "--mode-single", "--page-size-mode", "0",
+               "--exclude-drawing-sheet", "-o", svg, BOARD_FILE]
+        if side == "B":
+            cmd.insert(-3, "--mirror")
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        s = open(svg).read()
+        m = re.search(r'viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"', s)
+        vx, vy, vw, vh = map(float, m.groups())
+        k = vw / 297.0                                    # SVG units per mm (A4 landscape page)
+        a0, a1 = (x0, x1) if side == "F" else (297.0 - x1, 297.0 - x0)
+        s = s.replace(m.group(0), f'viewBox="{vx + a0 * k:.4f} {vy + y0 * k:.4f} {(a1 - a0) * k:.4f} {(y1 - y0) * k:.4f}"', 1)
+        s = re.sub(r'width="[\d.]+\w*" height="[\d.]+\w*"', f'width="{a1 - a0:.2f}mm" height="{y1 - y0:.2f}mm"', s, count=1)
+        label = (f'<text x="{vx + (a0 + 2) * k:.3f}" y="{vy + (y0 + 4.5) * k:.3f}" font-family="sans-serif" '
+                 f'font-size="{2.6 * k:.3f}" fill="#000000">{title}</text></svg>')
+        s = s[:s.rindex("</svg>")] + label
+        open(svg, "w").write(s)
+        png = os.path.join(HERE, name + ".png")
+        subprocess.run(["inkscape", svg, "-o", png, "-w", "2000", "-b", "white"], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, check=True)
+        print("wrote", os.path.relpath(png, HERE))
+
+
+# ------------------------------------------------------------------------------------------------ routability probe
+def probe(out):
+    """Write a scratch copy for Freerouting into `out` (keep it outside the repository): GND zone on In1.Cu, power classes thinned
+    to 0.4 mm (the router cannot neck down at a pin), DSN export. Then run, for example:
+      freerouting-offline -de <out>/probe.dsn -do <out>/probe.ses --router.autorouter.max_passes=8 --router.max_threads=2 \
+          --router.optimizer.enabled=false
+    and `python3 layout_main.py probe-result <out>`. Nothing goes back into the repository's board."""
+    import shutil
+    os.makedirs(out, exist_ok=True)
+    for ext in (".kicad_pcb", ".kicad_pro", ".kicad_dru"):
+        shutil.copy(os.path.splitext(BOARD_FILE)[0] + ext, os.path.join(out, "probe" + ext))
+    shutil.copy(os.path.join(os.path.dirname(BOARD_FILE), "fp-lib-table"), os.path.join(out, "fp-lib-table"))
+    pro = os.path.join(out, "probe.kicad_pro")
+    d = json.load(open(pro))
+    for c in d["net_settings"]["classes"]:
+        if c["name"] != "Default":
+            c["track_width"] = min(c["track_width"], 0.4)
+    json.dump(d, open(pro, "w"), indent=2)
+    b = pcbnew.LoadBoard(os.path.join(out, "probe.kicad_pcb"))
+    outl = pcbnew.SHAPE_POLY_SET()
+    b.GetBoardPolygonOutlines(outl)
+    z = pcbnew.ZONE(b)
+    z.SetLayer(pcbnew.In1_Cu)
+    z.SetNet(b.FindNet("GND"))
+    o = outl.Outline(0)
+    z.Outline().NewOutline()
+    for k in range(o.PointCount()):
+        z.Outline().Append(o.CPoint(k).x, o.CPoint(k).y)
+    z.SetLocalClearance(nm(0.3))
+    z.SetMinThickness(nm(0.25))
+    z.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+    b.Add(z)
+    pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+    b.Save(os.path.join(out, "probe.kicad_pcb"))
+    print("DSN written:", pcbnew.ExportSpecctraDSN(b, os.path.join(out, "probe.dsn")), os.path.join(out, "probe.dsn"))
+
+
+def probe_result(out):
+    """Import <out>/probe.ses into the scratch copy, refill, DRC, print the unrouted connections by net."""
+    b = pcbnew.LoadBoard(os.path.join(out, "probe.kicad_pcb"))
+    pcbnew.ImportSpecctraSES(b, os.path.join(out, "probe.ses"))
+    pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+    routed = os.path.join(out, "probe_routed.kicad_pcb")
+    b.Save(routed)
+    js = os.path.join(out, "probe_drc.json")
+    subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--severity-all", "-o", js, routed],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    un = json.load(open(js)).get("unconnected_items", [])
+    nets = {}
+    for u in un:
+        m = re.findall(r"\[([^\]]+)\]", " ".join(i.get("description", "") for i in u.get("items", [])))
+        nets[m[0] if m else "?"] = nets.get(m[0] if m else "?", 0) + 1
+    print(f"unrouted connections: {len(un)}")
+    print(", ".join(f"{k} {v}" for k, v in sorted(nets.items(), key=lambda kv: (-kv[1], kv[0]))))
+
+
 # ------------------------------------------------------------------------------------------------ main
 def place():
     board = pcbnew.LoadBoard(BOARD_FILE)
@@ -1071,6 +1204,8 @@ def place():
         raise SystemExit("not in the board: " + ", ".join(missing))
     for a, side, x, y, rot in FIXED:
         pl.put(a, side, x, y, rot)
+    for a, side, grow, inner, allowed in ESCAPE:
+        pl.escape_ring(a, side, grow, inner, allowed)
     listed = {a for a, *_ in FIXED}
     for a, sides, rule, *rest in AUTO:
         pl.auto(a, sides, rule, *rest)
@@ -1082,7 +1217,7 @@ def place():
     for fp in board.GetFootprints():
         if addr(fp) not in ("h1", "h2", "h3", "h4"):
             tidy_reference(fp)
-    ics = sorted(pl.fps[a].GetReference() for a in ("chg.u1", "chg.q1", "aon.u1", "vis5.u1", "mot.ch_l.u", "mot.ch_r.u", "mot.ch_b.u", "mon.u1"))
+    ics = sorted(pl.fps[a].GetReference() for a in ("chg.u1", "chg.q1", "aon.u1", "vis5.u1", "mot.ch_l.u", "mot.ch_r.u", "mot.ch_b.u"))
     board.Save(BOARD_FILE)
     patch_stackup_text()
     write_project_rules(ics)
@@ -1090,10 +1225,17 @@ def place():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in ("place", "check"):
-        raise SystemExit("usage: layout_main.py place | check")
-    if sys.argv[1] == "place":
+    if not ((len(sys.argv) == 2 and sys.argv[1] in ("place", "check", "pictures")) or
+            (len(sys.argv) == 3 and sys.argv[1] in ("probe", "probe-result"))):
+        raise SystemExit("usage: layout_main.py place | check | pictures | probe <scratch dir> | probe-result <scratch dir>")
+    if sys.argv[1] == "probe":
+        probe(os.path.abspath(sys.argv[2]))
+    elif sys.argv[1] == "probe-result":
+        probe_result(os.path.abspath(sys.argv[2]))
+    elif sys.argv[1] == "place":
         place()
+    elif sys.argv[1] == "pictures":
+        pictures()
     else:
         b = pcbnew.LoadBoard(BOARD_FILE)
         check(b)
