@@ -5,33 +5,39 @@ by hand. After a change in `cad/layout.py` or in a part generator, rebuild with
 `python3 cad/build.py` (needs `solidcraft-cli` on the path). STEP files and pictures are in
 `cad/out/`.
 
-Nothing has been printed yet (`README.md`). Every file is oriented for printing: do not rotate
-it in the slicer.
+Nothing has been printed yet (`README.md`). The part files hold each part where it sits in the
+robot, not lying on the bed. In the slicer, put the face named in the table on the bed ("place
+on face"); the last column says which parts need turning. The fit-test pieces already lie on
+the bed as they print.
 
 ## Parts
 
 From `docs/BOM.md`. Volumes and masses are in that file.
 
-| File | Part | Qty | Material | Sits on the bed |
-|---|---|---|---|---|
-| `base.3mf` | Base | 1 | PETG | underside |
-| `top.3mf` | Top | 1 | PLA or PETG | underside |
-| `lid.3mf` | Lid | 1 | PLA or PETG | flat |
-| `tank.3mf` | Tank | 1 | PETG | underside |
-| `bumper.3mf` | Bumper | 1 | PLA or PETG | bottom edge, with a brim |
-| `guard.3mf` | Guard | 1 | PETG | underside |
-| `cup.3mf` | Cup | 1 | PLA or PETG | underside |
-| `vortextube.3mf` | VortexTube | 1 | PLA or PETG | flange down |
-| `filtercandle.3mf` | FilterCandle | 1 | PLA or PETG | top ring down |
-| `baffle.3mf` | Baffle | 1 | PLA or PETG | disc down |
-| `impeller.3mf` | Impeller | 1 | PETG | back plate down; support inside the centre cup |
-| `wheel.3mf` | Wheel | 2 | PLA or PETG | side face |
-| `wheel.3mf` | Tyre | 2 | TPU | side face |
-| `motorcap.3mf` | MotorCap | 2 | PETG | underside |
-| `roll.3mf` | Roll | 1 | TPU | standing on its plain end, with a brim |
-| `rollhub.3mf` | RollHub | 1 | PETG | collar down |
-| `glide.3mf` | Glide_F | 1 | PLA or PETG | underside |
-| `glide.3mf` | Glide_R | 1 | PLA or PETG | underside |
+| File | Part | Qty | Material | Sits on the bed | Turn in the slicer |
+|---|---|---|---|---|---|
+| `base.3mf` | Base | 1 | PETG | underside | no |
+| `top.3mf` | Top | 1 | PLA or PETG | underside | no |
+| `lid.3mf` | Lid | 1 | PLA or PETG | flat | no |
+| `tank.3mf` | Tank | 1 | PETG | underside | no |
+| `bumper.3mf` | Bumper | 1 | PLA or PETG | bottom edge, with a brim | no |
+| `guard.3mf` | Guard | 1 | PETG | underside | no |
+| `cup.3mf` | Cup | 1 | PLA or PETG | underside | no |
+| `vortextube.3mf` | VortexTube | 1 | PLA or PETG | flange down | upside down (the flange is its top) |
+| `filtercandle.3mf` | FilterCandle | 1 | PLA or PETG | top ring down | upside down |
+| `baffle.3mf` | Baffle | 1 | PLA or PETG | disc down | upside down (the disc is its top) |
+| `impeller.3mf` | Impeller | 1 | PETG | back plate down; support inside the centre cup | upside down (the back plate is its top) |
+| `wheel.3mf` | Wheel | 2 | PLA or PETG | side face | onto its side (axle upright) |
+| `wheel.3mf` | Tyre | 2 | TPU | side face | onto its side (axle upright) |
+| `motorcap.3mf` | MotorCap | 2 | PETG | underside | no |
+| `roll.3mf` | Roll | 1 | TPU | standing on its plain end, with a brim | upright, onto its plain end (the -Y end) |
+| `rollhub.3mf` | RollHub | 1 | PETG | collar down | axis upright, collar on the bed |
+| `glide.3mf` | Glide_F | 1 | PLA or PETG | underside | no |
+| `glide.3mf` | Glide_R | 1 | PLA or PETG | underside | no |
+
+"No" means the part only has to be dropped onto the bed. The last column comes from the print
+faces in `cad/SPEC.md` and from the position of each part in its file; it has not been tried in a
+slicer.
 
 Notes from `docs/BOM.md`:
 
