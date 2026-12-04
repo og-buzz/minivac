@@ -1,17 +1,56 @@
 # Minivac prototype shopping list
 
-Date seen: 2026-12-03 for every price (US dollars unless stated). Organised by the steps of `PROTOTYPE.md`.
+Date seen: 2026-12-03 for every price (US dollars unless stated), after a second check the same day. Organised by the steps of `PROTOTYPE.md`.
 
 How to read it:
 
 - "Seen" means the price was on a product page that loaded. "not seen" means the page would not load (403, 429, 503 or blank), showed a placeholder, or showed no price. Where a search result listing showed a figure for such a page, it is given in the note as "listing showed", and it is not counted in any total.
 - Totals add only prices seen, at the quantity in the table. Lines marked "not seen" are left out and named under the total, so every total is a lower bound.
 - Lines starting **CONTRADICTION** are places where a real product differs from what `BOM.md`, `ELECTRONICS.md` or `SPEC.md` assumed. These are what the prototype is meant to find.
+- The builder already owns an anemometer, bench power supplies, oscilloscopes, welders including a spot welder, presses, a hot-air rework station, connectors and crimp tools. These are not on the buy list. Each step has an "Owned, not bought" list that says how the owned item is used in the tests.
 - Several shops (Zoro, Dwyer, GetFPV, Amazon, Walmart, K&J Magnetics, Polymaker, Pimoroni) refused automated fetches. Where that happened the page is listed at the end.
+
+## Order first (2026-12-03)
+
+What can be ordered today, in three carts. Sums add only prices seen.
+
+**Cart 1. ReadyMadeRC (Ohio, US)**
+
+| Item | Qty | Price seen | Stock words |
+|---|---|---|---|
+| EMAX ECO II 2207 1900 KV (ECO222071900) | 2 (one spare) | $12.99 each, $25.98 | "In Stock" |
+| Hobbywing Skywalker Mini 30A V2 ESC (2S-4S) | 1 | $21.99 | "In Stock" |
+| RMRC Servo Tester & Centering Tool | 1 | $4.99 | "In Stock" |
+| **Cart 1 sum** | | **$52.96** | |
+
+Pages: https://www.readymaderc.com/products/details/EMAX-ECO-II-2207-Brushless-Motor-1900KV , https://www.readymaderc.com/products/details/86450-hobbywing-skywalker-mini-30a-v2-esc-2s-4s , https://www.readymaderc.com/products/details/rmrc-servo-tester-centering-tool . The speed controller page does not say "1 to 2 ms" (see Step 1).
+
+**Cart 2. Pololu**
+
+| Item | Qty | Price seen | Stock seen |
+|---|---|---|---|
+| #5224 drive motor with encoder, back connector | 3 | $32.45 each, $97.35 | 21 |
+| #3040 brush roll motor | 2 | $26.45 each, $52.90 | 119 |
+| #4766 6-pin lead | 3 | $3.61 each, $10.83 | 279 |
+| #4770 6-pin breakout | 3 | $1.49 each, $4.47 | 301 |
+| **Cart 2 sum** | | **$165.55** | |
+| Only if the bench build goes ahead: #4036 driver carrier | 4 | $8.15 each, $32.60 | not stated |
+| Cart 2 sum with the carriers | | $198.15 | |
+
+**Cart 3. Digi-Key**
+
+| Item | Qty | Price seen |
+|---|---|---|
+| Keystone 3549-2 fuse holder | 2 | not seen (page gave 403) |
+| 15 A mini blade fuses (for the pack board's holder check) | a few | not seen (page gave 403) |
+| Only if the bench build goes ahead: ST NUCLEO-G0B1RE | 1 | $20.13 (first check, bulk packaging) |
+| **Cart 3 sum of prices seen** | | **$0.00** (no price read today); with the Nucleo, $20.13 |
+
+Total of the three carts, prices seen only: $52.96 + $165.55 = **$218.51**; with the two "if the bench build goes ahead" lines, $218.51 + $32.60 + $20.13 = $271.24.
 
 ## Contradictions with the design, in one place
 
-1. **Fan motor mounting.** The design says "M3, 16 x 19 mm". The only 22xx motor whose maker drawing was read (Scorpion MII-2204) has **four M2.5 holes on a 16 mm pattern and two M3 holes on a 19 mm pattern**. Most current 5 inch drone motors (EMAX ECO II 2207, iFlight XING2 2207) have a plain **16 x 16 mm M3** pattern, and the EMAX E3 2207 has **19 x 19 mm**. The "M3 x 5 countersunk" fan screws fit only the M3 holes. The lid as drawn has four countersunk M3 holes: two 16 mm apart on one axis and two 19 mm apart on the other (`cad/parts/lid.py`). So the Scorpion would be held by the 19 mm pair only, and a 16 x 16 motor by the 16 mm pair only. Decide the motor first, then redraw the lid's motor mount for it before the lid is printed.
+1. **Fan motor mounting.** The design says "M3, 16 x 19 mm". The only 22xx motor whose maker drawing was read (Scorpion MII-2204) has **four M2.5 holes on a 16 mm pattern and two M3 holes on a 19 mm pattern**. Most current 5 inch drone motors (EMAX ECO II 2207, iFlight XING2 2207) have a plain **16 x 16 mm M3** pattern, and the EMAX E3 2207 has **19 x 19 mm**. The "M3 x 5 countersunk" fan screws fit only the M3 holes. The lid as first drawn has four countersunk M3 holes: two 16 mm apart on one axis and two 19 mm apart on the other (`cad/parts/lid.py`). **The lid has been redrawn for 16 x 16 mm** (`FANMOTOR_M3_X` and `FANMOTOR_M3_Y` in `cad/layout.py`), the pattern of the EMAX ECO II 2207 chosen for the first test. The Scorpion would be held by the 19 mm pair only, so it does not fit the redrawn lid without another change.
 2. **Fan motor shaft.** The design wants an M5 threaded shaft. Scorpion MII-2204 has it (M5, 9 mm thread, 12 mm shaft out of the can). XING2 2207 has a 5 mm shaft with no thread size on the page. Hobbywing XRotor 2205 G2 has a 5 mm shaft, thread not stated. KDE2306XF-2050 has a **plain 3 mm shaft, no thread**. The Scorpion can is 27.9 mm and the body is 17 mm long; 2207 motors are about 27.5 to 29 mm across and 32 to 33 mm long including the shaft, so the lid pocket depth differs by motor.
 3. **Fan motor speed.** See the arithmetic below: 1,700 to 1,900 rpm/V leaves almost no speed margin on a nearly empty pack. Motors on sale are mostly 1,700 to 2,400 kV.
 4. **Insert hole.** The design's 4.2 mm hole is larger than the 4.0 mm the Ruthex maker manual gives for its 4.6 mm insert (as quoted by CNC Kitchen), and a printed 4.0 mm hole comes out about 0.1 mm small, so 4.1 mm is the value to test.
@@ -23,8 +62,8 @@ How to read it:
 10. **Encoder length and plug.** The Pololu encoder adds about 7 mm behind the motor (motor 25 mm without it, 32 mm with it, per Pololu's size lines), which meets the 9 mm limit. But the 12 V 100 rpm motors with encoder carry a **6-pin JST SH-style plug on the encoder board**, not soldered leads. `BOM.md` said there is no room for a rear plug; the side-connector version (#5225) is the alternative if the rear plug does not fit.
 11. **XT30.** No AMASS-branded pair was found at a US distributor. The DFRobot pair is a substitute. No page showed polarity marks on the housing.
 12. **BQ25798 "breakout".** None sold. Only TI's evaluation module, US$199.20.
-13. **Tabbed cells.** No tabbed cell of 3.0 Ah or more was found at a US vendor. The only tabbed cells are 2.6 and 2.8 Ah.
-14. **Spot-welded joints.** The design's "welded tabs" needs either tabbed cells or a spot welder (about US$190). The holders are the weak alternative.
+13. **Tabbed cells.** No tabbed cell of 3.0 Ah or more was found at a US vendor; the only tabbed cells are 2.6 and 2.8 Ah. Not needed: the pack uses bare flat-top cells of the primary type (Samsung INR18650-35E, 3.5 Ah). The tabbed cells stay in Step 4 as an alternative.
+14. **Spot-welded joints.** The design's "welded tabs" are made by the builder, who owns a spot welder, with pure nickel strip on the bare cells. No welder, tabbed cells or holders are bought. The holders stay in Step 4 as an alternative that is not needed.
 15. **Sensor carriers.** Pololu's VL53L8CX and VL53L4CD carriers have **0.1 inch header pins, no JST SH connector**. The SH leads in Step 3 are for the SparkFun/Adafruit boards only.
 
 ## The fan arithmetic (check of the design's kV figure)
@@ -39,7 +78,7 @@ Worked from the assumed numbers, not from a maker figure. All motors found are 1
 
 - 15,000 rpm divided by the pack voltage gives the kV needed with no losses: 1,190 at 12.6 V, 1,350 at 11.1 V, 1,670 at 9.0 V. So 1,700 to 1,900 rpm/V is the **lowest** that still holds 15,000 rpm near an empty pack. A loaded motor runs below its no-load speed, so a 1,800 kV motor will fall short of 15,000 rpm at the bottom of the discharge. A cut-off near 3.3 V per cell under load (9.9 V) leaves 1,500 rpm/V needed and a 1,800 kV motor about 16 % margin on no-load speed.
 - Higher kV costs current for the same torque. At 15 W shaft power and 15,000 rpm the torque is 9.5 mN m. Torque per amp is 9.55 / kV in N m/A, so a 1,800 kV motor needs about 1.8 A and a 2,300 kV motor about 2.3 A at the motor, before no-load current. Motor current is higher than battery current at part throttle.
-- Conclusion: kV between 1,800 and 2,300 works. 1,800 is the efficient choice if the pack is kept above 3.3 V per cell; 2,300 kV (Scorpion) gives margin at the cost of about 25 % more motor current and a throttle near 60 % at 11.1 V. Characterise both in step 1.
+- Conclusion: kV between 1,800 and 2,300 works. 1,800 is the efficient choice if the pack is kept above 3.3 V per cell; 2,300 kV (Scorpion) gives margin at the cost of about 25 % more motor current and a throttle near 60 % at 11.1 V. Step 1 runs the 1,900 kV motor from the bench supply between 12.6 V and 9 V to find where it stops holding 15,000 rpm.
 
 ---
 
@@ -110,52 +149,58 @@ Other motors seen with prices, without a maker drawing:
 
 | Motor | Price seen | Notes |
 |---|---|---|
-| EMAX ECO II 2207 1900 KV | $12.99, in stock (https://www.readymaderc.com/products/details/EMAX-ECO-II-2207-Brushless-Motor-1900KV) | M5 shaft, **M3 x 16 pattern (16 x 16)**, 22 mm stator, about 31 g; sellers give 27.45 mm x 32.6 mm. No drawing, no no-load current on the page. kV is in the design's range |
+| EMAX ECO II 2207 1900 KV (model ECO222071900) | $12.99, "In Stock", ships from Ohio (https://www.readymaderc.com/products/details/EMAX-ECO-II-2207-Brushless-Motor-1900KV). The 1700 KV version is the same price and in stock at the same shop. The 2400 KV version is on backorder there ("Backorder Availability Date: December 2026") and at AMain Hobbies ($15.99, "Back Order Now") | Sellers' text (the maker's own shop page could not be loaded). ReadyMadeRC: "Mounting Pattern: M3x16", "Shaft Size: M5", "Weight: 31g (approx.)". AMain (2400 KV page): "16x16mm Mounting Pattern", "115mm 20 AWG silicone wire", "Framework: 12N14P", "Length: 33.2mm", "Diameter: 27.5mm", "Weight (W/O wires): 33.5g", "Prop adapter: M5", "Shaft Thread: CW". **Not seen anywhere:** no-load current, the length of the M5 shaft, a dimension drawing. kV is in the design's range |
 | EMAX E3 2207 1900 KV | $14.99, in stock (https://www.readymaderc.com/products/details/87015-emax-e3-series-2207-brushless-motor-1900kv) | **19 x 19 mm** pattern, 28.6 mm x 32.8 mm, **4 mm** shaft (not M5), 1.5 A at 10 V no-load, 31.6 g. No drawing |
 | iFlight XING2 2207 1855 KV | $21.07, backorder to December 2026 (readymaderc, https://www.readymaderc.com/products/details/86757-xing2-2207-fpv-motor-unibell-motor-1855kv); $20.99 at iFlight, 1855 KV shown out of stock (https://shop.iflight.com/xing2-2207-4s-6s-fpv-motor-unibell-pro1464) | 5 mm shaft, 16 x 16, 29.08 mm x 32.6 mm, 31.6 g. No drawing |
 | EcoPower 2204 2300 KV | $18.99, discontinued (https://www.amainhobbies.com/ecopower-2204-brushless-multirotor-motor-2300kv-ecp-2071/p441720) | 16.0 x 19.0 pitch, 27.7 mm x 17 mm, 3 mm / 5 mm shaft. Not for sale |
 | EMAX RS2205 2300 KV | $17.99, discontinued (https://www.amainhobbies.com/emax-rs2205-2300kv-brushless-motor-ccw-rotation-cw-thread-emx-rs2205-2300-ccw/p506666) | 27.9 mm x 31.7 mm, M5 prop adapter thread. Not for sale. GetFPV and Hobbyking pages gave 403 |
 
-**Choice for the first test, and what would decide:** buy two Scorpion MII-2204-2300kv (the lowest-risk match: drawing in hand, M5 thread, 14 poles, in stock) and one EMAX ECO II 2207 1900 KV (kV in the design's range, cheaper per watt of margin, but 16 x 16 pattern and unknown shaft thread). The measured current at 15,000 rpm and the throttle position needed decide which kV to draw the lid around.
+**Scorpion MII-2204-2300kv, second check:** still "In stock" at the maker's site at $11.25 beside a struck-out $44.98; the page says "One box included two motors". Where it ships from and how long delivery to the USA takes are not on the site (the company is Scorpion Power System Limited; the contact address is on a Hong Kong domain). No US seller with stock was found. The maker's table gives a 2.98 mm motor shaft; the earlier reading of the maker's drawing gave an M5 thread on the part that sticks out. Both are recorded; the two readings are not reconciled.
+
+**Choice for the first test:** two EMAX ECO II 2207 1900 KV from ReadyMadeRC (one is a spare), because they are in stock in the USA and their size fits the design: 27.5 mm diameter against the 27.9 mm the impeller's cup was drawn round, and the lid has been changed to the 16 x 16 mm pattern. The suction rig runs from a bench supply, so running this motor from 12.6 V down to 9 V shows directly at which pack voltage it stops holding 15,000 rpm. That settles 1,900 kV against about 2,400 kV. The Scorpion pair becomes an optional second order, for a higher-kV comparison (it needs a lid with the 19 mm holes, see contradiction 1).
+
+**Before printing the lid and the impeller**, measure on the real motor: the bell diameter; the distance from the mounting face to the propeller seat (the design allows 19.5 mm); the length of the M5 shaft (the design uses 8 mm); and the depth of the M3 threads in the base. A screw that goes in too deep can reach the windings: with the 2 mm lid an M3 x 5 screw enters 3 mm.
 
 | Item | Exact product | Qty | Source and URL | Price seen | Stock and notes |
 |---|---|---|---|---|---|
-| Fan motor A | Scorpion MII-2204-2300kv | 2 (one spare) | https://www.scorpionsystem.com/catalog/fpv_racer/motors_6/mii_2204_2300/ | $11.25 each (seen; the page also showed $44.98 beside it, which looks like a former price) | in stock |
-| Fan motor B | EMAX ECO II 2207 1900 KV | 1 | https://www.readymaderc.com/products/details/EMAX-ECO-II-2207-Brushless-Motor-1900KV | $12.99 (seen) | in stock |
+| Fan motor (first test) | EMAX ECO II 2207 1900 KV (ECO222071900) | 2 (one spare) | https://www.readymaderc.com/products/details/EMAX-ECO-II-2207-Brushless-Motor-1900KV | $12.99 each, $25.98 (seen) | "In Stock", ships from Ohio |
+| Fan motor, optional second order (not in the total) | Scorpion MII-2204-2300kv | 2 | https://www.scorpionsystem.com/catalog/fpv_racer/motors_6/mii_2204_2300/ | $11.25 each (seen; $44.98 struck out beside it) | "In stock"; shipping origin and delivery time to the USA not seen |
 
-### Speed controller, throttle source, power
-
-| Item | Exact product | Spec that matters, and why this one | Qty | Source and URL | Price seen | Stock and notes |
-|---|---|---|---|---|---|---|
-| Single brushless ESC, candidate 1 | Thobby (Mepsking) F35A 3-6S single ESC, AM32 | 35 A, 3 to 6S (3 cells is the lowest), AM32 firmware with RPM-based filtering, auto-detects 1 to 2 ms PWM and DShot up to 1200, 5.8 g, no BEC. Runs at about a tenth of its rating | 1 (two if the first fails; it is cheap) | https://www.mepsking.shop/thobby-fpv-drones-esc-f35a-3-6s.html | $28.90, marked down from $39.90 (seen) | page says in stock, ships in 48 hours. Origin not stated: probably China, so delivery may take weeks. The page tags 35 A as both burst and continuous |
-| Single ESC, candidate 2 | T-Motor F35A 3-6S AM32 single ESC | same class; the larger maker | 1 | https://www.racedayquads.com/products/t-motor-f35a-3-6s-am32-single-esc | not seen (429) | search listings showed it at GetFPV (discontinued page) and Race Day Quads. What decides: US stock and delivery time. Both are 3S minimum, so neither is a 2S part |
-| Servo tester / throttle source | 3-channel servo and ESC tester, manual / neutral / auto modes | A plain tester sends 1 to 2 ms PWM. Use manual mode with the knob at minimum before connecting the battery; auto mode can spin the motor | 1 | HobbyKing servo tester https://hobbyking.com/hobbykingtm-servo-tester.html (403) ; VXB 3-channel tester https://vxb.com/products/3-channel-rc-servo-tester-and-esc-checker-with-dig | not seen | listing showed $39.99 at VXB. Prove the ESC firmware accepts PWM (the Mepsking page says it does) before relying on the tester |
-| Bench supply (powered route) | Korad KA3005P, sold by SRA Soldering Products, Digi-Key 2260-KA3005P-ND | 0 to 30 V, 0 to 5 A, adjustable current limit, 0.5 % + 10 mA current reading, 2 mV ripple. Set 12 V and a 3 A limit first: a stalled fan will not damage the ESC or the motor | 1 | https://www.digikey.com/en/products/detail/sra-soldering-products/KA3005P/10709868 | $120.04 (seen; $114.59 at 5) | 101 in stock; 17-week manufacturer lead time for restocking. Linear supply, so a motor braking into it can raise the output: add a diode or a battery in parallel if throttle is cut fast |
-| 3-cell pack with own protection (battery route) | TalentCell YB1203000, 12 V (11.1 V nominal, 9 to 12.6 V), 3,000 mAh | The page says 3 A max output and a 12.6 V charger in the box. **The page lists no protections**; an Amazon listing for the USB variant (YB1203000-USB) claims over-charge, over-discharge, over-current and short-circuit protection | 1 | https://talentcell.com/lithium-ion-battery/12v/yb1203000.html | not seen (page says "Inquire" / "Buy Now") | Amazon listing for the USB variant: https://us.amazon.com/TalentCell-Rechargeable-3000mAh-Lithium-External/dp/B01M7Z9Z1N (not loaded). A 3 A maximum is close to the fan's peak at spin-up, so measure peak current first on the bench supply |
-| DC inline watt meter | Adafruit 3624 mini power meter (V, A, W, Ah, Wh, temperature) | 0 to 150 V, 0 to 20 A, screw terminals, shows watts and watt-hours | 1 | https://www.adafruit.com/product/3624 | $24.95 (seen) | 35 in stock. Second candidate: Adafruit 3626 panel meter, 6.5 to 100 V, 20 A, $17.50 (seen), https://www.adafruit.com/product/3626. A plug-in AC meter (Kill A Watt) measures the supply, not the fan, so is not used |
-
-### Instruments
+### Speed controller and throttle source
 
 | Item | Exact product | Spec that matters, and why this one | Qty | Source and URL | Price seen | Stock and notes |
 |---|---|---|---|---|---|---|
-| U-tube manometer, 0 to 2.5 kPa (10 in of water) | Dwyer 1222 Flex-Tube U-tube, range 10-0-10 in w.c. or 12-0-12 (model numbers in the 1222-xx-W/M family) | Reads both ways from zero; 1 kPa is 102 mm of water. 10 in is 2.5 kPa. Needs a clamp bar and a water fill (A-101 red gauge fluid, A-126) | 1 | https://www.dwyeromega.com/en-us/dwyer-flex-tube-u-tube-manometers-for-pressure-measurement/p/Series-1221-1222-1223 (403) ; Alpha Controls https://usa.alphacontrols.com/products/1221-1222-1223-flex-tube-u-tube-manometer | the Alpha Controls page showed "series starts at $76.10" without a model; no model price seen | ships in 2 to 3 weeks per Alpha Controls. Their page did not list 10 or 12 in ranges: check the configurator. Listings showed 1222 models at $84 to $119. A home-made U-tube from clear tube and a ruler (as in `ROADMAP.md`) is the zero-cost route |
-| Digital manometer, 0 to 2.5 kPa | Dwyer Series 475-1-FM (0 to 19.99 in w.c., about 5 kPa) | Good for 0.6 kPa target; handheld | 1 (optional) | https://www.dwyeromega.com/en-us/handheld-digital-manometer-for-air-gas-pressure-1-inh2o-to-150-psid/Series-475/p/475-1-FM | not seen (403) | listings showed $394.75 (Dwyer) and $492.99 (Zoro). Also 403 at Kele and Zoro. Use the U-tube unless a digital one is wanted for logging |
-| Vane anemometer | Extech AN100 CFM/CMM mini vane thermo-anemometer | 3 % velocity accuracy for the vane, 20-point average airflow, reads CFM directly: matches the 8 CFM target | 1 | https://www.gotopac.com/extech-an100.html | $179.54 special, regular $188.99 (seen) | stock not shown. Listings showed $224 at Hisco, TestEquity, Transcat (not loaded). Kestrel 0810 vane at $101.99 was in a Zoro category listing only. The vane's start speed is not on the pages read; a 5 L/s exhaust through a small duct needs a tube adapter to be read accurately |
-| Optical tachometer | McMaster 1905T22 noncontact tachometer, 2 to 99,999 rpm, +/-0.05 % | Laser plus a strip of reflective tape on the impeller or bell; the range covers 15,000 rpm | 1 | https://www.mcmaster.com/1905T22/ | not seen (page blank) | Alternatives: Extech 461920 (listing showed about $214), Triplett TA150 (about $202), generic units at $20 to $45 (accuracy unknown). **Without a tachometer:** the ESC cannot report rpm to a servo tester. A phone spectrum analyser gives a free cross-check: the impeller has nine blades, so its blade tone is at rpm x 9 / 60 Hz (2,250 Hz at 15,000 rpm); the motor's electrical frequency is rpm x 7 / 60 Hz (1,750 Hz). Not tried here |
+| Single brushless ESC, first choice (ReadyMadeRC) | Hobbywing Skywalker Mini 30A V2 ESC (2S-4S) | Page: 30 A continuous, 40 A burst, 2S to 4S (3 cells fits), 5 V / 3 A BEC, low-voltage cutoff, signal-loss protection. An airplane ESC, which takes a plain servo throttle signal; **the page does not state the 1 to 2 ms pulse range or the firmware**. A servo tester has no supply of its own: the usual arrangement is that the ESC's 5 V BEC powers it through the throttle lead, which is why an ESC with a BEC suits this rig (the tester's page was not read for this; check its instructions) | 1 | https://www.readymaderc.com/products/details/86450-hobbywing-skywalker-mini-30a-v2-esc-2s-4s | $21.99 (seen) | "In Stock" (JSON-LD availability InStock). Low-voltage cutoff may stop the fan early on a nearly empty pack: check it |
+| Single ESC, second candidate (ReadyMadeRC) | STRIX Rocket 30A ESC - XT60, Direct Solder Bullets & JST Tap | Page: 30 A, 2S to 4S, XT60 lead of 10 cm, "Based on the Flycolor 30A Flydragon Lite architecture for flashing and programming". **The page does not state the pulse range or the firmware** | 0 | https://www.readymaderc.com/products/details/strix-rocket-30a-esc-xt60-jst | $14.99 (seen) | "In Stock". Not counted; a spare choice. The shop's other 3S to 6S single ESCs found were Castle Talon 25 A ($59.95) and bigger Hobbywing and TBS units |
+| Single brushless ESC, candidate from the first check | Thobby (Mepsking) F35A 3-6S single ESC, AM32 | 35 A, 3 to 6S, AM32 firmware, auto-detects 1 to 2 ms PWM and DShot up to 1200, 5.8 g, no BEC. Runs at about a tenth of its rating | 0 | https://www.mepsking.shop/thobby-fpv-drones-esc-f35a-3-6s.html | $28.90, marked down from $39.90 (seen) | page says in stock, ships in 48 hours. Origin not stated: probably China, so delivery may take weeks. Its page is the only one that states the PWM range |
+| Single ESC, candidate from the first check | T-Motor F35A 3-6S AM32 single ESC | same class | 0 | https://www.racedayquads.com/products/t-motor-f35a-3-6s-am32-single-esc | not seen (429) | search listings showed it at GetFPV (discontinued page) and Race Day Quads |
+| Servo tester / throttle source | RMRC Servo Tester & Centering Tool | A plain tester sends 1 to 2 ms PWM (the page was not read for this). Use manual mode with the knob at minimum before connecting the supply; auto mode can spin the motor | 1 | https://www.readymaderc.com/products/details/rmrc-servo-tester-centering-tool | $4.99 (seen) | "In Stock". The shop also sells the ToolKitRC ST8 Advanced Servo Tester at $54.64 ("In Stock"), https://www.readymaderc.com/products/details/toolkitrc-st8-advanced-servo-tester . First-check alternative: VXB 3-channel tester, listing showed $39.99 |
+
+Prove that the speed controller accepts the tester's pulses before relying on it: at the bench supply, with a current limit set and no blades fitted.
+
+### Owned, not bought (Step 1)
+
+The builder owns these, so none is on the buy list. The rows show how each is used, so the test method stays readable.
+
+| Item | How it is used |
+|---|---|
+| Bench power supply (was Korad KA3005P, $120.04 seen) | Powers the fan through the speed controller. Set 12 V and a 3 A limit first: a stalled fan will not damage the ESC or the motor. Run from 12.6 V down to 9 V to find the voltage at which the motor stops holding 15,000 rpm. A linear supply can be pushed up by a motor braking into it: add a diode or a battery in parallel if throttle is cut fast |
+| Inline watt meter (was Adafruit 3624, $24.95 seen) | Not bought. The bench supply shows volts and amps; watts are the product. Adafruit 3624 or 3626 remain the product candidates if a watt-hour reading is wanted |
+| Anemometer (was Extech AN100, $179.54 seen) | Airflow at the exhaust, against the 8 CFM target. A 5 L/s exhaust through a small duct needs a tube adapter to be read accurately |
+| Oscilloscope, as the tachometer (was McMaster 1905T22, not seen) | Not bought. Clip it on one phase wire of the fan motor: it reads the electrical frequency. These motors are 12N14P (7 pole pairs), so rpm = frequency x 60 / 7, and 15,000 rpm is 1,750 Hz. Cross-check with the blade tone: the impeller has nine blades, so its tone is at rpm x 9 / 60 Hz (2,250 Hz at 15,000 rpm), which a phone spectrum analyser can show. Not tried here |
+| 3-cell pack with protection (was TalentCell YB1203000, price not seen) | Not bought. The bench supply stands in for the pack in this step |
+| Manometer, by a U-tube of clear hose | The builder did not say they own one, and none is bought. A U-tube of clear hose with water and a ruler reads it: 0.6 kPa is 61 mm of water, and 1 mm of water is 9.8 Pa. The product candidates stay as options only: Dwyer 1222 Flex-Tube U-tube (Alpha Controls page: "series starts at $76.10", no model price seen; listings $84 to $119) and Dwyer 475-1-FM digital (page gave 403; listings $394.75 and $492.99) |
 
 ### Step 1 total (seen prices only)
 
 | Line | Amount |
 |---|---|
-| Scorpion MII-2204-2300kv x 2 | $22.50 |
-| EMAX ECO II 2207 1900 KV x 1 | $12.99 |
-| Mepsking F35A ESC x 1 | $28.90 |
-| Korad KA3005P bench supply | $120.04 |
-| Adafruit 3624 power meter | $24.95 |
-| Extech AN100 anemometer | $179.54 |
-| **Step 1 total, seen** | **$388.92** |
+| EMAX ECO II 2207 1900 KV x 2 | $25.98 |
+| Hobbywing Skywalker Mini 30A V2 ESC x 1 | $21.99 |
+| RMRC Servo Tester x 1 | $4.99 |
+| **Step 1 total, seen** | **$52.96** |
 
-Not in the total: servo tester (about $40 by listing), TalentCell pack, manometer (from $76.10 by listing), tachometer, T-Motor ESC, steel for Step 0 not counted here. Realistic step 1 spend with those is about $550 to $700.
+Not in the total: the optional Scorpion pair ($22.50), the Strix and Mepsking speed controllers, any manometer product. The bench supply, anemometer, oscilloscope and the rest are owned.
 
 ---
 
@@ -165,10 +210,10 @@ Not in the total: servo tester (about $40 by listing), TalentCell pack, manomete
 
 | Item | Exact product | Spec that matters | Qty | Source and URL | Price seen | Stock and notes |
 |---|---|---|---|---|---|---|
-| Drive motor with encoder, 12 V, about 100 rpm | Pololu #5224, 298:1 Micro Metal Gearmotor HPCB 12V with 12 CPR encoder, **back connector** | 110 rpm no-load at 12 V, 80 mA free-run; **stall 0.75 A** (extrapolated; Pololu warns stalling can damage the gearbox); stall torque 3.3 kg cm; 10 x 12 mm gearbox, 3 mm D shaft 9 mm long; encoder 12 CPR (both edges, both channels) at the motor shaft, so about 3,576 counts per output turn; **encoder supply 2.7 to 18 V**; hall effect. Size 10 x 12 x 32 mm (25 mm without the encoder, so the encoder adds about 7 mm) | 3 (2 plus a spare) | https://www.pololu.com/product/5224 | $32.45 each (seen) | no stock count; backorder allowed; "active and preferred". Side-connector twin #5225, same price: https://www.pololu.com/product/5225 |
-| Brush roll motor, 12 V, 300 to 500 rpm, no encoder | Pololu #3040, 75:1 Micro Metal Gearmotor HPCB 12V | 450 rpm no-load at 12 V, 80 mA; stall 0.75 A; 3 mm D shaft 9 mm; terminals are 2 mm wide, 6 mm apart (other versions 1.5 mm, 7 mm) | 2 (one spare) | https://www.pololu.com/product/3040 | $26.45 each (seen) | no stock count; backorder allowed. A 100:1 330 rpm version is #3041 if 450 rpm is too fast for the roll |
-| 6-pin lead for each drive motor | Pololu #4766, 6-pin female-female JST SH-style cable, 16 cm, 28 AWG | rated 1 A, 50 V | 3 | https://www.pololu.com/product/4766 | $3.61 each (seen) | single-ended 30 cm #4763 ($3.00, https://www.pololu.com/product/4763) if the other end is to be soldered |
-| Breakout to take the lead to 0.1 in pins | Pololu #4770, 6-pin male top-entry JST SH-style breakout | 0.1 in through holes, 1 A | 3 | https://www.pololu.com/product/4770 | $1.49 each (seen) | labels are on the board's silkscreen only |
+| Drive motor with encoder, 12 V, about 100 rpm | Pololu #5224, 298:1 Micro Metal Gearmotor HPCB 12V with 12 CPR encoder, **back connector** | 110 rpm no-load at 12 V, 80 mA free-run; **stall 0.75 A** (extrapolated; Pololu warns stalling can damage the gearbox); stall torque 3.3 kg cm; 10 x 12 mm gearbox, 3 mm D shaft 9 mm long; encoder 12 CPR (both edges, both channels) at the motor shaft, so about 3,576 counts per output turn; **encoder supply 2.7 to 18 V**; hall effect. Size 10 x 12 x 32 mm (25 mm without the encoder, so the encoder adds about 7 mm) | 3 (2 plus a spare) | https://www.pololu.com/product/5224 | $32.45 each (seen) | 21 in stock (page data, 2026-12-03); "active and preferred". Side-connector twin #5225, same price, 74 in stock: https://www.pololu.com/product/5225 . The pages name "DigiKey Marketplace (ships from the USA, direct from Pololu)" as a distributor |
+| Brush roll motor, 12 V, 300 to 500 rpm, no encoder | Pololu #3040, 75:1 Micro Metal Gearmotor HPCB 12V | 450 rpm no-load at 12 V, 80 mA; stall 0.75 A; 3 mm D shaft 9 mm; terminals are 2 mm wide, 6 mm apart (other versions 1.5 mm, 7 mm) | 2 (one spare) | https://www.pololu.com/product/3040 | $26.45 each (seen) | 119 in stock. A 100:1 330 rpm version is #3041 ($26.45, 213 in stock) if 450 rpm is too fast for the roll |
+| 6-pin lead for each drive motor | Pololu #4766, 6-pin female-female JST SH-style cable, 16 cm, 28 AWG | rated 1 A, 50 V | 3 | https://www.pololu.com/product/4766 | $3.61 each (seen) | 279 in stock. Single-ended 30 cm #4763 ($3.00, https://www.pololu.com/product/4763) if the other end is to be soldered |
+| Breakout to take the lead to 0.1 in pins | Pololu #4770, 6-pin male top-entry JST SH-style breakout | 0.1 in through holes, 1 A | 3 | https://www.pololu.com/product/4770 | $1.49 each (seen) | 301 in stock. Labels are on the board's silkscreen only |
 
 **Lead wire order (all Pololu 6-pin motor/encoder products, page-stated):** pin 1 green, encoder GND; pin 2 white, encoder channel B; pin 3 yellow, encoder channel A; pin 4 blue, encoder Vcc (2.7 to 18 V); pin 5 black, motor M2; pin 6 red, motor M1 (+). The cable pages give this map once for both ends, which means the lead is straight (pin 1 to pin 1), but no page uses the word. Check with a meter. Pololu also sells a "standard colour" version (black on pin 1): items 5540 to 5547, not priced here.
 
@@ -178,9 +223,11 @@ Not in the total: servo tester (about $40 by listing), TalentCell pack, manomete
 
 ### Controller and drivers
 
+Digi-Key and Mouser pages (the Nucleo, the Keystone 3549-2 fuse holder, the fuses) could not be read on the second check (403 and a bot wall). Every figure for those parts in this file is from the first check.
+
 | Item | Exact product | Spec that matters | Qty | Source and URL | Price seen | Stock and notes |
 |---|---|---|---|---|---|---|
-| Supervisor board | ST NUCLEO-G0B1RE (STM32G0B1RET6, Nucleo-64) | the same microcontroller as the main board | 1 | https://www.digikey.com/en/products/detail/stmicroelectronics/NUCLEO-G0B1RE/13693669 | $20.13 (seen, bulk packaging) | **377 in stock but a 99-week standard lead time shown**, plus a purchase limit per 30 days. ST's own store page (https://estore.st.com/en/nucleo-g0b1re-cpn.html) loaded only its menus: price not seen. Mouser was not found in the search |
+| Supervisor board | ST NUCLEO-G0B1RE (STM32G0B1RET6, Nucleo-64) | the same microcontroller as the main board | 1 | https://www.digikey.com/en/products/detail/stmicroelectronics/NUCLEO-G0B1RE/13693669 | $20.13 (seen, bulk packaging) | **377 in stock but a 99-week standard lead time shown**, plus a purchase limit per 30 days (first check; the Digi-Key and Mouser pages could not be read on the second check, see below). ST's own store page (https://estore.st.com/en/nucleo-g0b1re-cpn.html) loaded only its menus: price not seen. Mouser was not found in the search |
 | Brushed motor driver carrier, closest sold part | Pololu #4036, DRV8876 Single Brushed DC Motor Driver Carrier | 4.5 to 37 V; 1.3 A continuous; current limit set by the VREF voltage and the CS resistor, **default about 2 A** with 5 V on SLEEP; CS output about 2.5 V/A; FAULT output (open-drain, needs a pull-up); PMODE pin selects PH/EN (default) or IN/IN; SLEEP low puts it asleep, outputs high impedance; reverse-polarity protection on the carrier; 0.6 x 0.7 in | 4 (three plus a spare) | https://www.pololu.com/product/4036 | $8.15 each (seen; $7.50 at 5) | no stock count; backorder allowed |
 | Alternative carrier | Pololu #4035, DRV8874 | 2.1 A continuous; limit about 4.4 A by default (the Features list said 3.5 A: the page contradicts itself); CS about 1.1 V/A | 0 | https://www.pololu.com/product/4035 | $11.94 (seen) | too much current for 0.75 A stall unless the limit is lowered; the DRV8876 is the better fit |
 | Pack monitor | Adafruit #5832 INA228 breakout | STEMMA QT / Qwiic, 85 V, 20-bit, **integrated 15 milliohm shunt, up to 10 A (high-current mode) or 2.75 A continuous** | 1 | https://www.adafruit.com/product/5832 | $14.95 (seen) | in stock. I2C address options not on the page. The fan branch (about 1.5 to 2 A) fits, but a stalled fan or three motors together could pass 2.75 A |
@@ -199,8 +246,8 @@ Not in the total: servo tester (about $40 by listing), TalentCell pack, manomete
 | Item | Exact product | Spec | Qty | Source and URL | Price seen | Stock and notes |
 |---|---|---|---|---|---|---|
 | Hook-up wire | Adafruit #1311, 22 AWG solid core, 6 x 25 ft | solid wire is good on a bench and poor on a moving robot; use the stranded jumpers below for anything that flexes | 1 | https://www.adafruit.com/product/1311 | $15.95 (seen) | in stock |
-| Jumper leads, male-male | Pololu #1730, premium jumper wire 10-pack, 6 in, 26 AWG stranded | black; other colours #1731, #1734 to #1739 | 2 | https://www.pololu.com/product/1730 | $5.95 each (seen) | no stock count; the page offers a stock notification, so it may be out of stock |
-| Jumper leads, male-female | Pololu #1720, 10-pack, 6 in | for Nucleo header pins to carriers | 2 | https://www.pololu.com/product/1720 | $5.95 each (seen) | backorder allowed. Adafruit #758 male-male (40 x 6 in, $3.95) is **out of stock** |
+| Jumper leads, male-male | Pololu #1730, premium jumper wire 10-pack, 6 in, 26 AWG stranded | black; other colours #1731, #1734 to #1739 | 1 | https://www.pololu.com/product/1730 | $5.95 each (seen) | no stock count; the page offers a stock notification, so it may be out of stock |
+| Jumper leads, male-female | Pololu #1720, 10-pack, 6 in | for Nucleo header pins to carriers | 1 | https://www.pololu.com/product/1720 | $5.95 each (seen) | backorder allowed. Adafruit #758 male-male (40 x 6 in, $3.95) is **out of stock** |
 | Connectors for the motor leads | the Pololu leads and breakouts above | the encoder motors need no crimping. The brush motor's two terminals are soldered; for a plug use a JST PH 2-pin (the thermistor connector family in `SPEC.md`) | 1 set | (see Step 3 for JST SH crimp parts, search only) | not seen | Pololu's connector category lists no crimp housings or contacts |
 
 ### Step 2 total (seen prices only)
@@ -286,16 +333,29 @@ Two notes added after the list was researched:
 
 ### Cells and joining
 
+The builder owns a spot welder. The pack uses bare flat-top cells of the primary type, welded with pure nickel strip by the builder. No tabbed cells, holders or welder are bought.
+
 | Item | Exact product | Spec that matters | Qty | Source and URL | Price seen | Stock and notes |
 |---|---|---|---|---|---|---|
-| 18650 cell, primary | Samsung INR18650-35E, flat top, unprotected | page: 3,500 mAh (min 3,350), 8 A continuous | 4 (three plus a spare) | https://www.18650batterystore.com/products/samsung-35e-18650-3500mah-8a-battery | $7.45 each at 1; $5.50 each from 10 (seen) | in stock, ships in about 1 business day. No tab option on the page |
+| 18650 cell, primary | Samsung INR18650-35E, flat top, unprotected | page: 3,500 mAh (min 3,350), 8 A continuous | 4 (three plus a spare) | https://www.18650batterystore.com/products/samsung-35e-18650-3500mah-8a-battery | $7.45 each at 1; $5.50 each from 10 (first check) | second check: not seen (403 by curl, 429 by the fetch tool). First check: in stock, ships in about 1 business day |
+| Pure nickel strip, 0.15 x 8 mm | 18650BatteryStore pre-cut pack of 200, 99.7 % pure | 0.1, 0.15 or 0.2 mm; 5 or 8 mm | 1 | https://www.18650batterystore.com/products/pure-nickel-strip-tabs-pre-cut-pack-of-200 | not seen (403, then 429) | first-check listing showed rolls from $6.79. Pure nickel only: nickel-plated steel strip is not wanted |
 | 18650 cell, second | Panasonic NCR18650B 3,400 mAh, flat top, unprotected | about 4.9 A continuous (sellers say 4.8 to 6.8) | 0 | https://www.illumn.com/18650-panasonic-3400mah-ncr18650b-flat-top.html | not seen (403) | listing showed $7.99 in stock. 18650BatteryStore and Orbtronic listings showed it sold out |
-| Cells with tabs already welded | Only Batteries Molicel P28A INR18650-P28A, 2,800 mAh, welded tabs both ends | 35 A max; **2.8 Ah, below the design's 3.0 Ah floor** | 3 | 3-pack: https://onlybatteries.com/3-pack-molicel-p28a-18650-3-6-volt-lithium-ion-batteries-2800mah-w-tabs ; single: https://onlybatteries.com/molicel-p28a-18650-3-6-volt-lithium-ion-battery-2800mah-w-tabs | $37.69 for the 3-pack; $14.69 single (seen) | the page says "not available at the moment" while its data says in stock: conflicting. Also SparkFun PRT-13189, 2,600 mAh with solder tab, 1C max (about 2.6 A), $10.54 (seen), in stock: https://www.sparkfun.com/lithium-ion-battery-18650-cell-2600mah-solder-tab.html |
-| Spot welder (if the builder buys one) | VEVOR 11.6 kW capacitor battery spot welder, welding pen and fixed head (model 801B per page) | 0.1 to 0.15 mm nickel; the page was inconsistent on whether it is made for 18650 cells | 1 (optional) | https://www.vevor.com/spot-welder-c_45240/vevor-battery-spot-welder-11-6kw-capacitor-energy-storage-pulse-spot-welder-welding-pen-fixed-head-at-mt-modes-116j-energy-1-99t-adjustable-2-x-3000f-supercapacitors-support-foot-pedal-control-p_010406400655 | $189.90 ($164.99 member) (seen) | in stock. Sunkko 709A and Malectrics: no US page with a price |
-| Pure nickel strip, 0.15 x 8 mm | 18650BatteryStore pre-cut pack of 200, 99.7 % pure | 0.1, 0.15 or 0.2 mm; 5 or 8 mm | 1 | https://www.18650batterystore.com/products/pure-nickel-strip-tabs-pre-cut-pack-of-200 | not seen (429) | listing showed rolls from $6.79 |
-| Holder (weak option, no welder) | Keystone 1042 single 18650 holder, Digi-Key 36-1042-ND | SMT tabs, open | 3 | https://www.digikey.com/en/products/detail/keystone-electronics/1042/2745668 | $5.99 each (seen) | 6,280 in stock. **Drawback:** spring contact resistance, intermittent under vibration, SMT tabs are poor for a 3 A to 15 A lead. A bench test only |
 
-**What a builder without a spot welder can do:** (1) buy the tabbed P28A and accept 2.8 Ah (about 20 % less run time than the 3.5 Ah target); (2) buy plain cells and have a local battery shop or maker space weld the nickel tabs; (3) buy the VEVOR welder (about $190, and learn on scrap cells); (4) for bench tests only, use holders and re-check contact resistance.
+### Owned, not bought (Step 4)
+
+| Item | How it is used |
+|---|---|
+| Spot welder (was VEVOR 11.6 kW, $189.90 seen) | Welds the pure nickel strip to the bare cells. Learn on scrap cells first |
+| Crimp tools and connector kits | Used for the pack leads and the JST SH leads, so no tool is bought for them |
+| Bench power supply | First charge and discharge tests (set 12.6 V and a 1.0 A limit, attended, in the bag), in place of the charger board |
+| Optional 3-cell pack (TalentCell, Step 1) | Not bought |
+
+### Alternatives not needed
+
+| Item | Exact product | Notes |
+|---|---|---|
+| Cells with tabs already welded | Only Batteries Molicel P28A INR18650-P28A, 2,800 mAh, welded tabs both ends; $37.69 for the 3-pack, $14.69 single (first check) | 2.8 Ah, below the design's 3.0 Ah floor; the page said "not available at the moment" while its data said in stock. SparkFun PRT-13189, 2,600 mAh with solder tab, 1C max, $10.54, https://www.sparkfun.com/lithium-ion-battery-18650-cell-2600mah-solder-tab.html |
+| Holder | Keystone 1042 single 18650 holder, Digi-Key 36-1042-ND, $5.99 each (first check) | spring contact resistance, SMT tabs poor for 3 A to 15 A leads. A bench test only |
 
 ### Charger, protector, sensing and wiring
 
@@ -322,7 +382,7 @@ Base (what the plan needs, without the optional items):
 
 | Line | Amount |
 |---|---|
-| 4 x Samsung 35E | $29.80 |
+| 4 x Samsung 35E (first-check price) | $29.80 |
 | BQ25798EVM | $199.20 |
 | 3 x NTC | $1.83 |
 | 2 x XT30 pair | $3.80 |
@@ -331,29 +391,29 @@ Base (what the plan needs, without the optional items):
 | 2 x fuse holder | $8.28 |
 | **Step 4 base total, seen** | **$257.96** |
 
-Optional and not in the base: BQ77915EVM-014 $211.15; VEVOR spot welder $189.90; 3 holders $17.97; tabbed Molicel 3-pack $37.69 instead of the Samsung cells. Not seen: nickel strip, charging bag, generic BMS.
+Optional and not in the base: BQ77915EVM-014 $211.15. Not seen: nickel strip, charging bag, generic BMS. The spot welder is owned; the tabbed Molicel cells and the holders are alternatives not needed.
 
 ---
 
 ## Overall total (seen prices only)
 
-| Step | Seen total |
-|---|---|
-| 0. Fits | $53.49 |
-| 1. Suction rig | $388.92 |
-| 2. Rolling chassis | $261.08 |
-| 3. Sensing | $195.30 |
-| 4. Power (base) | $257.96 |
-| **All steps** | **$1,156.75** |
-| All steps without the charger evaluation module (see Step 4) | $957.55 |
+| Step | Seen total | Sum |
+|---|---|---|
+| 0. Fits | $53.49 | |
+| 1. Suction rig | $52.96 | $25.98 + $21.99 + $4.99 |
+| 2. Rolling chassis | $261.08 | |
+| 3. Sensing | $195.30 | |
+| 4. Power (base) | $257.96 | |
+| **All steps** | **$820.79** | $53.49 + $52.96 + $261.08 + $195.30 + $257.96 |
+| All steps without the charger evaluation module (see Step 4) | $621.59 | $820.79 - $199.20 |
 
-Add for the optional protector EVM and the spot welder: $401.05, giving $1,557.80. The overall figure is a lower bound: lines marked "not seen" (screws, magnets, pins, rod, foam, TPU, servo tester, TalentCell pack, manometer, tachometer, PAA5100JE, nickel strip, charging bag, generic BMS) are missing, probably another $250 to $450 in total. Shipping and tax are not counted.
+Add for the optional protector EVM: $211.15, giving $1,031.94. The overall figure is a lower bound: lines marked "not seen" (screws, magnets, pins, rod, foam, TPU, PAA5100JE, nickel strip, charging bag, generic BMS) are missing, and what they add was not estimated. Not in it because the builder owns them: bench supplies, anemometer, oscilloscopes, spot welder, hot-air station, crimp tools and connector kits. Shipping and tax are not counted. The optional Scorpion pair ($22.50) is not in it either.
 
-Lead-time warnings from the pages: Nucleo G0B1RE 99 weeks (377 in stock now), BQ25798EVM 12 weeks (75 in stock), BQ77915EVM 12 weeks (3 in stock), KA3005P 17 weeks restocking (101 in stock), XIAO ESP32S3 Sense (Mouser none in stock), iFlight XING2 backorder to December 2026, Digi-Key lead times of 9 to 26 weeks on the cheap parts that are in stock now. Order from stock, soon.
+Lead-time warnings from the pages: Nucleo G0B1RE 99 weeks (377 in stock now), BQ25798EVM 12 weeks (75 in stock), BQ77915EVM 12 weeks (3 in stock), XIAO ESP32S3 Sense (Mouser none in stock), iFlight XING2 backorder to December 2026, Digi-Key lead times of 9 to 26 weeks on the cheap parts that are in stock now. Order from stock, soon.
 
 ## Pages that would not load or showed no price
 
-- 403: Zoro (all pages), B&H, Dwyer/DwyerOmega, Kele, GetFPV, Hobbyking, Microcenter, K&J Magnetics, Accu-Components, Bolt Depot, Hisco (blank), Newegg, Illumn, Powerwerx.
+- 403: Digi-Key and Mouser (second check: the Keystone 3549-2, fuses and Nucleo; first-check figures kept), 18650BatteryStore (curl; the fetch tool got 429), Zoro (all pages), B&H, Dwyer/DwyerOmega, Kele, GetFPV, Hobbyking, Microcenter, K&J Magnetics, Accu-Components, Bolt Depot, Hisco (blank), Newegg, Illumn, Powerwerx.
 - 429: Polymaker shop, Pimoroni (both URLs), Race Day Quads, DefianceRC, KDE Direct product page (second try), 18650BatteryStore (Molicel and nickel strip), CNC Kitchen M3 x 5.7 page, Battery Junction, IMR Batteries.
 - 503: Amazon (O1 rod, Zeee bag).
 - Blank or without prices: supermagnete.us, McMaster category pages and product pages (placeholder price), Walmart (human check), ST eStore, TalentCell page (no price), Mouser (timeouts for the DRV5032, XIAO and NTC).

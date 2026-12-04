@@ -259,7 +259,7 @@ boss, pad or insert hole lies in it.
 
 Disc R `R_UP`, Z 73.5…75.5. Countersunk holes from the top at the eight points of
 `lid_bosses()`. Fan-motor pattern about the axis: countersunk holes from the top at
-(±8, 0) and (0, ±9.5) from the axis, and a plain hole dia 7 on the axis. (These four take
+(±`FANMOTOR_M3_X`/2, 0) and (0, ±`FANMOTOR_M3_Y`/2), that is (±8, 0) and (0, ±8), from the axis, and a plain hole dia 7 on the axis. (These four take
 M3 × 5 countersunk screws: the motor's threads are shallow.)
 
 ## Impeller — body `Impeller`, prints back plate down (its top face), supports inside the cup only

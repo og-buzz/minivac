@@ -64,7 +64,7 @@ test before committing; the diameter is one number, `INSERT_D`, in `cad/layout.p
 |---|---|---|
 | N20 gearmotor, 12 V winding, about 100 rpm, with magnetic encoder | 2 | drive wheels. Encoder no more than 9 mm long behind the motor, with soldered leads or a top-entry connector (there is no room for a rear plug) |
 | N20 gearmotor, 12 V winding, 300…500 rpm, no encoder | 1 | brush roll |
-| Brushless outrunner, 22xx size: 28 mm can, 16 × 19 mm M3 mounting pattern, M5 threaded shaft, about 1,700…1,900 rpm per volt | 1 | suction fan. Trim the threaded shaft to 8 mm. Its nut clamps the impeller |
+| EMAX ECO II 2207 1900 KV brushless outrunner: 27.5 mm can, 16 x 16 mm M3 mounting pattern, M5 threaded shaft | 1 | suction fan, the motor for the first build. Whether 1,900 KV or about 2,300 to 2,400 KV is right is settled by the suction rig. Trim the threaded shaft to 8 mm. Its nut clamps the impeller |
 
 ## Battery
 
