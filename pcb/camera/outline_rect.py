@@ -12,7 +12,7 @@ Loads layouts/default/default.kicad_pcb (made by `ato build`) and
   * places the two mounting holes (h1, h2), locks them and hides their references.
 Everything else (footprints, tracks, zones) is left alone. Re-running changes nothing.
 
-Order of use:  ato build  ->  python3 outline_rect.py  ->  python3 place_new.py [--repark]  ->  python3 readback.py
+Order of use:  ato build  ->  python3 outline_rect.py  ->  python3 layout_camera.py all  ->  python3 readback.py
 """
 import os
 
@@ -27,7 +27,8 @@ W, H = 30.0, 26.0         # rectangle: the module is 20.955 x 17.78; its USB end
 USB_SHELL = 1.8           # the USB-C shell protrudes 1.80 mm beyond the module's edge (Seeed datasheet Table 7-5):
                           # the module's edge is set back by this, so the shell is flush with the board edge
 BOTTOM_MARGIN = 1.3       # module body (its pad column 1..7 side) to the bottom edge: the pads stick out 0.54 mm and DRC wants 0.5 mm of clearance
-HOLES = {"h1": (3.5, 2.5), "h2": (27.0, 2.5)}    # centres from the corner; clear of the module and of the antenna-cable corner
+HOLES = {"h1": (3.5, 2.5), "h2": (26.6, 12.0)}   # centres from the corner. h1 in the top-left corner; h2 at the right edge, between the light
+                          # connector J2 (top-right corner, see layout_camera.py) and the module's 5 mm antenna-cable circle
 # Module footprint (parts/XIAO-ESP32-S3-Sense-SMD.kicad_mod): origin at the pad-1 column, USB edge at local y = -21.037,
 # antenna end at local y = -0.082, body x 0 .. 17.78. Rotated 90 degrees (KiCad: counter-clockwise on screen) the USB edge points to -x
 # and the pad column 1..7 (with the U.FL connector) is at the bottom.

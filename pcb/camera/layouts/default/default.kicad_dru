@@ -1,0 +1,20 @@
+(version 1)
+# Custom design rules for the camera board, written by layout_camera.py (edit DRU_TEXT there, not here).
+# Source: JLCPCB "PCB Capabilities" page, 2-layer, 1 oz (see ../pack/README.md "Design rules"); values with margin.
+
+(rule "plated hole annular ring 0.2 mm"
+    (constraint annular_width (min 0.2mm))
+    (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'"))
+
+(rule "via annular ring 0.15 mm"
+    (constraint annular_width (min 0.15mm))
+    (condition "A.Type == 'Via'"))
+
+(rule "non-plated holes 0.5 mm or more"
+    (constraint hole_size (min 0.5mm))
+    (condition "A.Type == 'Pad' && A.Pad_Type == 'NPTH, mechanical'"))
+
+(rule "silkscreen 0.15 mm from pads"
+    (layer outer)
+    (constraint silk_clearance (min 0.15mm))
+    (condition "B.Type == 'Pad'"))
