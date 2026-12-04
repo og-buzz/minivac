@@ -128,7 +128,7 @@ the non-plated drill file with their maps, the job file), `main-gerber.zip` (the
 1. PCB: upload `fab/main-gerber.zip`. 6 layers, 1.6 mm, FR-4, ENIG, 1 oz outer / 0.5 oz inner, no stackup chosen (JLCPCB's
    "No requirement" build, `NOTES.md` "Layout, stage 4"; check that the order form shows those layer thicknesses), layer order from
    the file names: F_Cu (1), In1_Cu (2, ground), In2_Cu (3), In3_Cu (4), In4_Cu (5, ground with the VMOT and VBUS strips), B_Cu (6).
-   **Vias: filled and capped** (the option the order form offers for via-in-pad; "epoxy filled and capped" or its present name), not
+   **Vias: filled and capped** (whatever the order form calls its option for vias in pads; its name there was not looked up), not
    merely tented: 126 vias sit on pads, listed below.
    The drill files and the coordinates use the robot's origin (X = 0, Y = 0),
    which lies outside the board; the Gerbers and the placement file use the same origin.
