@@ -5,7 +5,7 @@ battery protector, so the pack is protected by itself, lead included. It is writ
 48 footprints, 29 nets: the protector block (`protector.ato`, TI BQ7791501, two CSD17581Q5A, 4 mohm sense resistor, cell filters, balancing),
 a holder (XF1) for a 15 A mini blade fuse in the positive output, eight solder pads and six test pads, and two M3 holes. No microcontroller, no thermistor connector
 (the thermistor goes straight to the main board).
-The board is laid out and routed (2026-12-03): every part placed, all copper drawn by `layout_pack.py`, DRC clean, manufacturing files in `fab/`.
+The board is laid out and routed (2026-12-03; review fixes and 2 oz copper 2026-12-05): every part placed, all copper drawn by `layout_pack.py`, DRC clean, manufacturing files in `fab/`.
 
 Pictures: `layout_top.png` (top copper, top silkscreen, outline), `layout_bottom.png` (bottom copper, seen from the top, not mirrored),
 `layout_3d.png` (KiCad's 3D view of the bare board: the part models are not in the repository). The grey lines in the two flat pictures
@@ -16,13 +16,13 @@ Pictures: `layout_top.png` (top copper, top silkscreen, outline), `layout_bottom
 - **Size:** 56.5 x 22.3 mm, 1 mm corner radius (1259 mm2), a plain rectangle. The robot's body has no place for it yet; the size is what the parts and the
   copper need, long and narrow to sit between the cells. Numbers in `outline_rect.py` (`W`, `H`, `HOLES`); `layout_pack.py` checks them.
   The 46 x 24 mm rectangle before was too small once the fuse holder came in.
-- **Stack:** 2 layers, FR-4 1.6 mm, 1 oz copper (35 um) on both sides; see "Current" for why 1 oz. All surface-mount parts on the top side.
+- **Stack:** 2 layers, FR-4 1.6 mm, **2 oz outer copper (70 um)** on both sides; see "Current". All surface-mount parts on the top side.
   Through-hole: the eight wire pads and the fuse holder.
 - **Holes:** h1 and h2, M3 (3.2 mm, not plated), at 4.2 / 11.0 mm and 52.95 / 11.0 mm from the top-left corner, between the two power wires of each end.
   No copper within 3.2 mm of a hole centre (rule areas), so a screw head up to 6.4 mm does not touch copper.
 - **Where things are** (left to right; "top edge" is the edge with the sense pads):
   left end: `B+` (top corner) and `B-` (bottom corner), test pads `P+` and `P-`, hole h1 between them;
-  along the top edge, left part: `S-`, `C1`, `C2`, `S+` in that order from the left, each with its 100 ohm input resistor right below it;
+  along the top edge, left part: `S-`, `C1`, `C2`, `S+` in that order from the left (pads 1.35 mm from the edge), each with its 100 ohm input resistor right below it;
   middle: the cell-input capacitors, U1 (BQ7791501), its supply and configuration parts; below them the current path
   sense resistor R14, MOSFET Q2 (DSG), MOSFET Q1 (CHG) along the bottom edge, gate parts between U1 and the MOSFETs, gate test pads `GD` (left) and `GC` (right);
   right part: the fuse holder XF1 against the top edge, the fuse's space in front of it down to the bottom edge;
@@ -30,7 +30,7 @@ Pictures: `layout_top.png` (top copper, top silkscreen, outline), `layout_bottom
 - **Test pads** (1.5 mm square, top side, labelled): `P+` = `PACK+`, `P-` = `PACK-`, `O+` = `OUT+`, `O-` = `OUT-`, `GD` = `PROT_DSG_G` (Q2 gate),
   `GC` = `PROT_CHG_G` (Q1 gate). None is under the holder or the fuse; all can be reached with a probe.
 - **Copper:** power by zones on both layers (see "Current"); signals 0.25 mm, supply, gate and sense lines 0.3 mm; vias 0.6 / 0.3 mm, stitching vias 0.8 / 0.4 mm,
-  all tented. Through-hole power pads connect to the zones by thermal spokes (1.2 mm wide, 0.5 mm gap) because they are soldered by hand.
+  all tented (2 oz: signal vias 0.75 / 0.2 mm, power vias 0.85 / 0.3 mm, see "Design rules"). Through-hole power pads connect to the zones by thermal spokes (1.2 mm wide, 1.6 mm on the `PACK+` zones, 0.5 mm gap) because they are soldered by hand.
 - **Labels on the silkscreen:** the eight wire-pad names, the six test-pad names, U1 and XF1. The other references are hidden (no room); the placement table
   in `layout_pack.py` and `netlist.md` give every part's place and nets.
 
@@ -63,16 +63,23 @@ in over the bottom edge and pulled out the same way; nothing else is in its way.
 
 | Pad (silk) | Net | Wire | Goes to |
 |---|---|---|---|
-| `B+` | `PACK+` | 18 AWG, 5 A | top of the cell stack (the + tab of the top cell) |
-| `B-` | `PACK-` | 18 AWG, 5 A | bottom of the cell stack (the - tab of the bottom cell) |
+| `B+` | `PACK+` | 18 AWG | top of the cell stack (the + tab of the top cell) |
+| `B-` | `PACK-` | 18 AWG | bottom of the cell stack (the - tab of the bottom cell) |
 | `S+` | `PACK+_SNS` | thin | its own wire from the + tab of the top cell (no load current) |
 | `C2` | `CELL2` | thin | junction of the top and middle cells |
 | `C1` | `CELL1` | thin | junction of the middle and bottom cells |
 | `S-` | `PACK-_SNS` | thin | its own wire from the - tab of the bottom cell (no load current) |
-| `OUT+` | `OUT+` (`PACK+` after the fuse) | 18 AWG, 5 A | lead to the main board, ends in an XT30 (the XT30 is on the lead) |
-| `OUT-` | `OUT-` (the protector's switched negative = the main board's `GND`) | 18 AWG, 5 A | same lead |
+| `OUT+` | `OUT+` (`PACK+` after the fuse) | 18 AWG | lead to the main board, ends in an XT30 (the XT30 is on the lead) |
+| `OUT-` | `OUT-` (the protector's switched negative = the main board's `GND`) | 18 AWG | same lead |
 
 Sense order is that of a three-cell balance lead, lowest first: `S-`, `C1`, `C2`, `S+`. Check the polarity of the lead's XT30 with a meter before plugging in.
+
+**Order of connecting the cell leads: `S-`, `B-`, `C1`, `C2`, `S+`, then `B+` last.** `S+` goes on no later than `B+`. Why: the protector IC takes its supply from `PACK+` (through R17, which `B+` feeds)
+and enters its customer test mode, with shortened fault delays, if its supply rises more than 8.5 V above the top sense input (`VC5`, fed by `S+`; datasheet 8.5, `VCTM`, and 9.4.1.6); a late `S+` would let that happen.
+Take the leads off in the reverse order.
+
+**Fitting:** put an insulating barrier (polyimide film or fish paper) between the board and the cells: the underside of the board has copper under solder mask only, and the cells' cases and tabs are live.
+Trim the fuse holder's legs flush with the underside of the board after soldering, so that they stand clear of the barrier and the cells.
 Test pads: `PACK+`, `PACK-`, `OUT+`, `OUT-`, and the two MOSFET gates (`PROT_DSG_G`, `PROT_CHG_G`).
 
 Current path. Positive line: `B+` pad, `PACK+`, holder XF1 with the blade fuse (F1 in the text below), `OUT+` pad (nothing else). Negative line: `OUT-` pad, CHG MOSFET Q1, DSG MOSFET Q2,
@@ -121,37 +128,58 @@ temperature rerating curve falling from about 110 % at -40 C to about 80 % at +1
 
 ## Current
 
-Current path. Positive line: `B+` pad, `PACK+` (bottom-layer zone along the top of the board, top-layer zones at both ends of it), holder XF1 with the
+Current path. Positive line: `B+` pad, `PACK+` (the bottom-layer zone from the left end to the holder; top-layer zones at the left end, along the top edge from the `S+` pad to the holder, and at the holder), holder XF1 with the
 fuse, `OUT+` (zones on both layers), `OUT+` pad. Negative line: `OUT-` pad, `OUT-` (zones on both layers under the fuse, joined by 27 vias),
 Q1 (CHG), `PROT_FET_MID` (the two drain pads and a top zone between them), Q2 (DSG), `PROT_SNS_OUT` (a top-layer bridge), sense resistor R14, `PACK-` (top
 zone with a bottom-layer mirror, 4 vias), `B-` pad. The protector's supply (R17, R5) hangs on `PACK+` before the fuse.
 
-Design point 5 A continuous. Fault case 20 A for up to 60 s (the fuse's 135 % row; the protector trips at 18 A after 0.2 s, so 20 A for long means
-the MOSFETs have failed). Narrowest copper section of each power net, from `python3 check_pack.py` (it cuts the net's copper every 0.05 mm along the
-path between the end pads and keeps the smallest total):
+**Currents.** Design point 5 A. The protector does not trip below its first overcurrent threshold: OCD1 is 35 mV across the 4 mohm sense resistor, which `protector.ato` (near line 141) gives as
+"OCD1 35 mV / 4 mohm = 8.75 A (7.0 .. 10.5 A with +-20 %; 6.9 .. 10.6 A with the 1 % resistor)", with a 180 ms delay. So a load of about 7 A, and up to 10.5 A depending on the part, can run
+indefinitely: 5 A is not the worst continuous case, and the copper below is judged at 10.5 A as well. Fault case 20 A for up to 60 s (the fuse's 135 % row; the protector trips at 18 A after 0.2 s, so 20 A for long means the MOSFETs have failed).
 
-| Net | Where | Width top + bottom | Rise at 5 A | Rise at 20 A |
-|---|---|---|---|---|
-| `PACK+` | under the sense wire pads (bottom layer only; the top there carries the cell filters) | 0 + 5.30 = 5.30 mm | 3.4 C | 80 C |
-| `OUT+` | at the OUT+ pad | 4.79 + 4.79 = 9.58 mm | 0.8 C | 20 C |
-| `OUT-` | right of Q1, under the CHG gate parts | 3.44 + 5.10 = 8.54 mm | 1.1 C | 26 C |
-| `PACK-` | at the B- pad (one thermal spoke and the bottom-layer track cut) | 1.99 + 2.00 = 3.99 mm | 3.6 C | 83 C |
-| `PROT_SNS_OUT` | the bridge from R14 pad 2 to the Q2 source pins, 1.4 mm long | 3.35 + 0 mm | 7.3 C | 170 C |
-| `PROT_FET_MID` | between the two drain pad rows, 0.6 mm long | 5.40 + 0 mm | 3.3 C | 78 C |
+**Narrowest section of each power net**, 2 oz copper, from `python3 check_pack.py`. It solves the potential in the net's copper (both layers, vias, plated pads) and takes the shortest equipotential line, which cuts the current's way
+whatever its direction (the earlier check cut only vertically and missed a diagonal neck between the `S+` pad and a notch, 2.36 mm against the 5.30 mm this README claimed; measured the same way on the board as it was, the neck is 1.31 mm).
+The first and last 10 % of the voltage drop (inside the terminal pads and their spokes) are not counted. Temperature rise by IPC-2221, in degrees C above ambient, steady state:
 
-Thermal spokes at the hand-soldered pads (1.2 mm wide, 0.5 mm long): `B+` 3 top + 3 bottom, `B-` 3 top + a 2.0 mm bottom track, `OUT+` and `OUT-` 3 + 3,
-each holder leg 4 + 4 (two legs per clip).
+| Net | Where | Narrowest, top + bottom | Rise at 5 A | 10.5 A | 20 A |
+|---|---|---|---|---|---|
+| `PACK+` | between the `S+` pad and the supply line's via, near (18, 4.4), bottom layer | 0 + 4.23 = 4.23 mm | 1.6 | 8.6 | 37 |
+| `OUT+` | spokes of the `OUT+` pad, near (54, 4) | 1.23 + 1.23 = 2.46 mm | 3.9 | 21 | 90 |
+| `OUT-` | right of Q1, under the CHG gate parts, near (29, 20) | 3.21 + 0 = 3.21 mm | 2.5 | 13.5 | 58 |
+| `PACK-` | at the `B-` pad, near (4, 18) | 2.54 + 0 = 2.54 mm | 3.7 | 19.8 | 86 |
+| `PROT_SNS_OUT` | the bridge from R14 pad 2 to the Q2 source pins, 1.4 mm long (straight cut) | 3.35 + 0 mm | 2.3 | 12.6 | 54 |
+| `PROT_FET_MID` | between the two drain pad rows, 0.6 mm long (straight cut) | 5.40 + 0 mm | 1.1 | 5.7 | 25 |
+
+The same widths in 1 oz copper would give 5.0, 26.8 and 116 C for `PACK+` at 5, 10.5 and 20 A; the 2 oz board runs cooler by a factor of three. `check_pack.py` fails (exit status 1) if `PACK+` is narrower than 4.0 mm
+(8 mm in 1 oz terms; the earlier target was 5 mm for 1 oz copper), `OUT+` 2.0, `OUT-` 3.0, `PACK-` 2.0 mm, or a bridge's straight cut is under its limit (3.0 and 5.0 mm).
+The `PACK+` copper resistance from the `B+` pad to the holder clip, by the same potential solution (0.05 mm grid): 2.57 mohm at 1 oz before the fixes, 2.80 mohm at 1 oz after, so 1.40 mohm at 2 oz now. It rose by 9 %: the strip
+had to keep clear of the pads and the `PACK-` copper, and the path is a little longer.
+
+Where the narrow places are, and why they stay as they are: `PACK+` must pass between the `S+` pad (top edge) and the supply line of U1; the filter capacitor C2/C5's ground via at (9.35, 8.9) sits 5.1 mm
+below the sense pads' keep-out. The OUT+, OUT- and PACK- figures are set by the thermal spokes at the hand-soldered pads and by the part terminals; the spokes are 0.5 mm long, so the formula (for long conductors) overstates them.
+
+**PACK+ route (changed 2026-12-05 after a layout review).** `PACK+` carries the whole load current between `B+` and the fuse holder. It crosses the cell-input filter on the bottom layer, in a strip 4.4 to 5.6 mm wide
+below the sense pads: top edge of the strip 1.0 mm from the `S-`, `C1`, `C2` pads' copper (0.35 mm from `S+`, same voltage), bottom edge 0.3 mm from the one `PACK-` via of the filter (9.35, 8.9) and further from everything else.
+The `PACK-` notch that used to cut into the strip at x 18.6 to 20.3, to reach the ground pad of C1 (the AVDD capacitor), is gone: C1 now sits at (24.9, 4.2) beside the quiet ground zone, and the AVDD line crosses under the
+VDD tracks (R17, C9) on the bottom layer, a 0.3 mm track at y 7.1 between the `PACK+` strip (above) and the quiet ground zone (below). The `S-`, `C1`, `C2` and `S+` pads moved up to 1.35 mm from the edge, and `B+` by 0.1 mm, for the same reason.
+The fuse holder moved 0.5 mm down so that its pads stand 1.0 mm from the top edge.
+
+**Spacing of `PACK+` copper, measured on both layers** (zones, tracks, vias and pads; `check_pack.py` does not measure it, the numbers are from the review's clearance script): board edge 1.00 mm; `S-`, `C1`, `C2` copper (pads and tracks) 1.00 mm;
+`OUT+` 1.00 mm; `OUT-` 1.05 mm; `PACK-` 1.00 mm on the bottom layer except 0.38 mm to the C2/C5 ground via (9.35, 8.9), and 0.77 mm on the top layer between R17's `PACK+` pad and the quiet-ground zone next to C9's pad (two parts 0.8 mm apart);
+the `S+` pad and sense track (same voltage) 0.32 to 0.35 mm.
+
+Thermal spokes at the hand-soldered pads (0.5 mm long): `B+` 2 top + 2 bottom spokes of 1.6 mm (the edge keep-out leaves room for two), `B-` 3 top + a 2.0 mm bottom track, `OUT+` and `OUT-` 3 + 3 of 1.2 mm,
+each holder leg 4 + 4 (two legs per clip; 1.6 mm on the `PACK+` clip).
 
 Formula: IPC-2221, external layers, I = 0.048 x dT^0.44 x A^0.725 (I in A, dT in C, A cross-section in mil2), so dT = (I / (0.048 x A^0.725))^(1/0.44);
-1 oz = 1.378 mil thick; where a neck has copper on both layers the current is split by width and the warmer layer is given.
+2 oz = 2.756 mil thick; where a neck has copper on both layers the current is split by width and the warmer layer is given.
 The formula is for long conductors at steady state. The `PROT_SNS_OUT` and `PROT_FET_MID` sections are bridges 0.6 to 1.4 mm long between the
 part's own terminals (R14's terminals are 3.18 mm wide, each MOSFET has three 0.7 mm source pins), so the parts, not the copper, limit them, and the
-figure overstates the rise. The `PACK+` section is the one long neck (about 5 mm long under the sense pads).
+figure overstates the rise. The `PACK+` section is the one long neck.
 
-**Copper weight: 1 oz.** At the 5 A design point no neck rises more than about 7 C. In the 20 A fault the longest neck (`PACK+`) reaches about 80 C above
-ambient at steady state (105 to 125 C at 25 to 45 C ambient), below the glass temperature of standard FR-4 (about 130 to 140 C) for a one-minute fault; the short bridges' figures are pessimistic, as above. 2 oz copper would cut
-the 20 A figures to about a third (`PACK+` about 26 C), at extra cost; it would also need vias with 0.25 mm annular ring (JLCPCB's figure for 2 oz), so
-0.8 / 0.3 mm instead of 0.6 / 0.3 mm. Not chosen.
+**Copper weight: 2 oz** (decided 2026-12-05; the board is ordered in 2 oz outer copper). At 5 A no neck rises more than about 4 C; at 10.5 A (just under the protector's first threshold, continuous) 21 C at the worst
+(the `OUT+` pad spokes; the figure is pessimistic, see above); in the 20 A fault the longest neck (`PACK+`) reaches about 37 C above ambient at steady state, far below the glass temperature of FR-4 (130 to 140 C).
+2 oz needs the larger track, space and annular-ring figures in "Design rules".
 
 ## Protector layout (TI BQ77915 data sheet SLUSCU0L, section 12)
 
@@ -159,7 +187,7 @@ Rules quoted from 12.1 "Layout Guidelines" and how they are met:
 - "1. Match SRN and SRP traces." The two sense lines leave R14 from the inner edges of its pads, into the 1.27 mm gap between them, and run up side by side
   (0.8 mm apart, 4.4 and 4.7 mm long) to the 100 ohm resistors R13 (SRP) and R12 (SRN), placed right above R14; from there SRP and SRN run side by side,
   0.65 mm apart, to pins 10 and 11, with C7 across them at the pins (Figure 10-8 filter). Total lengths 17.6 mm (SRP) and 15.6 mm (SRN).
-- "2. RIN filters, VDD, AVDD filters, and the CVDD capacitor should be placed close to the device pins." C9 (VDD) and C1 (AVDD) are within 2 mm of pins 1 and 2.
+- "2. RIN filters, VDD, AVDD filters, and the CVDD capacitor should be placed close to the device pins." C9 (VDD) is within 2 mm of pin 1; C1 (AVDD) is 4.7 mm from pin 2 since 2026-12-05 (it had to leave the `PACK+` strip; its supply line is a 0.3 mm track, 5.6 mm long, mostly on the bottom layer; the capacitor is not at the pin, the AVDD pin carries no current but the capacitor's charging).
   The cell-input filters: each 100 ohm resistor sits under its wire pad, its capacitors 3 to 9 mm from the pins, with the four filtered lines nested into
   pins 5 to 8 without crossing (VC5 and VC4 tied to VC3 at the pins). Not as close as the supply capacitors: the sense pads along the edge set the distance.
 - "3. Separate the device ground plane (low current ground) from the high current path. Filter capacitors should reference to the low current ground path or device Vss."
@@ -175,24 +203,30 @@ hangs on a 6.5 mm bottom-layer branch. The DSG gate is driven through 4.7 kohm, 
 
 ## Design rules
 
-Source: JLCPCB "PCB Capabilities" page (jlcpcb.com/capabilities/pcb-capabilities), read 2026-12-03, 2-layer, 1 oz:
-trace width / spacing 0.10 / 0.10 mm; via hole / diameter 0.15 / 0.25 mm; plated-hole annular ring 0.20 mm (0.25 mm recommended, 0.18 mm absolute);
+Source: JLCPCB "PCB Capabilities" page (jlcpcb.com/capabilities/pcb-capabilities), read 2026-12-03 for 1 oz and again 2026-12-05 for the 2 oz rows, and the help article "JLCPCB Copper Weight".
+For 2 oz outer copper on 2 layers: minimum track width and spacing 0.16 / 0.16 mm (6.5 mil) on the capabilities page, 8 mil (0.2032 mm) in the help article (the two disagree; the larger is used);
+annular ring of plated holes and vias "2 oz: 0.254 mm or above" (1 oz: 0.20 mm); via hole 0.15 mm and via diameter 0.25 mm minimum; plated-hole ring otherwise 0.20 mm (0.25 recommended);
 via hole to via hole 0.2 mm, pad hole to pad hole 0.45 mm; copper to a routed edge 0.2 mm; non-plated hole 0.50 mm minimum; silkscreen line 0.15 mm,
 text height 1.0 mm, pad to silkscreen 0.15 mm; solder mask bridge 0.10 mm (green); SMD pad to pad 0.15 mm.
 
-Set on this board, with margin (`layout_pack.py` writes them every run): in `layouts/default/default.kicad_pro` clearance 0.2 mm, track 0.2 mm,
-via 0.6 mm / hole 0.3 mm, via annular ring 0.15 mm, copper to edge 0.3 mm, hole to copper 0.25 mm, hole to hole 0.5 mm, text 1.0 mm high and 0.15 mm thick,
-mask web 0.1 mm; net classes Default (0.2 / 0.25 mm, via 0.6 / 0.3) and Power (the six power nets; 0.2 / 0.5 mm, via 0.8 / 0.4; the clearance stays 0.2 mm because
+What was below the 2 oz limits and was changed (2026-12-05): track width and clearance 0.20 mm (limit 0.2032) now 0.21 mm; vias of 0.6 / 0.3 mm (ring 0.15 mm) and the power vias of 0.8 / 0.4 mm (ring 0.20 mm), limit 0.254 mm:
+signal vias are now 0.75 / 0.2 mm (ring 0.275), power vias 0.85 / 0.3 mm (0.275), one tight via (DSG gate, 18.3 / 16.3) 0.66 / 0.15 mm (0.255). **One via is still below:** the ground via of C2 and C5 at (9.35, 8.875) stays 0.6 / 0.3 mm (ring 0.15):
+it sits between the two capacitors' pads with 0.2 mm to each, and a larger via does not fit. JLCPCB may flag it in its checks; it is the one place to look at when the order is placed (`check_pack.py` lists it). Every other
+figure (track 0.25 mm and wider, copper to edge 0.3 mm, pad holes, solder mask) was already inside the 2 oz limits. Thermal spokes of 1.2 mm and the 0.3 mm zone clearance are above the limits too.
+
+Set on this board, with margin (`layout_pack.py` writes them every run): in `layouts/default/default.kicad_pro` clearance 0.21 mm, track 0.21 mm,
+via 0.6 mm / hole 0.3 mm (smallest used), via annular ring 0.15 mm (smallest used), copper to edge 0.3 mm, hole to copper 0.25 mm, hole to hole 0.5 mm, text 1.0 mm high and 0.15 mm thick,
+mask web 0.1 mm; net classes Default (0.21 / 0.25 mm, via 0.75 / 0.2) and Power (the six power nets; 0.21 / 0.5 mm, via 0.85 / 0.3; the clearance stays 0.21 mm because
 `PACK-` reaches U1 pins that are 0.25 mm from their neighbours). In `layouts/default/default.kicad_dru`: plated-hole annular ring 0.2 mm, via annular ring 0.15 mm,
 non-plated holes 0.5 mm or more, silkscreen 0.15 mm from pads. Power zones keep 0.3 mm from other copper. `kicad-cli pcb drc` reads both files.
 
-DRC (`kicad-cli pcb drc --severity-all layouts/default/default.kicad_pcb`, 2026-12-03): 0 errors, 0 unconnected items, 107 warnings, all `silk_overlap`:
+DRC (`kicad-cli pcb drc --severity-all layouts/default/default.kicad_pcb`, 2026-12-05): 0 errors, 0 unconnected items, 108 warnings, all `silk_overlap`:
 - 106 of them: a footprint's own silk lies closer than 0.15 mm to its own pads (C0603 outlines of C1 to C9, the test pads' squares,
   the two diodes). The footprints are drawn so; JLCPCB clips silk from pads. Left. (KiCad's report names the wrong footprint for many of
   these, see NOTES.md; `python3 check_pack.py` sorts them by footprint.)
-- 1 more: the label `OUT+` of pad W6 touches the holder's right silk edge (the label is a layout item; not moved). `check_pack.py` lists it as silk on silk.
+- 2 more: the label `OUT+` of pad W6 touches the holder's right silk edge (the label is a layout item; not moved; `check_pack.py` lists it twice as silk on silk).
 - Not flagged by KiCad, found by `check_pack.py`: Q1's pin-1 mark is 0.26 mm from the bottom edge (inside the board). Left.
-Fixed during the layout: labels over neighbouring outlines, U1's pin-1 mark over C1, the R14 reference over its pads (hidden), a test-pad label over C8.
+Fixed during the layout: labels over neighbouring outlines, U1's pin-1 mark over C1, the R14 reference over its pads (hidden), a test-pad label over C8, the `GC` label under the holder's new place.
 Part outlines (courtyard where the footprint has one, its outline box otherwise, plus the holder's real body and the fuse's space): no overlaps
 (`layout_pack.py` prints the check); KiCad's own courtyard check: none.
 
@@ -218,7 +252,7 @@ then `inkscape top.svg -o layout_top.png -w 1600 -b white` (bottom: `Edge.Cuts,B
 
 ## How to order (JLCPCB)
 
-- Board: upload `fab/pack-gerber.zip`. 2 layers, FR-4, 1.6 mm, 1 oz outer copper, any surface finish (HASL lead-free is enough), green mask, white silk.
+- Board: upload `fab/pack-gerber.zip`. 2 layers, FR-4, 1.6 mm, **2 oz outer copper**, any surface finish (HASL lead-free is enough), green mask, white silk.
   The board has no reserved place for JLCPCB's order number: take their removal option or let them place it.
 - Assembly (top side): `fab/pack-bom.csv` and `fab/pack-cpl.csv` (31 parts, 15 part numbers). The CPL carries KiCad's rotations unchanged (written 0 to 360);
   JLCPCB's convention differs for some packages. **Check the rotation in JLCPCB's preview** for the polarised parts: U1 (BQ7791501PWR, TSSOP-24, pin 1),
@@ -227,6 +261,12 @@ then `inkscape top.svg -o layout_top.png -w 1600 -b white` (bottom: `Edge.Cuts,B
 - **Not in the assembly files, solder by hand:** the fuse holder XF1 (Keystone 3549-2, LCSC C3206081, through hole; order it with the parts or apart).
   Also by hand: the eight wires (18 AWG for B+, B-, OUT+, OUT-; thin wire for S-, C1, C2, S+) and the fuse, pushed in (15 A mini blade, see above).
 - `fab/gerber/` holds the same files as the zip, for review. The Gerber files carry KiCad's date, so each `fab_pack.py` run changes them a little.
+
+## Before ordering
+
+1. **Order with 2 oz outer copper** (the copper figures above and the rules in "Design rules" are for 2 oz; at 1 oz the narrow places run about three times hotter; the track and space figures and the vias were under JLCPCB's 2 oz limits before 2026-12-05).
+2. Look at JLCPCB's checks of the one via below the 2 oz annular ring (9.35, 8.875, C2/C5 ground, ring 0.15 mm), see "Design rules".
+3. Order the fuse holder (Keystone 3549-2) and the 15 A mini blade fuse separately: they are not in the assembly files.
 
 ## Before first use
 
@@ -253,4 +293,6 @@ Unverified:
 - The parts other than the IC and the MOSFETs were not checked against manufacturer datasheets (value, tolerance and rating are the supplier's description line), except R14's land pattern above.
 - Wire pad footprints are stock KiCad (`SolderWire-1sqmm` for 18 AWG, hole 1.75 mm; `SolderWire-0.15sqmm` for the sense wires, hole 0.7 mm), not checked against the real wire.
 - The temperature figures are IPC-2221 estimates, not measurements. Nothing has been built.
+- The thermistor: the protector's TS input still has the fixed 10 kohm resistor R16 in place of a thermistor (see `protector.ato`, "Thermistor"); no pack temperature cut-off. A 10 kohm NTC (103AT-like) in place of R16 would be a drop-in
+  for the circuit (the IC's thresholds assume 10 kohm and a 103AT with a 10 kohm pull-up), but the MOSFET pair has no free place for it on this board; not done.
 - JLCPCB's rotations for U1, Q1, Q2, D1, D2 (see "How to order").
