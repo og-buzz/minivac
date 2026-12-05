@@ -45,7 +45,7 @@ CFG = {
     "global_nets": {"GND", "VSYS", "+3V3_AON"},
     "fanout": {"chg.u1": 2.3},           # clear ring beyond the pad ends that the worst-case fan-out needs (escape_trial.py)
     "columns": {"A": "j_pd", "C": "j_pc"},
-    "fids": {"fid1": (19.5, 5.5), "fid2": (91.0, 11.0), "fid3": (14.5, 44.5)},
+    "fids": {"fid1": (19.5, 5.5), "fid2": (91.0, 11.0), "fid3": (14.5, 44.5)},   # dot edge 5 mm or more from the board edges
     "keepouts": [KEEP_SW, KEEP_SIG],
     "edge_ok": {"chg_in.j1": -0.5},       # USB-C: its front face on the right edge (the receptacle must meet the shell's opening)
     "halo": {"chg.u1": 0.5},              # room round the 0.4 mm QFN for its fan-out (pcb/control/escape_trial.py)

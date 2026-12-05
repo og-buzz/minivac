@@ -37,7 +37,7 @@ CFG = {
     "global_nets": {"GND", "+3V3_AON", "+3V3_SNS"},
     "fanout": {"sup.u1": 2.2, "sns.u3": 1.4},  # clear ring beyond the pad ends that the worst-case fan-out needs (escape_trial.py)
     "columns": {"B": "j_dc", "C": "j_pc"},
-    "fids": {"fid1": (55.0, 4.6), "fid2": (95.4, 12.0), "fid3": (4.6, 11.0)},
+    "fids": {"fid1": (55.0, 5.5), "fid2": (94.5, 12.0), "fid3": (5.5, 11.0)},   # dot edge 5 mm from the board edges (PCBWay design page)
     "halo": {"sup.u1": 1.9, "sns.u2": 0.3, "sns.u3": 1.1},   # U12: the worst-case fan-out of escape_trial.py needs 2.2 mm beyond its pad ends
     "fixed": {
         "sup.u1": (50.0, 26.5, 180),        # supervisor

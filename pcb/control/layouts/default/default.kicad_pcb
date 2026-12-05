@@ -7573,9 +7573,9 @@
 	(footprint "UNI_ROYAL_0603WAF4701T5E:R0603"
 		(layer "F.Cu")
 		(uuid "31367412-0772-4615-95fb-64934642524b")
-		(at 115.25 116.789999 180)
+		(at 108.75 111.539999 90)
 		(property "Reference" "R89"
-			(at 0 0 0)
+			(at 0 0 270)
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "1a92887b-1271-4bb9-86b0-e00ba4ca7827")
@@ -7587,7 +7587,7 @@
 			)
 		)
 		(property "Value" ""
-			(at 0 4 0)
+			(at 0 4 270)
 			(layer "F.Fab")
 			(uuid "0e386f2d-b7fa-4db5-bc39-133e6e92eee8")
 			(effects
@@ -7598,7 +7598,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 0 0 0)
+			(at 0 0 270)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "0f61b5e8-e6bb-433d-88d0-662f5db2a4a1")
@@ -7610,7 +7610,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 0 0 0)
+			(at 0 0 270)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "56e0304a-c5cb-4d38-8f68-42fea1afc8fc")
@@ -7622,7 +7622,7 @@
 			)
 		)
 		(property "LCSC" "C23162"
-			(at 0 0 0)
+			(at 0 0 270)
 			(layer "User.9")
 			(hide yes)
 			(uuid "bc1f496e-a167-4cc4-8fe3-7bcd4642524b")
@@ -7634,7 +7634,7 @@
 			)
 		)
 		(property "Manufacturer" "UNI-ROYAL"
-			(at 0 0 0)
+			(at 0 0 270)
 			(layer "User.9")
 			(hide yes)
 			(uuid "efaf4d8f-f958-4784-bf31-185a4642524b")
@@ -7646,7 +7646,7 @@
 			)
 		)
 		(property "Partnumber" "0603WAF4701T5E"
-			(at 0 0 0)
+			(at 0 0 270)
 			(layer "User.9")
 			(hide yes)
 			(uuid "4952a7e4-cb08-413e-afd8-effe4642524b")
@@ -7658,7 +7658,7 @@
 			)
 		)
 		(property "atopile_address" "sns.r_tof_scl"
-			(at 0 0 0)
+			(at 0 0 270)
 			(layer "User.9")
 			(hide yes)
 			(uuid "60451301-bfb3-4d05-8bda-997d4642524b")
@@ -7670,7 +7670,7 @@
 			)
 		)
 		(property "lcsc_id" "C23162"
-			(at 0 0 0)
+			(at 0 0 270)
 			(layer "User.9")
 			(hide yes)
 			(uuid "c684b40c-aeb8-4eb3-b85d-15a74642524b")
@@ -7683,16 +7683,6 @@
 		)
 		(attr smd)
 		(fp_line
-			(start 1.39 0.66)
-			(end 1.39 -0.66)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "870bc50d-3ac8-4ca0-b164-993114b8fc1f")
-		)
-		(fp_line
 			(start 1.39 -0.66)
 			(end 0.43 -0.66)
 			(stroke
@@ -7701,6 +7691,26 @@
 			)
 			(layer "F.SilkS")
 			(uuid "0c847908-50b6-4b25-a77b-82f1b46f0b2c")
+		)
+		(fp_line
+			(start -1.39 -0.66)
+			(end -0.43 -0.66)
+			(stroke
+				(width 0.15)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "f07dcc8d-8e2a-46e6-9de5-f5765b7d7a35")
+		)
+		(fp_line
+			(start 1.39 0.66)
+			(end 1.39 -0.66)
+			(stroke
+				(width 0.15)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "870bc50d-3ac8-4ca0-b164-993114b8fc1f")
 		)
 		(fp_line
 			(start 0.43 0.66)
@@ -7732,16 +7742,6 @@
 			(layer "F.SilkS")
 			(uuid "17668349-4218-4982-bbc8-687365214206")
 		)
-		(fp_line
-			(start -1.39 -0.66)
-			(end -0.43 -0.66)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "f07dcc8d-8e2a-46e6-9de5-f5765b7d7a35")
-		)
 		(fp_circle
 			(center -0.8 0.4)
 			(end -0.77 0.4)
@@ -7754,14 +7754,14 @@
 			(uuid "210108c4-551c-4328-92ef-d919c9fa2ea4")
 		)
 		(pad "1" smd rect
-			(at -0.75 0 180)
+			(at -0.75 0 90)
 			(size 0.81 0.86)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 68 "+3V3_SNS")
 			(uuid "47031b36-1c80-4c9a-bd3e-86ef6ff4d014")
 		)
 		(pad "2" smd rect
-			(at 0.75 0 180)
+			(at 0.75 0 90)
 			(size 0.81 0.86)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 64 "TOF_SCL")
@@ -13733,9 +13733,9 @@
 	(footprint "UNI_ROYAL_0603WAF4701T5E:R0603"
 		(layer "F.Cu")
 		(uuid "6b95f4d2-32e8-45ac-8a34-c66a4642524b")
-		(at 112.075 120.25 90)
+		(at 112.825 121.75 180)
 		(property "Reference" "R75"
-			(at 0 0 90)
+			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "1a92887b-1271-4bb9-86b0-e00ba4ca7827")
@@ -13747,7 +13747,7 @@
 			)
 		)
 		(property "Value" ""
-			(at 0 4 90)
+			(at 0 4 180)
 			(layer "F.Fab")
 			(uuid "0e386f2d-b7fa-4db5-bc39-133e6e92eee8")
 			(effects
@@ -13758,7 +13758,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 0 0 90)
+			(at 0 0 180)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "9c58d38e-c0e2-42d9-8b09-2ac07f42e025")
@@ -13770,7 +13770,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 0 0 90)
+			(at 0 0 180)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "76e9d829-d27c-47e9-86e0-375aa49af30b")
@@ -13782,7 +13782,7 @@
 			)
 		)
 		(property "LCSC" "C23162"
-			(at 0 0 90)
+			(at 0 0 180)
 			(layer "User.9")
 			(hide yes)
 			(uuid "6c01ab07-5789-419f-8fcf-88124642524b")
@@ -13794,7 +13794,7 @@
 			)
 		)
 		(property "Manufacturer" "UNI-ROYAL"
-			(at 0 0 90)
+			(at 0 0 180)
 			(layer "User.9")
 			(hide yes)
 			(uuid "9c3efa1c-78dc-4bb1-a831-40014642524b")
@@ -13806,7 +13806,7 @@
 			)
 		)
 		(property "Partnumber" "0603WAF4701T5E"
-			(at 0 0 90)
+			(at 0 0 180)
 			(layer "User.9")
 			(hide yes)
 			(uuid "afce8232-2499-46b8-8120-2ef64642524b")
@@ -13818,7 +13818,7 @@
 			)
 		)
 		(property "atopile_address" "sns.r_dl_sda"
-			(at 0 0 90)
+			(at 0 0 180)
 			(layer "User.9")
 			(hide yes)
 			(uuid "2cc3e45f-5afb-4202-9650-4c454642524b")
@@ -13830,7 +13830,7 @@
 			)
 		)
 		(property "lcsc_id" "C23162"
-			(at 0 0 90)
+			(at 0 0 180)
 			(layer "User.9")
 			(hide yes)
 			(uuid "c6aeabd3-f867-49a8-ac64-18cf4642524b")
@@ -13843,26 +13843,6 @@
 		)
 		(attr smd)
 		(fp_line
-			(start 1.39 -0.66)
-			(end 0.43 -0.66)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "0c847908-50b6-4b25-a77b-82f1b46f0b2c")
-		)
-		(fp_line
-			(start -1.39 -0.66)
-			(end -0.43 -0.66)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "f07dcc8d-8e2a-46e6-9de5-f5765b7d7a35")
-		)
-		(fp_line
 			(start 1.39 0.66)
 			(end 1.39 -0.66)
 			(stroke
@@ -13871,6 +13851,16 @@
 			)
 			(layer "F.SilkS")
 			(uuid "870bc50d-3ac8-4ca0-b164-993114b8fc1f")
+		)
+		(fp_line
+			(start 1.39 -0.66)
+			(end 0.43 -0.66)
+			(stroke
+				(width 0.15)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "0c847908-50b6-4b25-a77b-82f1b46f0b2c")
 		)
 		(fp_line
 			(start 0.43 0.66)
@@ -13902,6 +13892,16 @@
 			(layer "F.SilkS")
 			(uuid "17668349-4218-4982-bbc8-687365214206")
 		)
+		(fp_line
+			(start -1.39 -0.66)
+			(end -0.43 -0.66)
+			(stroke
+				(width 0.15)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "f07dcc8d-8e2a-46e6-9de5-f5765b7d7a35")
+		)
 		(fp_circle
 			(center -0.8 0.4)
 			(end -0.77 0.4)
@@ -13914,14 +13914,14 @@
 			(uuid "210108c4-551c-4328-92ef-d919c9fa2ea4")
 		)
 		(pad "1" smd rect
-			(at -0.75 0 90)
+			(at -0.75 0 180)
 			(size 0.81 0.86)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 68 "+3V3_SNS")
 			(uuid "47031b36-1c80-4c9a-bd3e-86ef6ff4d014")
 		)
 		(pad "2" smd rect
-			(at 0.75 0 90)
+			(at 0.75 0 180)
 			(size 0.81 0.86)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 61 "DROP_L_SDA")
@@ -15870,7 +15870,7 @@
 		(locked yes)
 		(layer "F.Cu")
 		(uuid "83e7ff4f-ec6a-4f4d-b2c1-34504642524b")
-		(at 195.4 112)
+		(at 194.5 112)
 		(descr "Fiducial, circular marking, 1mm bare copper, 2mm soldermask opening (Level A)")
 		(tags "fiducial")
 		(property "Reference" "FID2"
@@ -20287,7 +20287,7 @@
 		(locked yes)
 		(layer "F.Cu")
 		(uuid "97f53f81-6347-403e-9e97-bdff4642524b")
-		(at 155 104.6)
+		(at 155 105.5)
 		(descr "Fiducial, circular marking, 1mm bare copper, 2mm soldermask opening (Level A)")
 		(tags "fiducial")
 		(property "Reference" "FID1"
@@ -21557,9 +21557,9 @@
 	(footprint "UNI_ROYAL_0603WAF4701T5E:R0603"
 		(layer "F.Cu")
 		(uuid "a3c3d52e-9ba2-4268-b002-90c74642524b")
-		(at 112.075 116.25 -90)
+		(at 112.075 118.5 90)
 		(property "Reference" "R74"
-			(at 0 0 90)
+			(at 0 0 270)
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "1a92887b-1271-4bb9-86b0-e00ba4ca7827")
@@ -21571,7 +21571,7 @@
 			)
 		)
 		(property "Value" ""
-			(at 0 4 90)
+			(at 0 4 270)
 			(layer "F.Fab")
 			(uuid "0e386f2d-b7fa-4db5-bc39-133e6e92eee8")
 			(effects
@@ -21582,7 +21582,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 0 0 90)
+			(at 0 0 270)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "2262b056-c8f5-4e38-97c8-3002ff0c1622")
@@ -21594,7 +21594,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 0 0 90)
+			(at 0 0 270)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "6dffce38-80c6-4934-8855-f7ba674b78cb")
@@ -21606,7 +21606,7 @@
 			)
 		)
 		(property "LCSC" "C23162"
-			(at 0 0 90)
+			(at 0 0 270)
 			(layer "User.9")
 			(hide yes)
 			(uuid "8405aab1-5b20-4931-9d16-fe304642524b")
@@ -21618,7 +21618,7 @@
 			)
 		)
 		(property "Manufacturer" "UNI-ROYAL"
-			(at 0 0 90)
+			(at 0 0 270)
 			(layer "User.9")
 			(hide yes)
 			(uuid "d7b9d386-61ee-4041-8a07-51af4642524b")
@@ -21630,7 +21630,7 @@
 			)
 		)
 		(property "Partnumber" "0603WAF4701T5E"
-			(at 0 0 90)
+			(at 0 0 270)
 			(layer "User.9")
 			(hide yes)
 			(uuid "550b8403-65ce-4601-8e26-74504642524b")
@@ -21642,7 +21642,7 @@
 			)
 		)
 		(property "atopile_address" "sns.r_dl_scl"
-			(at 0 0 90)
+			(at 0 0 270)
 			(layer "User.9")
 			(hide yes)
 			(uuid "cc6ced07-edf7-44c5-9433-03cf4642524b")
@@ -21654,7 +21654,7 @@
 			)
 		)
 		(property "lcsc_id" "C23162"
-			(at 0 0 90)
+			(at 0 0 270)
 			(layer "User.9")
 			(hide yes)
 			(uuid "7f9acb1d-1d8d-4acf-ab0c-3e114642524b")
@@ -21667,44 +21667,14 @@
 		)
 		(attr smd)
 		(fp_line
-			(start -1.39 0.66)
-			(end -1.39 -0.66)
+			(start 1.39 -0.66)
+			(end 0.43 -0.66)
 			(stroke
 				(width 0.15)
 				(type solid)
 			)
 			(layer "F.SilkS")
-			(uuid "17668349-4218-4982-bbc8-687365214206")
-		)
-		(fp_line
-			(start -0.43 0.66)
-			(end -1.39 0.66)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "8d3306e4-ca2e-4ffa-b36f-f8d6fa47f0ff")
-		)
-		(fp_line
-			(start 0.43 0.66)
-			(end 1.39 0.66)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "8ed7674d-7499-4410-ab24-ebc9f3f8d6fd")
-		)
-		(fp_line
-			(start 1.39 0.66)
-			(end 1.39 -0.66)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "870bc50d-3ac8-4ca0-b164-993114b8fc1f")
+			(uuid "0c847908-50b6-4b25-a77b-82f1b46f0b2c")
 		)
 		(fp_line
 			(start -1.39 -0.66)
@@ -21717,14 +21687,44 @@
 			(uuid "f07dcc8d-8e2a-46e6-9de5-f5765b7d7a35")
 		)
 		(fp_line
-			(start 1.39 -0.66)
-			(end 0.43 -0.66)
+			(start 1.39 0.66)
+			(end 1.39 -0.66)
 			(stroke
 				(width 0.15)
 				(type solid)
 			)
 			(layer "F.SilkS")
-			(uuid "0c847908-50b6-4b25-a77b-82f1b46f0b2c")
+			(uuid "870bc50d-3ac8-4ca0-b164-993114b8fc1f")
+		)
+		(fp_line
+			(start 0.43 0.66)
+			(end 1.39 0.66)
+			(stroke
+				(width 0.15)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "8ed7674d-7499-4410-ab24-ebc9f3f8d6fd")
+		)
+		(fp_line
+			(start -0.43 0.66)
+			(end -1.39 0.66)
+			(stroke
+				(width 0.15)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "8d3306e4-ca2e-4ffa-b36f-f8d6fa47f0ff")
+		)
+		(fp_line
+			(start -1.39 0.66)
+			(end -1.39 -0.66)
+			(stroke
+				(width 0.15)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "17668349-4218-4982-bbc8-687365214206")
 		)
 		(fp_circle
 			(center -0.8 0.4)
@@ -21738,14 +21738,14 @@
 			(uuid "210108c4-551c-4328-92ef-d919c9fa2ea4")
 		)
 		(pad "1" smd rect
-			(at -0.75 0 270)
+			(at -0.75 0 90)
 			(size 0.81 0.86)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 68 "+3V3_SNS")
 			(uuid "47031b36-1c80-4c9a-bd3e-86ef6ff4d014")
 		)
 		(pad "2" smd rect
-			(at 0.75 0 270)
+			(at 0.75 0 90)
 			(size 0.81 0.86)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 62 "DROP_L_SCL")
@@ -27027,9 +27027,9 @@
 	(footprint "UNI_ROYAL_0603WAF4701T5E:R0603"
 		(layer "F.Cu")
 		(uuid "d3b2bcb8-afe3-48d7-aba0-78a54642524b")
-		(at 119.15 115.99 90)
+		(at 115.15 118.24 180)
 		(property "Reference" "R90"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "1a92887b-1271-4bb9-86b0-e00ba4ca7827")
@@ -27041,7 +27041,7 @@
 			)
 		)
 		(property "Value" ""
-			(at 0 4 270)
+			(at 0 4 0)
 			(layer "F.Fab")
 			(uuid "0e386f2d-b7fa-4db5-bc39-133e6e92eee8")
 			(effects
@@ -27052,7 +27052,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "c6a717de-86c8-40b0-9860-8ce6b9715ce0")
@@ -27064,7 +27064,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "e55cb700-1b61-4634-aeda-f993a786ed27")
@@ -27076,7 +27076,7 @@
 			)
 		)
 		(property "LCSC" "C23162"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "User.9")
 			(hide yes)
 			(uuid "ad1b29c5-0f5a-4f79-8085-ff324642524b")
@@ -27088,7 +27088,7 @@
 			)
 		)
 		(property "Manufacturer" "UNI-ROYAL"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "User.9")
 			(hide yes)
 			(uuid "7afd7cd0-30c5-4bf5-a7cf-290f4642524b")
@@ -27100,7 +27100,7 @@
 			)
 		)
 		(property "Partnumber" "0603WAF4701T5E"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "User.9")
 			(hide yes)
 			(uuid "cb5cde2e-e5af-4bcb-a15b-b0ca4642524b")
@@ -27112,7 +27112,7 @@
 			)
 		)
 		(property "atopile_address" "sns.r_tof_sda"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "User.9")
 			(hide yes)
 			(uuid "f9d071de-8902-4421-bff2-b9c74642524b")
@@ -27124,7 +27124,7 @@
 			)
 		)
 		(property "lcsc_id" "C23162"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "User.9")
 			(hide yes)
 			(uuid "d503944d-2ebf-4767-a479-11084642524b")
@@ -27137,26 +27137,6 @@
 		)
 		(attr smd)
 		(fp_line
-			(start 1.39 -0.66)
-			(end 0.43 -0.66)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "0c847908-50b6-4b25-a77b-82f1b46f0b2c")
-		)
-		(fp_line
-			(start -1.39 -0.66)
-			(end -0.43 -0.66)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "f07dcc8d-8e2a-46e6-9de5-f5765b7d7a35")
-		)
-		(fp_line
 			(start 1.39 0.66)
 			(end 1.39 -0.66)
 			(stroke
@@ -27165,6 +27145,16 @@
 			)
 			(layer "F.SilkS")
 			(uuid "870bc50d-3ac8-4ca0-b164-993114b8fc1f")
+		)
+		(fp_line
+			(start 1.39 -0.66)
+			(end 0.43 -0.66)
+			(stroke
+				(width 0.15)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "0c847908-50b6-4b25-a77b-82f1b46f0b2c")
 		)
 		(fp_line
 			(start 0.43 0.66)
@@ -27196,6 +27186,16 @@
 			(layer "F.SilkS")
 			(uuid "17668349-4218-4982-bbc8-687365214206")
 		)
+		(fp_line
+			(start -1.39 -0.66)
+			(end -0.43 -0.66)
+			(stroke
+				(width 0.15)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "f07dcc8d-8e2a-46e6-9de5-f5765b7d7a35")
+		)
 		(fp_circle
 			(center -0.8 0.4)
 			(end -0.77 0.4)
@@ -27208,14 +27208,14 @@
 			(uuid "210108c4-551c-4328-92ef-d919c9fa2ea4")
 		)
 		(pad "1" smd rect
-			(at -0.75 0 90)
+			(at -0.75 0 180)
 			(size 0.81 0.86)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 68 "+3V3_SNS")
 			(uuid "47031b36-1c80-4c9a-bd3e-86ef6ff4d014")
 		)
 		(pad "2" smd rect
-			(at 0.75 0 90)
+			(at 0.75 0 180)
 			(size 0.81 0.86)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 59 "TOF_SDA")
@@ -27962,9 +27962,9 @@
 	(footprint "YAGEO_CC0603KRX7R9BB104:C0603"
 		(layer "F.Cu")
 		(uuid "da2c329a-c094-4901-8ba2-0d5f4642524b")
-		(at 108.6 112.289999 -90)
+		(at 112.85 115.289999)
 		(property "Reference" "C88"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "bc766002-a14f-4533-b410-ee8e82c3751d")
@@ -27976,7 +27976,7 @@
 			)
 		)
 		(property "Value" ""
-			(at 0 4 270)
+			(at 0 4 0)
 			(layer "F.Fab")
 			(uuid "3f7e948b-aef4-44dd-9940-92e2151b0a2b")
 			(effects
@@ -27987,7 +27987,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "930e8c67-c095-464e-9600-75a5e2614c84")
@@ -27999,7 +27999,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "ae3934d9-55a9-477e-9390-6df053811f7b")
@@ -28011,7 +28011,7 @@
 			)
 		)
 		(property "LCSC" "C14663"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "User.9")
 			(hide yes)
 			(uuid "9683ade7-1001-4c64-885e-2d6e4642524b")
@@ -28023,7 +28023,7 @@
 			)
 		)
 		(property "Manufacturer" "YAGEO"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "User.9")
 			(hide yes)
 			(uuid "511cefa1-e3d6-4bf2-9333-98bd4642524b")
@@ -28035,7 +28035,7 @@
 			)
 		)
 		(property "Partnumber" "CC0603KRX7R9BB104"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "User.9")
 			(hide yes)
 			(uuid "2224613c-3c8e-40eb-83de-99a44642524b")
@@ -28047,7 +28047,7 @@
 			)
 		)
 		(property "atopile_address" "sns.c_esd6"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "User.9")
 			(hide yes)
 			(uuid "23836bcc-7fb1-4651-96de-9d284642524b")
@@ -28059,7 +28059,7 @@
 			)
 		)
 		(property "lcsc_id" "C14663"
-			(at 0 0 270)
+			(at 0 0 0)
 			(layer "User.9")
 			(hide yes)
 			(uuid "69aec224-02da-4a32-b0e0-1c524642524b")
@@ -28072,26 +28072,6 @@
 		)
 		(attr smd)
 		(fp_line
-			(start -0.28 0.71)
-			(end -1.08 0.71)
-			(stroke
-				(width 0.25)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "4a86b988-df5a-4492-a8d4-1ff7085edde3")
-		)
-		(fp_line
-			(start 0.28 0.71)
-			(end 1.08 0.71)
-			(stroke
-				(width 0.25)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "34c1a0ea-4c98-4023-8cdd-7b4472b9a535")
-		)
-		(fp_line
 			(start -1.39 0.4)
 			(end -1.39 -0.4)
 			(stroke
@@ -28100,16 +28080,6 @@
 			)
 			(layer "F.SilkS")
 			(uuid "f7566c93-0d74-4f45-ba94-26d9159ab6d9")
-		)
-		(fp_line
-			(start 1.39 -0.4)
-			(end 1.39 0.4)
-			(stroke
-				(width 0.25)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "2e2e4513-5354-40e8-9b64-1ac0e49d264f")
 		)
 		(fp_line
 			(start -0.28 -0.71)
@@ -28122,6 +28092,16 @@
 			(uuid "3750de2e-04cd-48d9-ae1e-bbfadd64bd55")
 		)
 		(fp_line
+			(start -0.28 0.71)
+			(end -1.08 0.71)
+			(stroke
+				(width 0.25)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "4a86b988-df5a-4492-a8d4-1ff7085edde3")
+		)
+		(fp_line
 			(start 0.28 -0.71)
 			(end 1.08 -0.71)
 			(stroke
@@ -28131,27 +28111,25 @@
 			(layer "F.SilkS")
 			(uuid "af719c6b-ca4f-49f5-8949-0516cbecde35")
 		)
-		(fp_arc
-			(start -1.08 0.71)
-			(mid -1.299203 0.619203)
-			(end -1.39 0.4)
-			(stroke
-				(width 0.25)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "a7c91401-6691-4c10-a7f3-5658d29db367")
-		)
-		(fp_arc
-			(start 1.39 0.4)
-			(mid 1.299203 0.619203)
+		(fp_line
+			(start 0.28 0.71)
 			(end 1.08 0.71)
 			(stroke
 				(width 0.25)
 				(type solid)
 			)
 			(layer "F.SilkS")
-			(uuid "ee80370b-ca41-47a3-9369-3e935658692a")
+			(uuid "34c1a0ea-4c98-4023-8cdd-7b4472b9a535")
+		)
+		(fp_line
+			(start 1.39 -0.4)
+			(end 1.39 0.4)
+			(stroke
+				(width 0.25)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "2e2e4513-5354-40e8-9b64-1ac0e49d264f")
 		)
 		(fp_arc
 			(start -1.39 -0.4)
@@ -28165,6 +28143,17 @@
 			(uuid "8d2c7502-d358-4813-a9e4-6d7689608285")
 		)
 		(fp_arc
+			(start -1.08 0.71)
+			(mid -1.299203 0.619203)
+			(end -1.39 0.4)
+			(stroke
+				(width 0.25)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "a7c91401-6691-4c10-a7f3-5658d29db367")
+		)
+		(fp_arc
 			(start 1.08 -0.71)
 			(mid 1.299203 -0.619203)
 			(end 1.39 -0.4)
@@ -28174,6 +28163,17 @@
 			)
 			(layer "F.SilkS")
 			(uuid "7c73b833-6c8e-4e2f-8e5a-170c41cddcde")
+		)
+		(fp_arc
+			(start 1.39 0.4)
+			(mid 1.299203 0.619203)
+			(end 1.08 0.71)
+			(stroke
+				(width 0.25)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "ee80370b-ca41-47a3-9369-3e935658692a")
 		)
 		(fp_circle
 			(center -0.8 0.4)
@@ -28187,14 +28187,14 @@
 			(uuid "5ba747b7-6301-4ddb-a945-af665fba0d32")
 		)
 		(pad "1" smd rect
-			(at -0.7 0 270)
+			(at -0.7 0)
 			(size 0.8 0.9)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 68 "+3V3_SNS")
 			(uuid "f9bf89e5-908e-4001-8e0c-c38d0a15b9c1")
 		)
 		(pad "2" smd rect
-			(at 0.7 0 270)
+			(at 0.7 0)
 			(size 0.8 0.9)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 8 "GND")
@@ -28935,7 +28935,7 @@
 		(locked yes)
 		(layer "F.Cu")
 		(uuid "df60f6e6-9fad-4e01-af12-bdb74642524b")
-		(at 104.6 111)
+		(at 105.5 111)
 		(descr "Fiducial, circular marking, 1mm bare copper, 2mm soldermask opening (Level A)")
 		(tags "fiducial")
 		(property "Reference" "FID3"
@@ -29082,9 +29082,9 @@
 	(footprint "UNI_ROYAL_0603WAF1003T5E:R0603"
 		(layer "F.Cu")
 		(uuid "e0352b61-0e63-4b0d-b6e8-eb064642524b")
-		(at 116.062 114.445 180)
+		(at 116.062 115.195 90)
 		(property "Reference" "R116"
-			(at 0 0 0)
+			(at 0 0 270)
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "524e6086-8ce1-4f56-9da0-b938ada67deb")
@@ -29096,7 +29096,7 @@
 			)
 		)
 		(property "Value" ""
-			(at 0 4 180)
+			(at 0 4 90)
 			(layer "F.Fab")
 			(uuid "4e4ee005-5658-44e2-b592-72d24f5ee97b")
 			(effects
@@ -29107,7 +29107,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 0 0 180)
+			(at 0 0 90)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "74dfb3de-ff6b-4158-ab5a-a5172926ba71")
@@ -29119,7 +29119,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 0 0 180)
+			(at 0 0 90)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "a2cbe3ad-8621-4ff0-b19b-9b06f94ce0e0")
@@ -29131,7 +29131,7 @@
 			)
 		)
 		(property "LCSC" "C25803"
-			(at 0 0 180)
+			(at 0 0 90)
 			(layer "User.9")
 			(hide yes)
 			(uuid "85a7b490-f681-4eff-b6aa-1cbf4642524b")
@@ -29143,7 +29143,7 @@
 			)
 		)
 		(property "Manufacturer" "UNI-ROYAL"
-			(at 0 0 180)
+			(at 0 0 90)
 			(layer "User.9")
 			(hide yes)
 			(uuid "01ff256c-07b8-4c36-96a0-06ef4642524b")
@@ -29155,7 +29155,7 @@
 			)
 		)
 		(property "Partnumber" "0603WAF1003T5E"
-			(at 0 0 180)
+			(at 0 0 90)
 			(layer "User.9")
 			(hide yes)
 			(uuid "64ce8fe0-a7ef-4a82-996e-cf8d4642524b")
@@ -29167,7 +29167,7 @@
 			)
 		)
 		(property "atopile_address" "sns.r_dis_pu"
-			(at 0 0 180)
+			(at 0 0 90)
 			(layer "User.9")
 			(hide yes)
 			(uuid "5f91970a-33be-44a4-980e-eee14642524b")
@@ -29179,7 +29179,7 @@
 			)
 		)
 		(property "lcsc_id" "C25803"
-			(at 0 0 180)
+			(at 0 0 90)
 			(layer "User.9")
 			(hide yes)
 			(uuid "227c59bf-6ea8-4aca-b14f-78fe4642524b")
@@ -29192,16 +29192,6 @@
 		)
 		(attr smd)
 		(fp_line
-			(start 1.39 0.66)
-			(end 1.39 -0.66)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "6d411c65-d43a-460f-a1d3-52c74b2583eb")
-		)
-		(fp_line
 			(start 1.39 -0.66)
 			(end 0.43 -0.66)
 			(stroke
@@ -29210,6 +29200,26 @@
 			)
 			(layer "F.SilkS")
 			(uuid "441032d3-5a3b-41ad-a2ed-ec7e28ca4ebf")
+		)
+		(fp_line
+			(start -1.39 -0.66)
+			(end -0.43 -0.66)
+			(stroke
+				(width 0.15)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "d8cb7768-5a50-426e-a8a0-f5909568f0a2")
+		)
+		(fp_line
+			(start 1.39 0.66)
+			(end 1.39 -0.66)
+			(stroke
+				(width 0.15)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "6d411c65-d43a-460f-a1d3-52c74b2583eb")
 		)
 		(fp_line
 			(start 0.43 0.66)
@@ -29241,16 +29251,6 @@
 			(layer "F.SilkS")
 			(uuid "a76bd5cf-f973-4f90-a144-d7e7a6f79c68")
 		)
-		(fp_line
-			(start -1.39 -0.66)
-			(end -0.43 -0.66)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(layer "F.SilkS")
-			(uuid "d8cb7768-5a50-426e-a8a0-f5909568f0a2")
-		)
 		(fp_circle
 			(center -0.8 0.4)
 			(end -0.77 0.4)
@@ -29263,14 +29263,14 @@
 			(uuid "701c7d0a-e0d7-4fd1-be58-0ed7dc9c0410")
 		)
 		(pad "1" smd rect
-			(at -0.75 0 180)
+			(at -0.75 0 90)
 			(size 0.81 0.86)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 63 "+3V3_AON")
 			(uuid "2f19547e-deda-4835-8168-76c96b6fa464")
 		)
 		(pad "2" smd rect
-			(at 0.75 0 180)
+			(at 0.75 0 90)
 			(size 0.81 0.86)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net 55 "SNS_DIS_G")
@@ -33242,101 +33242,13 @@
 		)
 		(fill no)
 		(layer "Edge.Cuts")
-		(uuid "6f1a06fd-db76-4f62-aaa4-6e7834a51f48")
+		(uuid "d48e282d-6898-4b0a-a7e7-58fefb7be851")
 	)
 	(zone
 		(net 0)
 		(net_name "")
 		(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu")
-		(uuid "b4aa6353-2994-4263-a627-c90817f27f72")
-		(name "hole keep-out h1")
-		(hatch edge 0.5)
-		(connect_pads
-			(clearance 0)
-		)
-		(min_thickness 0.25)
-		(filled_areas_thickness no)
-		(keepout
-			(tracks not_allowed)
-			(vias not_allowed)
-			(pads allowed)
-			(copperpour not_allowed)
-			(footprints allowed)
-		)
-		(placement
-			(enabled no)
-			(sheetname "")
-		)
-		(fill
-			(thermal_gap 0.5)
-			(thermal_bridge_width 0.5)
-		)
-		(polygon
-			(pts
-				(xy 107.5 104) (xy 107.470057 104.456841) (xy 107.38074 104.905866) (xy 107.233578 105.339392) (xy 107.031088 105.75)
-				(xy 106.776736 106.130665) (xy 106.474873 106.474873) (xy 106.130665 106.776736) (xy 105.75 107.031088)
-				(xy 105.339392 107.233578) (xy 104.905866 107.38074) (xy 104.456841 107.470057) (xy 104 107.5) (xy 103.543158 107.470057)
-				(xy 103.094133 107.38074) (xy 102.660607 107.233578) (xy 102.25 107.031088) (xy 101.869334 106.776736)
-				(xy 101.525126 106.474873) (xy 101.223263 106.130665) (xy 100.968911 105.75) (xy 100.766421 105.339392)
-				(xy 100.619259 104.905866) (xy 100.529942 104.456841) (xy 100.5 104) (xy 100.529942 103.543158)
-				(xy 100.619259 103.094133) (xy 100.766421 102.660607) (xy 100.968911 102.25) (xy 101.223263 101.869334)
-				(xy 101.525126 101.525126) (xy 101.869334 101.223263) (xy 102.25 100.968911) (xy 102.660607 100.766421)
-				(xy 103.094133 100.619259) (xy 103.543158 100.529942) (xy 104 100.5) (xy 104.456841 100.529942)
-				(xy 104.905866 100.619259) (xy 105.339392 100.766421) (xy 105.75 100.968911) (xy 106.130665 101.223263)
-				(xy 106.474873 101.525126) (xy 106.776736 101.869334) (xy 107.031088 102.25) (xy 107.233578 102.660607)
-				(xy 107.38074 103.094133) (xy 107.470057 103.543158)
-			)
-		)
-	)
-	(zone
-		(net 0)
-		(net_name "")
-		(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu")
-		(uuid "bddb3f3c-8885-4163-9462-a215529e49f8")
-		(name "hole keep-out h3")
-		(hatch edge 0.5)
-		(connect_pads
-			(clearance 0)
-		)
-		(min_thickness 0.25)
-		(filled_areas_thickness no)
-		(keepout
-			(tracks not_allowed)
-			(vias not_allowed)
-			(pads allowed)
-			(copperpour not_allowed)
-			(footprints allowed)
-		)
-		(placement
-			(enabled no)
-			(sheetname "")
-		)
-		(fill
-			(thermal_gap 0.5)
-			(thermal_bridge_width 0.5)
-		)
-		(polygon
-			(pts
-				(xy 107.5 146) (xy 107.470057 146.456841) (xy 107.38074 146.905866) (xy 107.233578 147.339392) (xy 107.031088 147.75)
-				(xy 106.776736 148.130665) (xy 106.474873 148.474873) (xy 106.130665 148.776736) (xy 105.75 149.031088)
-				(xy 105.339392 149.233578) (xy 104.905866 149.38074) (xy 104.456841 149.470057) (xy 104 149.5) (xy 103.543158 149.470057)
-				(xy 103.094133 149.38074) (xy 102.660607 149.233578) (xy 102.25 149.031088) (xy 101.869334 148.776736)
-				(xy 101.525126 148.474873) (xy 101.223263 148.130665) (xy 100.968911 147.75) (xy 100.766421 147.339392)
-				(xy 100.619259 146.905866) (xy 100.529942 146.456841) (xy 100.5 146) (xy 100.529942 145.543158)
-				(xy 100.619259 145.094133) (xy 100.766421 144.660607) (xy 100.968911 144.25) (xy 101.223263 143.869334)
-				(xy 101.525126 143.525126) (xy 101.869334 143.223263) (xy 102.25 142.968911) (xy 102.660607 142.766421)
-				(xy 103.094133 142.619259) (xy 103.543158 142.529942) (xy 104 142.5) (xy 104.456841 142.529942)
-				(xy 104.905866 142.619259) (xy 105.339392 142.766421) (xy 105.75 142.968911) (xy 106.130665 143.223263)
-				(xy 106.474873 143.525126) (xy 106.776736 143.869334) (xy 107.031088 144.25) (xy 107.233578 144.660607)
-				(xy 107.38074 145.094133) (xy 107.470057 145.543158)
-			)
-		)
-	)
-	(zone
-		(net 0)
-		(net_name "")
-		(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu")
-		(uuid "d91a8d3f-1721-48e5-be61-547799b5fda7")
+		(uuid "124cf123-0989-4158-8853-47ba99dccf8f")
 		(name "hole keep-out h4")
 		(hatch edge 0.5)
 		(connect_pads
@@ -33380,7 +33292,95 @@
 		(net 0)
 		(net_name "")
 		(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu")
-		(uuid "f5fc4223-fafb-49ac-b11c-1b6776701b9e")
+		(uuid "41a7b566-c324-408d-a86d-395976aeb0d7")
+		(name "hole keep-out h3")
+		(hatch edge 0.5)
+		(connect_pads
+			(clearance 0)
+		)
+		(min_thickness 0.25)
+		(filled_areas_thickness no)
+		(keepout
+			(tracks not_allowed)
+			(vias not_allowed)
+			(pads allowed)
+			(copperpour not_allowed)
+			(footprints allowed)
+		)
+		(placement
+			(enabled no)
+			(sheetname "")
+		)
+		(fill
+			(thermal_gap 0.5)
+			(thermal_bridge_width 0.5)
+		)
+		(polygon
+			(pts
+				(xy 107.5 146) (xy 107.470057 146.456841) (xy 107.38074 146.905866) (xy 107.233578 147.339392) (xy 107.031088 147.75)
+				(xy 106.776736 148.130665) (xy 106.474873 148.474873) (xy 106.130665 148.776736) (xy 105.75 149.031088)
+				(xy 105.339392 149.233578) (xy 104.905866 149.38074) (xy 104.456841 149.470057) (xy 104 149.5) (xy 103.543158 149.470057)
+				(xy 103.094133 149.38074) (xy 102.660607 149.233578) (xy 102.25 149.031088) (xy 101.869334 148.776736)
+				(xy 101.525126 148.474873) (xy 101.223263 148.130665) (xy 100.968911 147.75) (xy 100.766421 147.339392)
+				(xy 100.619259 146.905866) (xy 100.529942 146.456841) (xy 100.5 146) (xy 100.529942 145.543158)
+				(xy 100.619259 145.094133) (xy 100.766421 144.660607) (xy 100.968911 144.25) (xy 101.223263 143.869334)
+				(xy 101.525126 143.525126) (xy 101.869334 143.223263) (xy 102.25 142.968911) (xy 102.660607 142.766421)
+				(xy 103.094133 142.619259) (xy 103.543158 142.529942) (xy 104 142.5) (xy 104.456841 142.529942)
+				(xy 104.905866 142.619259) (xy 105.339392 142.766421) (xy 105.75 142.968911) (xy 106.130665 143.223263)
+				(xy 106.474873 143.525126) (xy 106.776736 143.869334) (xy 107.031088 144.25) (xy 107.233578 144.660607)
+				(xy 107.38074 145.094133) (xy 107.470057 145.543158)
+			)
+		)
+	)
+	(zone
+		(net 0)
+		(net_name "")
+		(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu")
+		(uuid "cd84b716-e139-49b6-bc45-8d6e54e4d137")
+		(name "hole keep-out h1")
+		(hatch edge 0.5)
+		(connect_pads
+			(clearance 0)
+		)
+		(min_thickness 0.25)
+		(filled_areas_thickness no)
+		(keepout
+			(tracks not_allowed)
+			(vias not_allowed)
+			(pads allowed)
+			(copperpour not_allowed)
+			(footprints allowed)
+		)
+		(placement
+			(enabled no)
+			(sheetname "")
+		)
+		(fill
+			(thermal_gap 0.5)
+			(thermal_bridge_width 0.5)
+		)
+		(polygon
+			(pts
+				(xy 107.5 104) (xy 107.470057 104.456841) (xy 107.38074 104.905866) (xy 107.233578 105.339392) (xy 107.031088 105.75)
+				(xy 106.776736 106.130665) (xy 106.474873 106.474873) (xy 106.130665 106.776736) (xy 105.75 107.031088)
+				(xy 105.339392 107.233578) (xy 104.905866 107.38074) (xy 104.456841 107.470057) (xy 104 107.5) (xy 103.543158 107.470057)
+				(xy 103.094133 107.38074) (xy 102.660607 107.233578) (xy 102.25 107.031088) (xy 101.869334 106.776736)
+				(xy 101.525126 106.474873) (xy 101.223263 106.130665) (xy 100.968911 105.75) (xy 100.766421 105.339392)
+				(xy 100.619259 104.905866) (xy 100.529942 104.456841) (xy 100.5 104) (xy 100.529942 103.543158)
+				(xy 100.619259 103.094133) (xy 100.766421 102.660607) (xy 100.968911 102.25) (xy 101.223263 101.869334)
+				(xy 101.525126 101.525126) (xy 101.869334 101.223263) (xy 102.25 100.968911) (xy 102.660607 100.766421)
+				(xy 103.094133 100.619259) (xy 103.543158 100.529942) (xy 104 100.5) (xy 104.456841 100.529942)
+				(xy 104.905866 100.619259) (xy 105.339392 100.766421) (xy 105.75 100.968911) (xy 106.130665 101.223263)
+				(xy 106.474873 101.525126) (xy 106.776736 101.869334) (xy 107.031088 102.25) (xy 107.233578 102.660607)
+				(xy 107.38074 103.094133) (xy 107.470057 103.543158)
+			)
+		)
+	)
+	(zone
+		(net 0)
+		(net_name "")
+		(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu")
+		(uuid "ddf50bca-e63c-4776-a56b-3760b413a9ee")
 		(name "hole keep-out h2")
 		(hatch edge 0.5)
 		(connect_pads
@@ -33424,7 +33424,7 @@
 		(net 8)
 		(net_name "GND")
 		(layer "In1.Cu")
-		(uuid "dd4fa962-eb02-447e-b66e-673bade1d537")
+		(uuid "bfd4bd2b-744c-4f78-9c69-92ca4ef815e7")
 		(name "plane GND")
 		(hatch edge 0.5)
 		(connect_pads
@@ -33446,7 +33446,7 @@
 		(net 63)
 		(net_name "+3V3_AON")
 		(layer "In2.Cu")
-		(uuid "a74c20c1-e460-4390-940b-0b99f4666675")
+		(uuid "f20426f3-2314-4e2c-9de6-e607bd1c6363")
 		(name "plane +3V3_AON")
 		(hatch edge 0.5)
 		(connect_pads

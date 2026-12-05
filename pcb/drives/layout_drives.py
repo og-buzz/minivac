@@ -37,7 +37,7 @@ CFG = {
     "power_nets": ["VMOT", "MOT_L_A", "MOT_L_B", "MOT_R_A", "MOT_R_B", "MOT_B_A", "MOT_B_B"],
     "global_nets": {"GND", "VMOT", "+3V3_AON", "+3V3_SNS", "MOT_VREF"},
     "columns": {"A": "j_pd", "B": "j_dc", "C": "j_pc"},
-    "fids": {"fid1": (55.0, 4.6), "fid2": (95.4, 12.0), "fid3": (4.6, 38.0)},
+    "fids": {"fid1": (55.0, 5.5), "fid2": (94.5, 12.0), "fid3": (5.5, 38.0)},   # dot edge 5 mm from the board edges (PCBWay design page)
     "halo": {"mot.ch_l.u": 0.3, "mot.ch_r.u": 0.3, "mot.ch_b.u": 0.3},
     "fixed": {
         "mot.port_l.j": (6.2, 25.0, 270),     # left drive motor (SH side entry), left end, mating face toward -x

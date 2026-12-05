@@ -42,7 +42,7 @@ GAP = 0.3                          # courtyard to courtyard for the automatic pl
 HOLES = {"h1": (4.0, 4.0), "h2": (96.0, 4.0), "h3": (4.0, 46.0), "h4": (90.0, 46.0)}
 HOLE_COPPER_R = 3.5                # no copper within 3.5 mm of a hole centre (rule area on every copper layer)
 HOLE_PART_R = 4.0                  # no courtyard within 4.0 mm (M3 standoff, 5.5 mm across flats: 3.2 mm to its corners, plus margin)
-FIDS = {"fid1": (4.6, 12.0), "fid2": (95.4, 12.0), "fid3": (4.6, 38.0)}   # default fiducial places (board tables may override)
+FIDS = {"fid1": (5.5, 12.0), "fid2": (94.5, 12.0), "fid3": (5.5, 38.0)}   # default places (board tables override); dot edge 5 mm from the edges
 FID_CLEAR_R = 2.0                  # no other part within 2 mm of a fiducial centre (the 2 mm mask opening plus 1 mm)
 
 # Seam columns (pcb/SPLIT.md, "Seams"): pin 1 position and rotation of the 2-row socket footprint, the same on every board that

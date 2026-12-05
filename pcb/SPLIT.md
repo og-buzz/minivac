@@ -72,11 +72,12 @@ the front row, even pins 2.54 mm behind). Footprints: stock KiCad `PinSocket_2xN
 | B | DRIVES - CONTROL | J23 ESQ-112-12-G-D (DRIVES), J25 ESQ-112-14-G-D (CONTROL) | (22.00, 5.00) | 20.2 .. 51.8 |
 | C | POWER - CONTROL through DRIVES | J21 ESQ-110-12-G-D (POWER), J24 ESQ-110-14-G-D (DRIVES, pass-through), J26 ESQ-110-14-G-D (CONTROL) | (59.84, 5.00) | 58.0 .. 84.5 |
 
-Pin k of one board's connector is pin k of the other's (J20.k = J22.k, J23.k = J25.k, J21.k = J24.k = J26.k). The sockets on
-top of CONTROL stay empty and give a probe point for every seam net.
+Pin k of one board's connector is pin k of the other's (J20.k = J22.k, J23.k = J25.k, J21.k = J24.k = J26.k). The sockets of
+J25 and J26 on top of CONTROL stay empty and give a probe point for every net of columns B and C; J22's top socket (column A)
+is under CONTROL.
 
 **Not reversible, not offset:** three columns of different lengths at fixed places, and the mounting holes are not a
-rectangle (rear-right hole 6 mm in from the corner: (4, 4), (96, 4), (4, 46), (90, 46)); a board turned or shifted by a pin
+rectangle (holes at (4, 4), (96, 4), (4, 46) and (90, 46): the rear-right one 6 mm further in from the right edge); a board turned or shifted by a pin
 does not meet its columns and holes. Samtec's "-XX" polarised option (a blanked position) can be added later.
 
 Column A (2 x 3), VMOT:
@@ -184,18 +185,24 @@ would need a panel (under 50 x 100 mm) and fill above 55 to 70 % of a single sid
 
 - POWER: 4 layers, 1.6 mm (PCBWay's default 4-layer stackup was not read; `PCBWAY.md` has only their 6-layer table), In1 solid
   GND, In2 VSYS plane (the zones are drawn; not filled).
-  All parts on top. J1 (USB-C) has its front face on the right edge (its courtyard 0.5 mm past the outline): the only part
-  inside the 3 mm margin, so that a USB plug can reach it.
+  All parts on top. J1 (USB-C) has its front face on the right edge (body 0.05 mm inside the outline, courtyard 0.5 mm past
+  it, shell pads 1.9 mm from the edge): the only part inside the 3 mm margin, so that a USB plug can reach it. PCBWay's layout
+  guide asks 0.5 mm from a part's body to the edge (`PCBWAY.md` on main): J1 is under it, on a short edge, not a conveyor edge.
 - DRIVES: 2 layers, B.Cu a ground plane, all parts on top. Credible on the numbers below; the open point is how many short
   jumps under the ground plane the routing needs.
 - CONTROL: 4 layers, In1 GND, In2 +3V3_AON plane, all parts on top.
 - Every board: four M3 holes with a copper keep-out of 3.5 mm radius (rule areas on every copper layer) and no part within 4.0 mm
-  of a hole centre; three fiducials (1 mm copper, 2 mm mask opening) on the top side near three corners; parts at least 3 mm
-  from the edges (J1 aside). PCBWay rules written into each board's `.kicad_pro` and `.kicad_dru` by the layout scripts:
+  of a hole centre (the holes are unplated: no copper); three fiducials (1 mm copper, 2 mm mask opening) on the top side near
+  three corners, the dot's edge 5.0 mm or more from every board edge; parts at least 3 mm from the edges (J1 aside).
+  Outer-layer copper within 3.5 mm of an edge (PCBWay's assembly FAQ asks for rails when copper is closer than that): none on
+  the two long edges of any board; on the short edges only J1's shell (1.9 mm, POWER) and J6, J7's mounting tabs (3.31 mm,
+  DRIVES). The inner planes are drawn 0.5 mm from the edges; the routing stage keeps outer copper 3.5 mm from the long edges,
+  or the planes too if PCBWay counts inner copper. PCBWay rules written into each board's `.kicad_pro` and `.kicad_dru` by the layout scripts:
   track 0.127 mm, clearance 0.152 mm, via 0.60 / 0.30 mm with 0.15 mm ring, via copper 0.152 mm from every pad (no via on a
   pad), 1 oz.
-- All three boards single-sided for assembly: SMD reflow on top, the through-hole parts (seam sockets, J1's shell pegs, J2, J3,
-  J5, J17, J18, J19) wave, selective or hand soldered from underneath.
+- All three boards single-sided for assembly (no part on the bottom of any board): SMD reflow on top, the through-hole parts
+  (POWER: J1's shell pins, J2, J3, J18, J20, J21; DRIVES: J5, J22, J23, J24; CONTROL: J17, J19, J25, J26) wave, selective or
+  hand soldered from underneath.
 
 ## 5. Leads
 
@@ -251,8 +258,8 @@ From the layout scripts' checks (run them to reproduce) and `control/escape_tria
 |---|---|---|---|
 | Parts placed, overlaps | 98 + holes, fiducials; 0 | 52; 0 | 125; 0 |
 | Fill of the top side (courtyards) | 1908 mm2: 38 % of the board, 47 % of the usable area | 1274 mm2: 25 % / 31 % | 2203 mm2: 44 % / 54 % |
-| Ratsnest (planes left out) | GND, VSYS out: 123 connections, 1099 mm | GND out: 83 connections, 982 mm | GND, +3V3_AON out: 214 connections, 2783 mm |
-| Straight-line crossings (different nets) | 171 (146 pairs of nets) | 90; 79 without the VMOT pour (68 pairs of nets) | 908 (775 pairs of nets) |
+| Ratsnest (planes left out) | GND, VSYS out: 123 connections, 1099 mm | GND out: 83 connections, 986 mm | GND, +3V3_AON out: 214 connections, 2787 mm |
+| Straight-line crossings (different nets) | 171 (146 pairs of nets) | 94; 83 without the VMOT pour (69 pairs of nets) | 906 (771 pairs of nets) |
 | Routing demand (RUDY) against the signal layers | peak 0.33, 95th percentile 0.16 (2 layers) | peak 0.51, 95th percentile 0.24 (1 layer) | peak 0.54 at the supervisor's front edge, 95th percentile 0.31 (2 layers) |
 | DRC, all but unconnected items | 5: silk of J1 at the edge (2), silk of J2 over its own pads (2), J1's footprint differs from its library copy (1) | 2: silk of J5 over its own pads | 3: silk of J17 over its pads (2), J16's library copy (1) |
 
@@ -284,7 +291,7 @@ ratsnest lines and overstate what routing meets; they serve to compare placement
 - POWER: holds on 4 layers, one side. Room is ample (47 % of the usable area), demand low (0.33 peak). The tight points are the
   charger's power stage (C1..C5) and the single ground pin; both are placement-compatible.
 - DRIVES: 2 layers and one side are credible: 31 % fill, the drivers' power paths are short and on top, VMOT a top pour. What
-  remains open is the number of short jumps under the ground plane; 68 pairs of signal nets cross on straight lines, many of which
+  remains open is the number of short jumps under the ground plane; 69 pairs of nets cross on straight lines, many of which
   routing avoids by going round. If more than about 15 to 20 jumps (each a slot in the ground plane) are needed, DRIVES goes to
   4 layers, at PCBWay's 4-layer price.
 - CONTROL: 4 layers and one side hold for placement (54 % of the usable area, no overlap, the supervisor's full fan-out room
@@ -339,3 +346,6 @@ connectors were renamed J20..J26 once by hand in the board files, which atopile 
 5. Sensor, camera and button connector places (section 5) are assumptions for the body revision.
 6. SW1 (charger QON button) is covered in the stack; keep it for bench use or drop it in favour of J17.
 7. The I2C bus has less rise-time margin (section 2); 2.2 k pull-ups would restore it if the routed bus measures high.
+8. PCBWay points still open in `PCBWAY.md`: whether a 0.4 mm QFN is in their assembly range, whether inner-layer copper counts
+   in the 3.5 mm edge rule, the fiducial mask opening (1.7 mm on their assembly page, 2.0 mm used here as on the other boards),
+   and their default 4-layer stackup.
