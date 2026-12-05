@@ -33,8 +33,8 @@ pack lead (bring-up step 3). Q1 (the ship FET) uses TI's recommended land patter
 0.45 mm (stage 4), so gate and source pads are 0.20 mm apart; the leads are 0.28 to 0.40 mm wide. Two test pads (PACK+, BAT) are
 underneath. CHG_INT leaves the charger by a tented via under the package. Several decoupling and power-stage capacitors sit 3 to 6.6 mm
 from their pins (the check lists 16 over 3 mm, among them C9 6.4 mm and C10 4.6 mm at the charger). The long list of hand-fitted parts
-follows `../BOM.md`'s stock check, which may be out of date. Rotations in the placement file are KiCad's and must be checked in JLCPCB's
-preview. The thermal paths of the charger and the three motor drivers (underneath, into In1 and In4 through vias) were not
+follows `../BOM.md`'s stock check, which may be out of date. Rotations in the placement files are KiCad's and must be checked in PCBWay's
+placement review. The thermal paths of the charger and the three motor drivers (underneath, into In1 and In4 through vias) were not
 calculated. The 6-layer stackup is the one JLCPCB's impedance page lists as "No requirement" (no stackup chosen); that the order form
 gives exactly this build when nothing is chosen was not checked. **130 vias sit on pads of their own net** (107 from the autorouter and
 the finishing router, 15 thermal vias in the motor drivers' pads, 4 from the tables and pre-routes, among them the via of the 5 V
@@ -122,37 +122,35 @@ To route by hand in KiCad: open the board, route with the interactive router, sa
 copper into `layout_routed.json`; refused if a footprint or net changed), `route`, `check`. Without `adopt` the next `route` draws the
 board again from the stored files and the hand work is lost (`NOTES.md`, "Hand routing in KiCad and `adopt`").
 
-### How to order (JLCPCB)
+### How to order (PCBWay)
 
-`fab/` is written by `layout_main.py fab`, which refuses while the DRC shows an unconnected item or an error; write it again after any
-change of the board. It holds `gerber/` (18 files: six copper layers, two masks, two pastes, two silkscreens, the edge, the plated and
-the non-plated drill file with their maps, the job file), `main-gerber.zip` (the same 18 files), `main-bom.csv`, `main-cpl.csv`,
-`hand-fitted.csv` and `rotation-check.txt`.
+The board house is PCBWay. `fab/pcbway/` is written by `layout_main.py fab` (through `../pcbway_fab.py`), which refuses while the DRC shows an unconnected item or an error; write it again after any change of the board. PCBWay's figures and where this board falls short of them are in `../PCBWAY.md`.
 
-1. PCB: upload `fab/main-gerber.zip`. 6 layers, 1.6 mm, FR-4, ENIG, 1 oz outer / 0.5 oz inner, no stackup chosen (JLCPCB's
-   "No requirement" build, `NOTES.md` "Layout, stage 4"; check that the order form shows those layer thicknesses), layer order from
-   the file names: F_Cu (1), In1_Cu (2, ground), In2_Cu (3), In3_Cu (4), In4_Cu (5, ground with the VMOT and VBUS strips), B_Cu (6).
-   **Vias: filled and capped** (whatever the order form calls its option for vias in pads; its name there was not looked up), not
-   merely tented: 130 vias sit on pads, listed below.
-   The drill files and the coordinates use the robot's origin (X = 0, Y = 0),
-   which lies outside the board; the Gerbers and the placement file use the same origin.
-2. Assembly: "Standard PCBA", both sides. BOM `fab/main-bom.csv`, placement `fab/main-cpl.csv` (both sides, KiCad's rotations unchanged).
-   In the placement preview check the rotation of every part listed in `fab/rotation-check.txt` (polarised parts and parts with more than
-   two pads); correct them there.
-3. Fit by hand the parts of `fab/hand-fitted.csv` (next section). The three 5 A fuses F1, F2, F3 (Littelfuse 0451005.MRL) are soldered
-   parts in the assembly files since 2026-12-05 (they were pushed into holders before).
+`fab/pcbway/` holds `main-gerber.zip` (the same 18 files as `fab/main-gerber.zip`: six copper layers, two masks, two pastes, two silkscreens, the edge, the plated and the non-plated drill file with their maps, the job file), `main-bom.csv` (246 parts on 77 lines: every part of the board, with maker, maker part number, description, package, SMD / through-hole type, the LCSC number for reference, a "PCBWay to fit" column and a "Previously hand-fitted" column) and `main-centroid.csv` (246 rows: designator, X, Y, rotation, side; 62 top, 184 bottom).
+
+What to upload and choose (names as PCBWay's quote form may show them; the form was not opened):
+
+1. PCB: `fab/pcbway/main-gerber.zip`. 6 layers, 1.6 mm, FR-4, ENIG, outer copper 1 oz, inner copper: **see the stackup note**, 4.9 x 14.5 cm size (outline 145.3 x 49.3 mm, not rectangular), 1 board per design. Layer order from the file names: F_Cu (1), In1_Cu (2, ground), In2_Cu (3), In3_Cu (4), In4_Cu (5, ground with the VMOT and VBUS strips), B_Cu (6).
+2. **Vias in pads: resin filled and capped** (PCBWay's name for it: via-in-pad, "all vias filled with resin and capped"): 131 vias sit on pads of their own net (the list below says 130; a recount with pcbnew gives 131), 14 with a 0.20 mm hole and 117 with a 0.30 mm hole. Ask the question in "Before ordering" first. It may cost extra and take longer; PCBWay's pages give no amount.
+3. **Stackup note:** the board file carries JLCPCB's build (prepreg 0.0994 / core 0.55 / prepreg 0.1164 / core 0.55 / prepreg 0.0994 mm, 0.5 oz inner copper). PCBWay's default 6-layer 1.6 mm build is dielectrics of 0.11 / 0.53 / 0.11 / 0.53 / 0.11 mm with 35 um inner copper, and their page lists no 0.5 oz inner copper. No impedance is controlled on this board, so the default build serves. Either take PCBWay's default (1 oz inner copper) and say so, or choose "Custom Stackup" and ask for the build above; their engineers then confirm it after the order.
+4. Assembly: both sides. Upload `fab/pcbway/main-bom.csv` and `fab/pcbway/main-centroid.csv` (KiCad's rotations, unchanged: counter-clockwise, 0 to 360; origin at the robot origin like the Gerbers; bottom-side parts are not mirrored in the X column). PCBWay's pages give no origin or rotation convention, so check every part in their placement review, above all those in `fab/rotation-check.txt` (polarised parts and parts with more than two pads, the file is the JLCPCB one).
+5. The 37 parts marked "Yes" in "Previously hand-fitted" (list in `fab/hand-fitted.csv`) were left to hand soldering under JLCPCB for lack of stock there, because they are through hole, or (D4, D9, D10, LED1, R3, U3, U5 to U7, U10) because the lookup did not find them. Strike a line to solder that part by hand, or leave it for PCBWay to source at quote time; PCBWay shows any substitution for approval. The through-hole ones (J2, J3, J5, J17, J18, J19) need their through-hole service. J16 (Tag-Connect pads), the test pads and the mounting holes are not parts and are not in the files.
+6. Panel and fiducials: the board is under PCBWay's 50 x 100 mm assembly minimum on its short side and not rectangular, so ask for break-away rails on the two longer edges, or a panel, with PCBWay's own fiducials on the rails. The board has no fiducials of its own (`../PCBWAY.md` for where they would fit).
+7. The drill files and the coordinates use the robot's origin (X = 0, Y = 0), which lies outside the board; the Gerbers and the centroid file use the same origin.
+
+JLCPCB as the alternative: the JLCPCB set is still written (`fab/main-gerber.zip`, `fab/main-bom.csv`, `fab/main-cpl.csv`, `fab/hand-fitted.csv`, `fab/rotation-check.txt`) and is as before: 6 layers, 1.6 mm, ENIG, 1 oz outer / 0.5 oz inner, no stackup chosen, filled and capped vias, "Standard PCBA" on both sides, the parts of `fab/hand-fitted.csv` soldered by hand.
 
 #### Before ordering: what is still to check
 
 None of these is settled by the files; each is a check a person makes at the order form or on the bench.
 
-- [ ] The stackup: with no stackup chosen, the order form shows the layer thicknesses of "The board as laid out" (not checked).
-- [ ] Filled and capped vias are chosen, and what they cost (stage 4 read on JLCPCB's pages that this is free and the default on
-      6-layer boards; not checked again, and not on the order form). Without them solder can run into the 130 vias on pads.
-- [ ] The Gerbers look right in a viewer or in JLCPCB's preview (they were not opened in one): six copper layers in the order above,
-      the two wire-slot cut-outs and the two boss holes in the outline, the drill origin.
-- [ ] The rotation of every part in `fab/rotation-check.txt` in the placement preview (KiCad's rotations, uncorrected).
-- [ ] Stock of the parts in `fab/hand-fitted.csv` and of the assembled ones (`../BOM.md` was checked on 2026-12-03).
+- [ ] **Via-in-pad, ask PCBWay:** can the 131 vias on pads (14 with a 0.20 mm hole, 117 with 0.30 mm) be resin filled and capped, what does it cost, and what does it do to the lead time? Their HDI page gives 0.254 mm as the smallest resin-filled hole and their plug table gives 70 % fullness below 0.4 mm. Without filling, solder can run into the vias.
+- [ ] **Outer tracks of 0.10 mm** (306 segments) against PCBWay's 0.127 mm at 1 oz: ask whether they build it (the tolerance page names 0.10 mm as the limit) or accept a quote that charges for it. Seven outer spacings are 0.150 to 0.151 mm against 0.152 mm. The 264 small vias have a 0.125 mm ring against 0.15 mm (0.127 mm in the advanced table). Places and coordinates: `../PCBWAY.md`.
+- [ ] The stackup and the inner copper weight (item 3 above): which build PCBWay shows on the order, and that the inner 0.10 mm tracks are accepted with it.
+- [ ] The order form's names for the options above and the fiducials and rails (the form was not opened).
+- [ ] The Gerbers look right in a viewer or in PCBWay's preview (they were not opened in one): six copper layers in the order above, the two wire-slot cut-outs and the two boss holes in the outline, the drill origin.
+- [ ] The rotation and side of every part in PCBWay's placement review, those in `fab/rotation-check.txt` first (KiCad's rotations, uncorrected).
+- [ ] Stock and price of the parts at PCBWay's quote (`../BOM.md` is JLCPCB's and LCSC's stock check of 2026-12-03); which of the 37 previously hand-fitted lines to strike. The maker part numbers of C72043 (LED1), C5267399 (U10), C5218849 (U5 to U7), C5736151 (D4, D9, D10), C2887910 (U3) and C4212132 (R3) come from the part files, not from the lookup (it did not find them); C431092 (J3) is XT30PW-M30.G.Y at LCSC.
 - [ ] The XT30's polarity on the real receptacle and on the pack lead (bring-up step 3); the Tag-Connect cable's pin order against
       J16 before first use (`supervisor.ato`); the mated height of the fan plug (an estimate).
 - [ ] The firmware's pin list has `MUX_RST` on PD5 (pin 55), not PB13, and never selects channel 7 of the I2C switch; `MOT_VREF_EN` on
@@ -178,9 +176,9 @@ ground vias named below). By pad (a number in brackets: that many vias on the pa
   R108.1, R108.2, R110.2, R112.1, R113.2, R118.1, R119.1, SW1.1, TP4.1, TP5.1, TP7.1, TP11.1, TP15.1, TP22.1, TP23.1, U3.1, U5.9, U6.9,
   U8.3, U9.16, U11.10, U11.4, U11.5, U12.64, U16.3.
 
-### Fitted by hand
+### Fitted by hand (JLCPCB set only; PCBWay is asked to fit all of them)
 
-`fab/hand-fitted.csv` lists them with the reason; they are not in the BOM and placement files. Through hole (soldered by hand after the assembly): J2, J5 and J17 (JST PH side entry),
+`fab/hand-fitted.csv` lists them with the reason; they are not in the JLCPCB BOM and placement files, but they are in `fab/pcbway/main-bom.csv`, marked "previously hand-fitted". Through hole (soldered by hand after the assembly): J2, J5 and J17 (JST PH side entry),
 J3 (XT30 pack connector), J18 (JST VH side entry, fan power), J19 (JST XH, fan signal). Pads only: J16 (Tag-Connect TC2030, no part), the
 21 test pads (TP1 to TP8, TP10 to TP15, TP18 to TP24; TP16 and TP17 were taken out in stage 6). Flagged in `../BOM.md` as out of stock (OUT) or not found (?): BUZZER1 (Murata PKLCS1212, OUT); C13, C14, C15, C25,
 C26 (Samsung CL31A106KBHNNNE 10 uF 50 V 1206, OUT); C16, C24, C27, C71, C72, C74 (Samsung CL05B104KB54PNC 100 nF 0402, OUT); D1 (TI TVS2200,
@@ -188,8 +186,8 @@ OUT); D4, D9, D10 (TI ESD2CAN24, ?); J8, J11, J12, J13 (JST BM04B-SRSS-TB, OUT);
 R17, R18 (10 ohm, OUT); R114 (270 k, OUT); U3 (TI INA228, ?); U5, U6, U7 (TI DRV8231A, ?); U10 (ST LSM6DSV, LGA-14, ?); U13 (TI SN74LVC1G17, OUT).
 Several of these (the LGA gyro U10, the VSSOP INA228 U3, the PowerPAD drivers, the WSON TVS) need hot air or a stencil to fit by hand.
 
-At the time of the order, check these numbers in JLCPCB's parts list again: several were out of stock or missing in the lookup of `../BOM.md`
-(2026-12-03); any that is in stock then can go back into the assembly (remove it from `layout_fab.py`'s list by updating `../BOM.md`).
+For a JLCPCB order, check these numbers in JLCPCB's parts list again: several were out of stock or missing in the lookup of `../BOM.md`
+(2026-12-03); any that is in stock then can go back into the assembly (remove it from `layout_fab.py`'s list by updating `../BOM.md`). For a PCBWay order the same parts are in the BOM and PCBWay quotes them.
 
 ### Bring-up order
 

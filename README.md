@@ -227,7 +227,7 @@ KiCad's 3D view; only the parts whose models are in the repository show.
 </table>
 
 **Status: routed, never built.** KiCad's design-rule check shows 0 unconnected items and
-0 errors, and the order files are in `pcb/board/fab/`. It has not been ordered. This is a
+0 errors, and the order files are in `pcb/board/fab/` (a set for PCBWay, the board house, in `pcb/board/fab/pcbway/`). It has not been ordered. This is a
 first prototype spin, and several things in it rest on estimates. The list
 ["Before ordering"](pcb/board/README.md#before-ordering-what-is-still-to-check) in
 `pcb/board/README.md` says what a person must still check: filled and capped vias, the
@@ -243,7 +243,7 @@ A plain rectangle of 56.5 × 22.3 mm on two layers, long and narrow to sit betwe
 cells. It holds the protector, its two MOSFETs, a thermistor and a soldered 15 A fuse; the
 cells and the lead are soldered to pads. The picture shows the bare board, because the part
 models are not in the repository. **Status:** laid out and routed, rule check clean
-(0 errors, 0 unconnected), order files in `pcb/pack/fab/`. Not ordered, not built. The
+(0 errors, 0 unconnected), order files in `pcb/pack/fab/` (PCBWay set in `pcb/pack/fab/pcbway/`). Not ordered, not built. The
 robot's body has no place for it yet.
 
 ### Camera board
@@ -251,11 +251,11 @@ robot's body has no place for it yet.
 A small carrier for the vision processor and the camera light: a rectangle of 30 × 26 mm on
 two layers, the module, the two connectors and four test pads on top, ten small parts
 underneath. **Status:** laid out and routed, rule check clean (0 errors, 0 unconnected),
-order files in `pcb/camera/fab/`. Not ordered, not built: its outline and mounting holes are
+order files in `pcb/camera/fab/` (PCBWay set in `pcb/camera/fab/pcbway/`). Not ordered, not built: its outline and mounting holes are
 provisional until the robot's front is settled (`pcb/camera/README.md`, "Before ordering").
 
 More in [`pcb/README.md`](pcb/README.md), with the parts, stock and prices in
-[`pcb/BOM.md`](pcb/BOM.md). The thinking behind the architecture is in
+[`pcb/BOM.md`](pcb/BOM.md) and what PCBWay, the board house, requires in [`pcb/PCBWAY.md`](pcb/PCBWAY.md). The thinking behind the architecture is in
 [`docs/ELECTRONICS.md`](docs/ELECTRONICS.md). No firmware exists.
 
 ## Build it in steps 🔧

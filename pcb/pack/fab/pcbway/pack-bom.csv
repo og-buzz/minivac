@@ -1,0 +1,18 @@
+Item,Designator,Quantity,Manufacturer,Manufacturer Part Number,Description,Package,Type,LCSC Part # (reference),PCBWay to fit,Previously hand-fitted,Note
+1,"C1,C9",2,Samsung Electro-Mechanics,CL10B105KA8NNNC,"MLCC, 1uF 25V ±10%",C0603,SMD,C29936,Yes,,
+2,"C2,C3,C4,C5,C6,C7,C8",7,Yageo,CC0603KRX7R9BB104,"MLCC, 100nF 50V ±10%",C0603,SMD,C14663,Yes,,
+3,D1,1,Diodes Incorporated,1N4148WS-7-F,Switching diode 1N4148WS,SOD-323_L1.8-W1.3-LS2.5-RD,SMD,C60580,Yes,,
+4,D2,1,onsemi,MMSZ5246BT1G,"Zener diode 16 V, SOD-123",SOD-123_L2.8-W1.8-LS3.7-RD,SMD,C52809,Yes,,
+5,F1,1,Littelfuse,0451015.MRL,"Fuse 15 A 65 V very fast acting, 2410",Littelfuse_NANO2_451_2410,SMD,C44480,Yes,,
+6,"Q1,Q2",2,Texas Instruments,CSD17581Q5A,"N-channel MOSFET, VSONP-8 5 x 6 mm",VSONP-8-1EP_5x6_P1.27mm,SMD,C471056,Yes,,
+7,"R1,R4",2,UNI-ROYAL (Uniroyal Electronics),0603WAF1004T5E,"Chip resistor, 1MΩ ±1%",R0603,SMD,C22935,Yes,,
+8,R2,1,UNI-ROYAL (Uniroyal Electronics),0603WAF4701T5E,"Chip resistor, 4.7kΩ ±1%",R0603,SMD,C23162,Yes,,
+9,R3,1,UNI-ROYAL (Uniroyal Electronics),0603WAF3304T5E,"Chip resistor, 3.3MΩ ±1%",R0603,SMD,C26096,Yes,,
+10,"R5,R15",2,UNI-ROYAL (Uniroyal Electronics),0603WAF1002T5E,"Chip resistor, 10kΩ ±1%",R0603,SMD,C25804,Yes,,
+11,"R6,R7,R8,R9,R12,R13",6,UNI-ROYAL (Uniroyal Electronics),0603WAF1000T5E,"Chip resistor, 100Ω ±1%",R0603,SMD,C22775,Yes,,
+12,R10,1,UNI-ROYAL (Uniroyal Electronics),0603WAF4703T5E,"Chip resistor, 470kΩ ±1%",R0603,SMD,C23178,Yes,,
+13,R11,1,UNI-ROYAL (Uniroyal Electronics),0603WAF1003T5E,"Chip resistor, 100kΩ ±1%",R0603,SMD,C25803,Yes,,
+14,R14,1,Yageo,PA2512FKF7W0R004E,"Shunt resistor 4 mOhm 1 % 2 W, 2512",RES-SMD_L6.4-W3.2-A,SMD,C326588,Yes,,
+15,R16,1,KUU,KNTC0603/10KJ3380,"NTC thermistor 10 kOhm 5 %, B25/50 3380 K, 0603",R0603,SMD,C22389963,Yes,,"Maker name as shown in LCSC's picture file names, unverified"
+16,R17,1,UNI-ROYAL (Uniroyal Electronics),0603WAF1001T5E,"Chip resistor, 1kΩ ±1%",R0603,SMD,C21190,Yes,,
+17,U1,1,Texas Instruments,BQ7791501PWR,"Battery protector, 3-5 cell, TSSOP-24",TSSOP-24_4.4x7.8mm_P0.65mm,SMD,C2876947,Yes,,
