@@ -106,7 +106,7 @@ bootloader on a blank part, AN2606 Rev 71 Table 112.
 | 2 | PC12 (FT) | BUZZ | TIM14_CH1, AF2 (T17) | — | OK |
 | 3 | PC13 (FT) | SUP_QON_RD | GPIO in, EXTI13, WKUP2 | — | OK (input only; PC13…15 may only sink, T12 note 1) |
 | 4 | PC14-OSC32_IN (FT) | FLOW_INT | GPIO in, EXTI14 | — | OK; enable an internal pull while the sensor rail is off |
-| 5 | PC15-OSC32_OUT | SUP_NC_PC15 | spare | — | OK |
+| 5 | PC15-OSC32_OUT | SW_FAULT [since 2026-12-05; was spare, `SUP_NC_PC15`] | GPIO in with pull-up, EXTI15: the FAULT outputs (open drain) of the sensor-rail TPS2553 (U17) and the left encoder-supply one (U8) | — | OK (input only; PC13…15 may only sink, T12 note 1) |
 | 6 | VBAT | +3V3_AON | 1.55…3.6 V (3.7.1) | — | OK |
 | 7 | VREF+ | +3V3_AON | 2 V…VDDA when VDDA ≥ 2 V (3.7.1); 100 nF (Fig. 15; 1 µF only with VREFBUF) | — | OK |
 | 8 | VDD/VDDA | +3V3_AON | 100 nF + 4.7 µF (Fig. 15, C72, C73) | — | OK |
@@ -137,7 +137,7 @@ bootloader on a blank part, AN2606 Rev 71 Table 112.
 | 33 | PB13 (FT_fs) | MUX_RST [spare, `SUP_NC_PB13`, since layout stage 6; MUX_RST is on pin 55: note at the top] | GPIO out | SPI2_SCK, pull-down | OK (keeps the I2C switch in reset) |
 | 34 | PB14 (FT_fs) | LED_STAT | GPIO out, sinks 1.2 mA | SPI2_MISO, driven high once DMA armed | OK (LED off) |
 | 35 | PB15 (FT_fcs) | SUP_NC_PB15 | spare | SPI2_MOSI, pull-down | OK |
-| 36 | PA8 (FT_fcs) | SUP_NC_PA8 | spare | — | OK |
+| 36 | PA8 (FT_fcs) | MOT_VREF_EN [since 2026-12-05; was spare, `SUP_NC_PA8`] | GPIO out, push-pull: top of the motor drivers' VREF divider (132 µA) | — | OK (reset: analog, or the UCPD1 dead-battery pull-down, T12 note 4: VREF 0 V, no motor current) |
 | 37 | PA9 (FT_fds) | SUP_NC_PA9 | spare | USART1_TX, push-pull | OK; proposed for DBG_TX (finding 10) |
 | 38 | PC6 (FT_s) | MOT_L_IN1 | TIM3_CH1, AF1 (T17) | — | OK |
 | 39 | PC7 (FT_s) | MOT_L_IN2 | TIM3_CH2, AF1 (T17) | — | OK |
@@ -157,7 +157,7 @@ bootloader on a blank part, AN2606 Rev 71 Table 112.
 | 53 | PD3 (FT_ds) | SUP_NC_PD3 | spare | — | OK |
 | 54 | PD4 (FT_s) | CAM_LED | GPIO out | — | OK |
 | 55 | PD5 (FT) | DBG_TX | USART2_TX, AF0 (T18) | — | OK; better on PA9 (finding 10) |
-| 56 | PD6 (FT) | DBG_RX | USART2_RX, AF0 (T18) | — | OK; better on PA10 |
+| 56 | PD6 (FT) | ENC_R_FAULT [since 2026-12-05; DBG_RX at this review, then spare `SUP_NC_PD6`] | GPIO in with pull-up, EXTI6: FAULT output (open drain) of the right encoder-supply TPS2553 (U16) | — | OK (not touched by the ROM bootloader) |
 | 57 | PB3 (FT_a) | ENC_R_B | TIM2_CH2, AF2 (T15) | — | OK |
 | 58 | PB4 (FT_a) | SPI_MISO | SPI1_MISO, AF0 (T15) | — | OK |
 | 59 | PB5 (FT) | SPI_MOSI | SPI1_MOSI, AF0 (T15) | — | OK |
@@ -175,7 +175,7 @@ bootloader on a blank part, AN2606 Rev 71 Table 112.
 - PWM resolution: TIM3 and TIM15 at 64 MHz give 2560 steps at 25 kHz edge-aligned (11.3 bits),
   1280 centre-aligned (10.3 bits) [E]. TIM1 and TIM15 may also run from PLLQCLK up to 128 MHz [V RM0444
   section 5].
-- EXTI: lines 0, 1, 3, 4, 10, 11, 12, 13, 14 are used once each (EXTI line n can serve only one
+- EXTI: lines 0, 1, 3, 4, 10, 11, 12, 13, 14 (and 15 for `SW_FAULT`, 6 for `ENC_R_FAULT`, since 2026-12-05) are used once each (EXTI line n can serve only one
   port's pin n) [E]. USART3 wake-up does not need a GPIO EXTI line.
 - DMA: 12 channels through DMAMUX [V DS13560 features]; ADC, SPI1 RX/TX, I2C1 RX/TX, USART3 RX/TX,
   TIM16 (DShot) and USART6 RX or TIM17 need about 10 [E].

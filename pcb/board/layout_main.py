@@ -270,6 +270,21 @@ HOLD = {
     # beside the place of the removed test pad TP17 (RESERVED): the reserved rectangle is not cell for cell the pad's box, and
     # without this line R116 moves 0.25 mm (and six parts placed after it by 0.001 to 0.003 mm)
     "sns.r_dis_pu": ("F", 115.429, 80.4, 270),      # R116
+    # (review fixes, 2026-12-05) the thermistor lead's ESD clamp D3 and 100 ohm R23 (charger.ato), in the free pocket under the board
+    # beside J2 pin 1 (the only free place within reach of the pin; found with the placer's own occupancy grid on the finished board)
+    "chg.d_ntc": ("B", 125.0, 111.5, 270),          # D3, pin 1 0.9 mm below J2 pin 1
+    "chg.r_ntc": ("B", 123.25, 113.5, 270),         # R23
+    # the same fixes changed the nets of R63 pin 1 (+3V3_AON -> MOT_VREF_EN), of U17 pin 4 (-> SW_FAULT) and of J2 pin 1 (NTC -> NTC_LEAD),
+    # which moves the placer's targets of these parts (and, through them, of the parts placed after them): each stays where it was
+    "sns.u1": ("B", 137.571, 94.787, 0),            # U17
+    "tp_ntc": ("F", 131.7, 106.258, 0),             # TP8
+    "mot.rvr_t": ("B", 134.093, 103.699, 90),       # R63
+    "r_scl_pu": ("B", 158.355, 81.721, 180),        # R38
+    "r_sda_pu": ("B", 143.966, 107.461, 0),         # R39
+    "sns.r_imu_cs": ("B", 144.081, 109.617, 0),     # R85
+    "sup.r_led": ("B", 140.466, 112.876, 180),      # R92
+    "sup.r_qon_pu": ("B", 136.557, 110.862, 0),     # R94
+    "vf.d_thr": ("B", 166.835, 72.835, 180),        # D20
 }
 
 # ESCAPE: bands kept free round the pins of the fine-pitch ICs for their fan-out (address, side, grow, inner shrink or None,

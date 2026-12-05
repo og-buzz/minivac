@@ -18,6 +18,7 @@ import I2C
 #   NTC = Vishay NTCLE100E3 data sheet, document 29049 (revision 07-May-2025),
 #         https://www.vishay.com/docs/29049/ntcle100.pdf (resistance table, 10 k column)
 #   CSD = TI CSD17575Q3 data sheet, https://www.ti.com/lit/ds/symlink/csd17575q3.pdf
+#   ESD = TI TPD1E10B06 data sheet, SLLSEB1G (Feb 2012, revised Aug 2024), https://www.ti.com/lit/ds/symlink/tpd1e10b06.pdf
 #
 # Every part is a ready-made component from parts/ (made with `ato create part`),
 # so a build needs neither the network nor the atopile sign-in. A ready-made part has
@@ -26,7 +27,7 @@ import I2C
 #
 # No net name is set in this module (KiCad joins nets by name); main.ato names them.
 # Internal nets, for naming from outside: sw1, sw2, btst1, btst2, pmid, regn, prog,
-# ilim, sdrv, bat_ic, batp, vbus_snub, led_a. Pin-side node of the thermistor: `ntc`.
+# ilim, sdrv, bat_ic, batp, vbus_snub, led_a. Pin-side node of the thermistor: `ntc`; connector side of its 100 ohm: `ntc_lead`.
 
 from "parts/Texas_Instruments_BQ25798RQMR/Texas_Instruments_BQ25798RQMR.ato" import Texas_Instruments_BQ25798RQMR_package
 from "parts/Texas_Instruments_CSD17575Q3/Texas_Instruments_CSD17575Q3.ato" import Texas_Instruments_CSD17575Q3_package
@@ -49,6 +50,7 @@ from "parts/C_K_KSR221GLFS/C_K_KSR221GLFS.ato" import C_K_KSR221GLFS_package
 from "parts/JST_S2B_PH_K_S_LF__SN/JST_S2B_PH_K_S_LF__SN.ato" import JST_S2B_PH_K_S_LF__SN_package
 from "parts/YAGEO_RC0603FR_072RL/YAGEO_RC0603FR_072RL.ato" import YAGEO_RC0603FR_072RL_package
 from "parts/UNI_ROYAL_0603WAF2001T5E/UNI_ROYAL_0603WAF2001T5E.ato" import UNI_ROYAL_0603WAF2001T5E_package
+from "parts/Texas_Instruments_TPD1E10B06DPYR/Texas_Instruments_TPD1E10B06DPYR.ato" import Texas_Instruments_TPD1E10B06DPYR_package
 
 module Charger:
     """
@@ -66,7 +68,7 @@ module Charger:
       ce          charge enable input, active LOW, 100 k pull-down inside: charging
                   allowed when the line floats or the host is in reset
       qon         push button to GND (inside) and wake / reset line, internal pull-up in the IC
-      ntc         the TS node; the 2-pin thermistor connector (pin 1 = TS, pin 2 = GND) is inside
+      ntc         the TS node; the 2-pin thermistor connector (pin 1 = TS through 100 ohm, pin 2 = GND) is inside
       dp, dm      USB D+ / D- of the input receptacle, to BQ25798 pins 6 and 7 (see item D+/D- below)
 
     ------------------------------------------------------------------------------
@@ -142,6 +144,9 @@ module Charger:
         Firmware can move T3 to 40.9 C (TS_WARM = 3, 37.7 %) or change the JEITA settings.
       Open thermistor connector: TS rises to 89 % of REGN (above T1): "cold", charging suspended. Shorted: 0 %, "hot": suspended. Both fail safe.
         With VBUS absent REGN is off, so the divider draws nothing from the battery. Divider current from REGN at 0 C: 0.17 mA.
+      Review fix 2026-12-05: 100 ohm (r_ntc) between the connector and the TS node, and an ESD clamp (d_ntc) at the connector (see the connector
+        below). The 100 ohm adds to the NTC: hot stop 45.6 C instead of 45.0 C (4 372 - 100 = 4 272 ohm, B 3977 K), cold stop 0.06 C later:
+        within the worst-case bands above; rt1 / rt2 are left as they are.
     ------------------------------------------------------------------------------
     ILIM_HIZ (DS 7.3.4.3, Eq. 1, Table 5-1; Figure 8-1 divides REGN too)
       V = 1 V + 0.8 ohm x ILIM. The pin sets a high clamp for IINDPM (the POR default of 3 A is cut down to it) and the host cannot
@@ -227,6 +232,7 @@ module Charger:
     ce = new ElectricLogic
     qon = new ElectricLogic
     ntc = new Electrical        # TS node (named NTC from main.ato)
+    ntc_lead = new Electrical   # thermistor connector pin 1, before the 100 ohm (named NTC_LEAD from main.ato)
     dp = new Electrical         # USB D+ to pin 6
     dm = new Electrical         # USB D- to pin 7
 
@@ -441,5 +447,20 @@ module Charger:
     # j_ntc: JST S2B-PH-K-S(LF)(SN), C173752, PH 2.0 mm, 2 pins, right angle, through hole.
     #        Mating housing PHR-2 with the NTC's leads; the NTC (Vishay NTCLE100E3103JB0) is taped to the middle cell.
     j_ntc = new JST_S2B_PH_K_S_LF__SN_package
-    ntc ~ j_ntc.1; j_ntc.2 ~ power_in.lv
+    ntc_lead ~ j_ntc.1; j_ntc.2 ~ power_in.lv
+    # Review fix 2026-12-05: the thermistor lead runs to the pack, outside the board; TS has a 6 V absolute maximum and HBM +/-2 kV (DS 6.1, 6.2).
+    #   d_ntc: TI TPD1E10B06DPYR, LCSC C48260, X1SON-2 (DPY) 1.0 x 0.6 mm, bidirectional single-channel ESD diode [ESD]. Pin 1 on the lead at
+    #     J pin 1, pin 2 to ground (ESD Table 4-1). ESD 5.6: VRWM 5.5 V, above the highest normal level on the lead (89 % of REGN, 4.6 V, with the
+    #     thermistor unplugged, above); breakdown 6 V min at 1 mA; clamp 10 V max at 1 A and 14 V max at 5 A (8/20 us); leakage 100 nA max at
+    #     5 V: against the TS network (7.87 k || 64.9 k || NTC, about 2.7 kohm at 45 C) that is at most 0.27 mV, nothing beside the
+    #     comparators' 1 % of REGN steps; capacitance 12 pF typ (irrelevant on a DC node); IEC 61000-4-2 +/-30 kV contact (5.3), 6 A surge.
+    #     The ESD2CAN24-Q1 already on the parts list was considered first: it suits electrically only loosely (24 V stand-off, 37 V clamp for a
+    #     6 V pin) and its SOT-23 (3.2 x 3.4 mm courtyard) has no free place within reach of J pin 1 without moving other parts.
+    #   r_ntc: UNI-ROYAL 0603WAF1000T5E, C22775, 0603, 100 ohm +/-1 %: between the connector side (ntc_lead) and the TS network, so that what
+    #     passes the clamp (10..14 V) reaches pin 16 through 100 ohm, limited by the pin's own ESD structure, not straight from the lead.
+    d_ntc = new Texas_Instruments_TPD1E10B06DPYR_package
+    d_ntc.IO ~ ntc_lead
+    d_ntc.GND ~ power_in.lv
+    r_ntc = new UNI_ROYAL_0603WAF1000T5E_package
+    ntc_lead ~ r_ntc.1; r_ntc.2 ~ ntc
 

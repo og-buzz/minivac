@@ -539,4 +539,11 @@
 		(options "")
 		(descr "atopile: part lib: JST_S2P_VH_LF__SN")
 	)
+	(lib
+		(name "Texas_Instruments_TPD1E10B06DPYR")
+		(type "KiCad")
+		(uri "${KIPRJMOD}/../../parts/Texas_Instruments_TPD1E10B06DPYR")
+		(options "")
+		(descr "atopile: part lib: Texas_Instruments_TPD1E10B06DPYR")
+	)
 )

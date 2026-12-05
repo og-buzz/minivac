@@ -6,7 +6,7 @@ The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netli
 
 ## How to read the tables
 
-- Quantity is the number of components of that part on one board. The counts add up: main board 244 LCSC parts + 26 hand-made items = 270 components (272 until the two test pads of the spare I2C channel 7 were taken out, 2026-12-04), pack board 32 + 16 = 48, camera board 12 + 7 = 19, each equal to the component count in its `netlist.md`. Since 2026-12-03 the fuses sit in holders: the holders are counted here as soldered parts, and the fuses pushed into them are listed and priced but are not components of a board.
+- Quantity is the number of components of that part on one board. The counts add up: main board 246 LCSC parts + 26 hand-made items = 272 components (272 until the two test pads of the spare I2C channel 7 were taken out, 2026-12-04, then 270; 272 again since the review fixes of 2026-12-05 added the thermistor lead's ESD diode and its 100 ohm resistor), pack board 32 + 16 = 48, camera board 12 + 7 = 19, each equal to the component count in its `netlist.md`. Since 2026-12-03 the fuses sit in holders: the holders are counted here as soldered parts, and the fuses pushed into them are listed and priced but are not components of a board.
 - Price at 1 is the unit price at quantity 1, or at the lowest break LCSC offers when that break is above 1 (shown as "from N"). Price at 10 boards is the unit price at the highest break not above 10 times the quantity per board; the break is shown in brackets.
 - Flag `OUT`: stock is 0. `LOW`: stock under 20 times the quantity for one robot. `?`: the lookup found nothing, or the part did not match exactly. No part was flagged `LOW`.
 - Stock 0 and "not found" both come from the lookup server's database; "not found in database" is the server's own answer for those numbers (retried once after 10 s with the same answer). It does not prove the part cannot be bought.
@@ -57,12 +57,13 @@ The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netli
 | Texas Instruments INA228AIDGSR | C2887910 | Texas Instruments INA228AIDGSR, footprint VSSOP-10_3x3mm_P0.5mm | 1 | - | - | not found | ? |
 | Texas Instruments SN74LVC1G17DBVR | C7836 | Buffers, Drivers, Receivers, Transceivers, footprint SOT-23-5_L3.0-W1.7-P0.95-LS2.8-BR | 1 | $0.1730 (from 5) | $0.1730 (5+) | 0 | OUT |
 | Texas Instruments TCA9548APWR | C130026 | Signal Switches, Multiplexers, Decoders, footprint TSSOP-24_4.4x7.8mm_P0.65mm | 1 | $0.8619 | $0.7262 (10+) | 13,036 |  |
+| Texas Instruments TPD1E10B06DPYR | C48260 | Electrostatic and Surge Protection (TVS/ESD), footprint X1SON-2 (DPY) 1.0 x 0.6 mm; added 2026-12-05 (review fix, thermistor lead D3); looked up that day | 1 | $0.0452 (from 20) | $0.0452 (20+) | 292,580 |  |
 | Texas Instruments TPD4E001DBVR | C465736 | Electrostatic and Surge Protection (TVS/ESD), footprint SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL | 6 | $0.3936 (from 5) | $0.3082 (50+) | 3,565 |  |
 | Texas Instruments TPS2553DBVR | C55266 | Power Distribution Switches, footprint SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR | 3 | $0.5459 | $0.3821 (30+) | 33,007 |  |
 | Texas Instruments TPS62933DRLR | C3200405 | DC-DC Converters, footprint SOT-583-8 | 2 | $0.4731 | $0.3610 (10+) | 21,554 |  |
 | Texas Instruments TVS2200DRVR | C523793 | Electrostatic and Surge Protection (TVS/ESD), footprint WSON-6_L2.0-W2.0-P0.65-BL-EP | 1 | $1.54 | $1.36 (10+) | 0 | OUT |
 | UNI-ROYAL 0603WAF0000T5E | C21189 | Chip Resistor - Surface Mount, 0Ω ±1%, footprint R0603 | 2 | $0.0020 (from 100) | $0.0020 (100+) | 3,590,300 |  |
-| UNI-ROYAL 0603WAF1000T5E | C22775 | Chip Resistor - Surface Mount, 100Ω ±1%, footprint R0603 | 1 | $0.0017 (from 100) | $0.0017 (100+) | 5,312,400 |  |
+| UNI-ROYAL 0603WAF1000T5E | C22775 | Chip Resistor - Surface Mount, 100Ω ±1%, footprint R0603 (the second one, R23 in the thermistor lead, added 2026-12-05) | 2 | $0.0017 (from 100) | $0.0017 (100+) | 5,312,400 |  |
 | UNI-ROYAL 0603WAF1001T5E | C21190 | Chip Resistor - Surface Mount, 1kΩ ±1%, footprint R0603 | 14 | $0.0015 (from 100) | $0.0015 (100+) | 6,584,100 |  |
 | UNI-ROYAL 0603WAF1002T5E | C25804 | Chip Resistor - Surface Mount, 10kΩ ±1%, footprint R0603 | 14 | $0.0017 (from 100) | $0.0017 (100+) | 10,153,900 |  |
 | UNI-ROYAL 0603WAF1003T5E | C25803 | Chip Resistor - Surface Mount, 100kΩ ±1%, footprint R0603 | 21 | $0.0020 (from 100) | $0.0020 (100+) | 6,359,600 |  |
@@ -175,16 +176,16 @@ Named in `pcb/board/SPEC.md` ("Leads between the boards and to the pack", "The c
 
 ## Totals (LCSC parts only)
 
-The totals were brought up to date on 2026-12-03 for the fuse holders: three holders added on the main board; on the pack board the soldered 15 A fuse taken out, and the blade fuse and its holder added. Each fuse is counted once, without spares.
+The totals were brought up to date on 2026-12-03 for the fuse holders: three holders added on the main board; on the pack board the soldered 15 A fuse taken out, and the blade fuse and its holder added. Each fuse is counted once, without spares. On 2026-12-05 the main board's two parts of the review fixes (TPD1E10B06DPYR, C48260, at $0.0452, and a second 100 ohm, C22775, at $0.0017) were added to the rounded totals of 2026-12-03; nothing else was looked up again.
 
 Counted: LCSC parts that returned a price, quantity times unit price. Not counted: the six parts the server did not find (listed under Watch), the hand-made items, boards, assembly, shipping, duties and the off-board items. So these totals are lower than the true parts cost; the six missing parts include the supervisor-side gyro, the three motor drivers, the pack monitor and the CAN ESD diodes. Prices of parts at 0 stock are the listed prices and may not be obtainable.
 
 | Board | Components | LCSC lines priced | Cost for one robot (price at 1) | Cost per robot when buying for ten (price at 10 boards) |
 |---|---|---|---|---|
-| Main board (pcb/board) | 270 | 71 of 77 | $40.58 | $35.24 |
+| Main board (pcb/board) | 272 | 72 of 78 | $40.63 | $35.29 |
 | Pack board (pcb/pack) | 48 | 17 of 17 | $4.82 | $4.46 |
 | Camera board (pcb/camera) | 19 | 8 of 8 | $0.66 | $0.66 |
-| All three boards | 337 | 96 of 102 | **$46.06** | **$40.37** (total for ten robots: $403.76) |
+| All three boards | 339 | 97 of 103 | **$46.11** | **$40.42** (total for ten robots: $404.23) |
 
 The main board counts the XT30PW-M at C431092. Unpriced lines: main board 6 (C72043, C5267399, C5218849, C5736151, C2887910, C4212132); pack 0; camera 0.
 

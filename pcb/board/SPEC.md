@@ -121,8 +121,10 @@ These were put to the owner after the datasheet review (`REVIEW-power.md`) and a
 - **After an over-current or short-circuit trip the robot stays off until it is plugged in.**
   The protector restarts only when it sees its load removed, and this board's loads are
   always connected; plugging in the charger restarts it. The protector is kept. The
-  firmware sheds motor load at about 6 A, below the protector's lowest trip (7 A), so a
-  trip should mean a real fault.
+  firmware sheds motor load at 5 A or below (lowered from "about 6 A" on 2026-12-05: all
+  of the battery's discharge current flows through the charger's battery switch, which is
+  rated 6 A continuous and 10 A for up to 1 s, SLUSDV2 section 6.3), below the protector's
+  lowest trip (7 A), so a trip should mean a real fault.
 - **Hardware input-current limit about 0.35 A, never above 0.5 A; the firmware raises it.**
 - **USB-C is the only charge input.** In a vehicle, a 12 V USB-C adapter does the
   conversion. There are no dock contacts and no raw 12 V input.
@@ -193,6 +195,10 @@ Charger (BQ25798, address 0x6B):
 - Never change the switching-frequency setting: the inductor is sized for 750 kHz.
 - Set SFET_PRESENT before using ship mode or shutdown; without it the "off" modes do not
   disconnect the battery.
+- If the charger's own battery over-current protection is used (EN_BATOC, REG14 bit 0,
+  with SFET_PRESENT): that bit is cleared by the charger's watchdog expiry and by a
+  register reset (SLUSDV2 Table 7-30, "Reset by: WATCHDOG, REG_RST"), so write it again
+  after either, or turn the charger's watchdog off. (Added 2026-12-05.)
 - Decide whether charging should stop when the supervisor stops talking (STOP_WD_CHG).
   By default it continues with the hardware defaults.
 - If the supervisor is ever wired to `CHG_QON`, drive it open-drain or through a diode: a
@@ -203,7 +209,9 @@ Pack monitor (INA228, address 0x40):
 - Select the ±40.96 mV range (ADCRANGE = 1); with the 5 mΩ shunt that is ±8.19 A.
 - Use it in triggered or shutdown mode when idle: running continuously it is the largest
   drain after the supervisor itself.
-- Set its alert at about 6 A and shed motor load on it.
+- Set its alert at 5 A or below and shed motor load on it (the charger's battery switch is
+  rated 6 A continuous, 10 A for 1 s: see the decision above; changed 2026-12-05 from
+  about 6 A).
 
 Regulators: the vision rail is off until `VIS_EN` is driven high; drive it push-pull to
 3.3 V.
@@ -218,6 +226,11 @@ Sensor rail and buses:
 - To switch the sensor rail off: deselect every channel of the I2C switch (or hold
   `MUX_RST` low), drive `SPI_SCK`, `SPI_MOSI`, `FLOW_CS` and `TOF_LPN` low or release
   them, then drive `SNS_EN` low. Keep it off for at least 50 ms when power-cycling.
+- While the sensor rail is off, `SPI_SCK` and `SPI_MOSI` stay low (or released): do not use
+  the gyro then, or switch the rail on first. The gyro shares the bus with the flow
+  sensor, whose lead lines are clamped to `+3V3_SNS` by the ESD arrays D18 and D19, so
+  every high line feeds the dead rail through its 2.0 k series resistor (about 1.35 mA
+  each). (Added 2026-12-05.)
 - To switch it on: drive `SNS_EN` high, wait at least 10 ms, then release `MUX_RST`.
 - Ignore `BUMP_L` and `BUMP_R` while the rail is off (they read "pressed"). With the rail
   on, a broken bumper lead also reads "pressed". A hit can be reported up to 75 ms late.
@@ -233,6 +246,15 @@ Motors:
   PWM) at about 25 kHz; the current reading is then valid at any time.
 - The hardware current limit (about 1 A) is above the motors' stall current: detect a
   stall from the current reading.
+- The drivers' current reference is powered from the supervisor (since 2026-12-05): drive
+  `MOT_VREF_EN` (PA8) high before driving any motor and wait about 10 ms for the reference
+  to settle; drive it low when all three motors are off (the divider then draws nothing).
+  With the pin low or floating the drivers deliver no current. Strobe UCPD1_STROBE first
+  (PA8 may carry the dead-battery pull-down after reset).
+- `SW_FAULT` (PC15, use the internal pull-up): low while the sensor-rail switch or the left
+  encoder-supply switch is in current limit, too hot or reverse-biased; `ENC_R_FAULT` (PD6,
+  internal pull-up) does the same for the right encoder-supply switch. The over-current
+  report is delayed about 7.5 ms by the switches.
 - A coast longer than about 1 ms puts a driver to sleep; allow 250 µs for it to wake.
 
 ## The control side
@@ -303,6 +325,9 @@ sensor choices are in `docs/research-sensing-robots.md` and `docs/research-sensi
 | `MOT_L_A`, `MOT_L_B`, `MOT_R_A`, `MOT_R_B`, `MOT_B_A`, `MOT_B_B` | H-bridge outputs at the motor connectors |
 | `ENC_L_A`, `ENC_L_B`, `ENC_R_A`, `ENC_R_B` | encoder channels |
 | `FAN_THR`, `FAN_TLM` | fan throttle out (pulled down) and telemetry in |
+| `MOT_VREF_EN` | supply of the motor drivers' current-reference divider, from a supervisor pin (added 2026-12-05) |
+| `SW_FAULT` | open-drain fault outputs of the sensor-rail switch and the left encoder-supply switch, wired together (added 2026-12-05) |
+| `ENC_R_FAULT` | open-drain fault output of the right encoder-supply switch (added 2026-12-05) |
 | `SDA`, `SCL` | main I2C bus (exists) |
 | `MUX_RST` | reset of the I2C switch |
 | `TOF_SDA`, `TOF_SCL`, `TOF_INT`, `TOF_LPN` | forward sensor's channel and its two extra pins |

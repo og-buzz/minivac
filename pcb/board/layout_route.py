@@ -343,6 +343,24 @@ via("GND", (171.8, 104.25))
 track("GND", "B", 0.4, (171.8, 104.25), P("chg.csys1", 2))
 # the charger's PGND pin 27 joined to the local ground strip by a track along it (the strip alone may not reach the pin's end)
 track("GND", "B", 0.2, P(U2, 27, 0.3, 0.0), (169.25, 109.0))
+# (review fixes, 2026-12-05) pin 27 had no via of its own: the strip reached the In1 plane only through the three vias at the
+# bottom right (175.2, 115.2), and the ground pads of C21, C15 and C22 reached pin 27 through 25..28 mm of copper. Two 0.6/0.3
+# vias on the strip just past the pin's end, where it runs between the SYS and PMID pours underneath (0.2 mm to each): on top the
+# first stands in the ground pour, the second between the ground and VSYS pours; on In2 both stand between the SW2 and SW1 pours
+# (each cuts a notch of about 0.3 mm into their edges). Checked clear of every other net's pad, track and via on all six layers.
+via("GND", (167.7, 109.0))
+via("GND", (168.45, 109.0))
+# the island of C21 (top, third SYS 10 uF) a second via, on the strip below its ground pad (in C20's ground pad underneath; In2
+# free there between the SW2 and SW1 pours)
+via("GND", (174.1, 109.0))
+# the island of C15 and C22 (top: third PMID and fourth SYS 10 uF) had no via at all: one left of C15's ground pad (in C13's ground
+# pad underneath) and one right of C22's (bottom ground pour); on In2 each leaves a hole of about 1.0 mm in the SW1 pour, which is
+# 6.7 mm tall (the capacitor column) and 5.7 mm wide (the leg) there
+via("GND", (171.75, 111.8))
+via("GND", (177.1, 111.8))
+# the island of C19 (bottom, first SYS 10 uF) a second via, left of its ground pad (top: VSYS pour; In2: a hole of about 1.0 mm in
+# the SW2 strip, beside the via field where SW2 already divides)
+via("GND", (171.1, 105.9))
 # VSYS from the bottom SYS pour up to the top VSYS pour (and In2): six vias above the first SYS capacitor, clear of the XT30 peg
 # (stage 3) in two rows at the top-left corner of the SYS pour (In2 beneath is clear of the SW2 strip there)
 # five 0.6/0.3 (0.6 A each at 3 A), clear of the XT30's locating peg (169.28, 101.9) and of SDRV's In2 leg
@@ -520,6 +538,14 @@ track("AON_SS", "F", 0.2, (147.6, 83.3), (146.74, 83.3))
 via("AON_FB", (141.55, 79.2), 0.45, 0.2)
 track("AON_FB", "B", 0.2, (141.55, 79.2), P("aon.rfbt", 2))
 track("AON_FB", "In2", 0.15, (141.55, 79.2), (142.25, 79.9), (145.95, 79.9), (146.34, 79.51), (146.34, 78.75))
+# (review fixes, 2026-12-05) U1's ground pin 4 had no via: its copper (a 0.10 mm routed track to C4's ground pad and a top-pour
+# island) reached the nearest ground via 7.0 mm away. No via fits beside the pin: underneath, the sounder's pad (1.5 x 4.5 mm)
+# covers x 143.75..145.25 below the left pin row; between C4 and U1, In3 carries the +3V3_AON rail, DROP_R_SCL, DROP_R_SDA and
+# MUX_RST; right of the pin the SW copper. So a 0.15 mm track from the pin into the gap between the pin rows, past the corner of
+# VSYS pin 3 and the SW track (0.24 mm to each), and up to a 0.45/0.2 via under the body between pins 1 and 8 (top ground pour,
+# In1, In4, bottom pour; 0.18 mm to pins 1 and 8; In2's AON_FB passes 0.25 mm from it).
+track("GND", "F", 0.15, P("aon.u1", 4, 0.0, 0.03), (145.22, 80.78), (145.56, 80.45), (145.56, 79.6), (145.6, 79.35))
+via("GND", (145.6, 79.35), 0.45, 0.2)
 # (stage 6) U15 V5_BST: pin 6 leaves by its inner end, runs under U15's body between the pin rows (0.10 mm for 1.7 mm from the pin;
 # 0.175 mm to the SS and FB pins) and comes out below the body to a 0.45/0.2 via IN pad 1 of the bootstrap resistor R109, which
 # sits underneath there now (layout_main.py: R109 and C80 changed places). The via is clear of other nets' copper on all six layers
@@ -1681,6 +1707,22 @@ def island_vias(bd, rad=3.0):
                 foreign.append(z.GetFilledPolysList(L))
     placed = 0
     lonely = []
+    # (review fixes, 2026-12-05) the outlines of the ground fills that hold a ground via, per layer: an island whose ground pad is
+    # also covered by one of them (two ground zones filled onto the same pad, e.g. the bottom pour's sliver on the charger's pin 27
+    # and the PGND strip with its vias) is joined through that pad and needs no via of its own
+    with_via = {pcbnew.F_Cu: [], pcbnew.B_Cu: []}
+    for z in b.Zones():
+        if z.GetNetCode() != code or z.GetIsRuleArea():
+            continue
+        for L in with_via:
+            if not z.IsOnLayer(L):
+                continue
+            f = z.GetFilledPolysList(L)
+            for i in range(f.OutlineCount()):
+                o = pcbnew.SHAPE_POLY_SET()
+                o.AddOutline(f.Outline(i))
+                if any(o.Contains(v.GetPosition()) for v in vias):
+                    with_via[L].append((z, o))
 
     def wide(fp, x, y, half=2.0):
         """The pour covers a 4 x 4 mm square round the point: a via there leaves it more than 3 mm wide (above every class width)."""
@@ -1706,6 +1748,22 @@ def island_vias(bd, rad=3.0):
                 mine = [p for p in pads if p.IsOnLayer(L) and near(p.GetPosition(), min(p.GetSize(L).x, p.GetSize(L).y) // 2)]
                 if not mine:
                     continue        # no pad: a sliver that overlaps another ground pour
+                joined = False
+                for p in mine:
+                    ps = pcbnew.SHAPE_POLY_SET()
+                    p.TransformShapeToPolygon(ps, L, 0, nm(0.005), pcbnew.ERROR_INSIDE)
+                    for z2, o2 in with_via[L]:
+                        if z2 is z:
+                            continue
+                        both = pcbnew.SHAPE_POLY_SET(ps)
+                        both.BooleanIntersection(o2)
+                        if both.OutlineCount() and both.Area() > 0:
+                            joined = True
+                            break
+                    if joined:
+                        break
+                if joined:
+                    continue
                 tx, ty = mm(mine[0].GetPosition().x), mm(mine[0].GetPosition().y)
                 k = int(rad / 0.05)
                 off = np.arange(-k, k + 1) * 0.05

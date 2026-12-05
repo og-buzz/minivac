@@ -137,6 +137,7 @@ module App:
     chg_dm ~ chg.dm
 
     chg.sw1.override_net_name = "CHG_SW1"
+    chg.ntc_lead.override_net_name = "NTC_LEAD"       # review fix 2026-12-05: thermistor lead before the 100 ohm, with its ESD clamp
     chg.sw2.override_net_name = "CHG_SW2"
     chg.btst1.override_net_name = "CHG_BTST1"
     chg.btst2.override_net_name = "CHG_BTST2"
@@ -226,8 +227,6 @@ module App:
     mot.port_r.enc_pwr.override_net_name = "+3V3_ENC_R"
     mot.port_l.enc_sw.override_net_name = "ENC_L_SW"
     mot.port_r.enc_sw.override_net_name = "ENC_R_SW"
-    mot.port_l.fault_nc.override_net_name = "ENC_L_FAULT_NC"
-    mot.port_r.fault_nc.override_net_name = "ENC_R_FAULT_NC"
     mot.port_l.enc_a_cn.override_net_name = "ENC_L_A_CN"
     mot.port_l.enc_b_cn.override_net_name = "ENC_L_B_CN"
     mot.port_r.enc_a_cn.override_net_name = "ENC_R_A_CN"
@@ -313,6 +312,12 @@ module App:
     n_nrst = new Electrical; n_nrst.override_net_name = "NRST"; n_nrst ~ sup.nrst
     n_dbg_tx = new Electrical; n_dbg_tx.override_net_name = "DBG_TX"; n_dbg_tx ~ sup.dbg_tx
     n_dbg_rx = new Electrical; n_dbg_rx.override_net_name = "DBG_RX"; n_dbg_rx ~ sup.dbg_rx
+    # review fixes 2026-12-05: the motor reference divider fed from a supervisor pin (PA8); the TPS2553 FAULT outputs of the sensor rail and the left
+    # encoder supply to PC15 (SW_FAULT), that of the right encoder supply to PD6 (ENC_R_FAULT)
+    n_mot_vref_en = new Electrical; n_mot_vref_en.override_net_name = "MOT_VREF_EN"; n_mot_vref_en ~ sup.mot_vref_en; n_mot_vref_en ~ mot.vref_en
+    n_sw_fault = new Electrical; n_sw_fault.override_net_name = "SW_FAULT"; n_sw_fault ~ sup.sw_fault; n_sw_fault ~ sns.sw_fault
+    n_sw_fault ~ mot.port_l.fault
+    n_enc_r_fault = new Electrical; n_enc_r_fault.override_net_name = "ENC_R_FAULT"; n_enc_r_fault ~ sup.enc_r_fault; n_enc_r_fault ~ mot.port_r.fault
 
     # Battery voltage for the supervisor's own ADC, independent of the I2C monitor (REVIEW-control.md finding 9): VSYS -> 1.0 M -> VSYS_SNS (PA6, ADC_IN6) -> 270 k -> GND,
     # 100 nF at the pin.
@@ -336,15 +341,12 @@ module App:
     sup.buzz_pz.override_net_name = "SUP_BUZZ_PZ"
     sup.led_a.override_net_name = "SUP_LED_A"
     sup.nc_pa2.override_net_name = "SUP_NC_PA2"
-    sup.nc_pc15.override_net_name = "SUP_NC_PC15"
-    sup.nc_pa8.override_net_name = "SUP_NC_PA8"
     sup.nc_pb15.override_net_name = "SUP_NC_PB15"
     sup.nc_pd0.override_net_name = "SUP_NC_PD0"
     sup.nc_pd1.override_net_name = "SUP_NC_PD1"
     sup.nc_pd2.override_net_name = "SUP_NC_PD2"
     sup.nc_pd3.override_net_name = "SUP_NC_PD3"
     sup.nc_pb13.override_net_name = "SUP_NC_PB13"
-    sup.nc_pd6.override_net_name = "SUP_NC_PD6"
 
     # Sensing block: I2C switch channel nets (each pulled up to +3V3_SNS inside the block), names as in SPEC.md's table
 
@@ -377,7 +379,6 @@ module App:
     sns.baro_int_nc.override_net_name = "BARO_INT_NC"
     sns.esd9_nc.override_net_name = "ESD9_NC"
     sns.ilim.override_net_name = "SNS_ILIM"
-    sns.sw_fault_nc.override_net_name = "SNS_FAULT_NC"
     sns.dis_g.override_net_name = "SNS_DIS_G"
     sns.dis_d.override_net_name = "SNS_DIS_D"
 

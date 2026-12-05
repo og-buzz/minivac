@@ -216,7 +216,7 @@ ESP32S3 Sense for vision and wifi, and the supervisor switches its supply.
 </table>
 
 A half-moon of 145.3 × 49.3 mm that fills the front bay, with a notch for the camera. It
-holds 270 footprints, 82 on top and 184 underneath, on six copper layers. The pictures are
+holds 272 footprints, 82 on top and 186 underneath, on six copper layers. The pictures are
 KiCad's 3D view; only the parts whose models are in the repository show.
 
 <table>
