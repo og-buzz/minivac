@@ -43,6 +43,7 @@ The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netli
 | STMicroelectronics STM32G0B1RET6 | C2829307 | Microcontroller Units (MCUs/MPUs/SOCs), footprint LQFP-64_10x10mm_P0.5mm | 1 | $8.00 | $6.89 (10+) | 26 |  |
 | Samsung Electro-Mechanics CL05B104KB54PNC | C307331 | Multilayer Ceramic Capacitors MLCC - SMD/SMT, 100nF 50V ±10%, footprint C0402 | 6 | $0.0102 (from 100) | $0.0102 (100+) | 0 | OUT |
 | Samsung Electro-Mechanics CL10A475KO8NNNC | C19666 | Multilayer Ceramic Capacitors MLCC - SMD/SMT, 4.7uF 16V ±10%, footprint C0603 | 2 | $0.0141 (from 10) | $0.0141 (10+) | 118,430 |  |
+| KUU KNTC0603/10KJ3380 | C22389963 | NTC Thermistors, 10kΩ ±5% at 25 C, B25/50 3380 K, 0603 (R16, thermistor of the protector, next to Q2); JLCPCB extended part; added and looked up 2026-12-05 with the same server (the manufacturer name is the one in LCSC's picture file names, unverified) | 1 | $0.0250 (from 20) | $0.0250 (20+) | 3,520 |  |
 | Samsung Electro-Mechanics CL10B105KA8NNNC | C29936 | Multilayer Ceramic Capacitors MLCC - SMD/SMT, 1uF 25V ±10%, footprint C0603 | 3 | $0.0105 (from 10) | $0.0105 (10+) | 2,653,530 |  |
 | Samsung Electro-Mechanics CL31A106KAHNNNE | C9807 | Multilayer Ceramic Capacitors MLCC - SMD/SMT, 10uF 25V ±10%, footprint C1206 | 16 | $0.0376 (from 10) | $0.0297 (100+) | 1,520,920 |  |
 | Samsung Electro-Mechanics CL31A106KBHNNNE | C13585 | Multilayer Ceramic Capacitors MLCC - SMD/SMT, 10uF 50V ±10%, footprint C1206 | 5 | $0.1072 (from 10) | $0.1072 (10+) | 0 | OUT |
@@ -98,14 +99,13 @@ The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netli
 | Part | LCSC | What it is | Qty | Unit price at 1 | Unit price at 10 boards | Stock | Flag |
 |---|---|---|---|---|---|---|---|
 | Diodes Incorporated 1N4148WS-7-F | C60580 | Switching Diodes, footprint SOD-323_L1.8-W1.3-LS2.5-RD | 1 | $0.0332 (from 20) | $0.0332 (20+) | 278,340 |  |
-| Keystone 3549-2 | C3206081 | Fuseholders, mini blade fuse holder (XF1, through hole, horizontal entry), 20A 500VAC UL, footprint Keystone_3549-2_Mini_Blade_Horizontal_THM; added 2026-12-03 with the fuse holders, looked up 2026-12-03 with the same server | 1 | $1.8511 | $1.8511 (1+) | 12 | LOW |
-| Littelfuse 0297015.WXNV | C151095 | Automotive Fuses, MINI blade 15A 32VDC: NOT SOLDERED, pushed by hand into XF1 (buy 1 + spares; any 15 A mini ATM/APM blade fuse does); replaces 0451015.MRL (C44480, no longer on the board); added 2026-12-03 with the fuse holders, looked up 2026-12-03 | 1 (+ spares) | $0.1095 (from 5) | $0.1095 (5+) | 10,665 |  |
+| Littelfuse 0451015.MRL | C44480 | Disposable Fuses, 15A 65V very fast acting, 2410 (F1, soldered by the machine, extended part), footprint drawn by hand from the maker's pad layout (parts/Littelfuse_0451015_MRL); back on the board 2026-12-05 in place of the Keystone 3549-2 holder; looked up 2026-12-05 | 1 | $0.2484 (from 5) | $0.2484 (5+) | 22,160 |  |
 | Samsung Electro-Mechanics CL10B105KA8NNNC | C29936 | Multilayer Ceramic Capacitors MLCC - SMD/SMT, 1uF 25V ±10%, footprint C0603 | 2 | $0.0105 (from 10) | $0.0105 (10+) | 2,653,530 |  |
 | Texas Instruments BQ7791501PWR | C2876947 | Battery Management ICs, footprint TSSOP-24_4.4x7.8mm_P0.65mm | 1 | $1.68 | $1.51 (10+) | 147 |  |
 | Texas Instruments CSD17581Q5A | C471056 | MOSFETs, footprint VSONP-8-1EP_5x6_P1.27mm | 2 | $0.4274 | $0.3329 (10+) | 6,207 |  |
 | UNI-ROYAL 0603WAF1000T5E | C22775 | Chip Resistor - Surface Mount, 100Ω ±1%, footprint R0603 | 6 | $0.0017 (from 100) | $0.0017 (100+) | 5,312,400 |  |
 | UNI-ROYAL 0603WAF1001T5E | C21190 | Chip Resistor - Surface Mount, 1kΩ ±1%, footprint R0603 | 1 | $0.0015 (from 100) | $0.0015 (100+) | 6,584,100 |  |
-| UNI-ROYAL 0603WAF1002T5E | C25804 | Chip Resistor - Surface Mount, 10kΩ ±1%, footprint R0603 | 3 | $0.0017 (from 100) | $0.0017 (100+) | 10,153,900 |  |
+| UNI-ROYAL 0603WAF1002T5E | C25804 | Chip Resistor - Surface Mount, 10kΩ ±1%, footprint R0603 | 2 | $0.0017 (from 100) | $0.0017 (100+) | 10,153,900 |  |
 | UNI-ROYAL 0603WAF1003T5E | C25803 | Chip Resistor - Surface Mount, 100kΩ ±1%, footprint R0603 | 1 | $0.0020 (from 100) | $0.0020 (100+) | 6,359,600 |  |
 | UNI-ROYAL 0603WAF1004T5E | C22935 | Chip Resistor - Surface Mount, 1MΩ ±1%, footprint R0603 | 2 | $0.0016 (from 100) | $0.0016 (100+) | 1,531,300 |  |
 | UNI-ROYAL 0603WAF3304T5E | C26096 | Chip Resistor - Surface Mount, 3.3MΩ ±1%, footprint R0603 | 1 | $0.0021 (from 100) | $0.0021 (100+) | 212,800 |  |
@@ -114,6 +114,10 @@ The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netli
 | YAGEO CC0603KRX7R9BB104 | C14663 | Multilayer Ceramic Capacitors MLCC - SMD/SMT, 100nF 50V ±10%, footprint C0603 | 7 | $0.0052 (from 100) | $0.0052 (100+) | 4,200 |  |
 | YAGEO PA2512FKF7W0R004E | C326588 | Shunt Resistors, 4mΩ ±1%, footprint RES-SMD_L6.4-W3.2-A | 1 | $0.1652 (from 5) | $0.1652 (5+) | 9,795 |  |
 | onsemi MMSZ5246BT1G | C52809 | Zener Diodes, footprint SOD-123_L2.8-W1.8-LS3.7-RD | 1 | $0.0439 (from 20) | $0.0439 (20+) | 29,200 |  |
+
+Thermistor on the pack board (R16, C22389963, added 2026-12-05): an NTC 10 kohm (B 3380 K, 5 %, 0603) from the protector's TS pin to its ground, with the 10 kohm pull-up R15 to VTB, as in TI's BQ77915 datasheet (SLUSCU0L, section 10.1.1.5, Figure 9-11). Trip temperatures of the BQ7791501 variant (datasheet Table 6-2; section 8.5 electrical-characteristics table for the voltage fractions; each after 4.5 s):
+charge cut above 50 C (recovers at 40 C), charge and discharge cut above 70 C (recovers at 60 C), charge refused below 0 C (recovers at 10 C), charge and discharge cut below -20 C (recovers at -10 C). The part sits on the board next to the MOSFET Q2, so it senses that spot of the board and not the cells: the robot will refuse charging when that spot is below 0 C and the pack switches off below -20 C.
+It is a JLCPCB extended part (assembly fee per extended part type); no basic 10 kohm NTC near B 3380 to 3435 K was found. The lookup server's figures on 2026-12-05: stock 3,520, $0.0250 each from 20 pieces.
 
 ## Camera board (pcb/camera)
 
@@ -175,16 +179,16 @@ Named in `pcb/board/SPEC.md` ("Leads between the boards and to the pack", "The c
 
 ## Totals (LCSC parts only)
 
-The totals were brought up to date on 2026-12-03 for the fuse holders: three holders added on the main board; on the pack board the soldered 15 A fuse taken out, and the blade fuse and its holder added. Each fuse is counted once, without spares. On 2026-12-05 the main board's two parts of the review fixes (TPD1E10B06DPYR, C48260, at $0.0452, and a second 100 ohm, C22775, at $0.0017) were added to the rounded totals of 2026-12-03; nothing else was looked up again. Later on 2026-12-05 the main board's three fuse holders (C108518, 3 x $0.4729 at 1, 3 x $0.3241 at 30+) were taken out of the totals, since the fuses are soldered again; the three fuses (C48467) were counted already, now at $0.2394 (looked up again that day, 3 x $0.0003 more).
+The totals were brought up to date on 2026-12-03 for the fuse holders: three holders added on the main board; on the pack board the soldered 15 A fuse taken out, and the blade fuse and its holder added. Each fuse is counted once, without spares. On 2026-12-05 the pack board went back to the soldered 15 A fuse (Littelfuse 0451015.MRL, C44480, $0.2484): the Keystone holder (C3206081, $1.8511) and the blade fuse ($0.1095) were taken out, so the pack lines and totals fell by $1.71 (the all-board totals and the ten-robot figure were adjusted by that amount, not re-added line by line). Also on 2026-12-05 the pack board's fixed 10 kohm resistor R16 became an NTC thermistor (C22389963, looked up the same day): the pack lines and totals above were raised by that part's price less the resistor's (about $0.023), not looked up again. On 2026-12-05 the main board's two parts of the review fixes (TPD1E10B06DPYR, C48260, at $0.0452, and a second 100 ohm, C22775, at $0.0017) were added to the rounded totals of 2026-12-03; nothing else was looked up again. Later on 2026-12-05 the main board's three fuse holders (C108518, 3 x $0.4729 at 1, 3 x $0.3241 at 30+) were taken out of the totals, since the fuses are soldered again; the three fuses (C48467) were counted already, now at $0.2394 (looked up again that day, 3 x $0.0003 more). The all-boards row was then summed again from the three board rows.
 
 Counted: LCSC parts that returned a price, quantity times unit price. Not counted: the six parts the server did not find (listed under Watch), the hand-made items, boards, assembly, shipping, duties and the off-board items. So these totals are lower than the true parts cost; the six missing parts include the supervisor-side gyro, the three motor drivers, the pack monitor and the CAN ESD diodes. Prices of parts at 0 stock are the listed prices and may not be obtainable.
 
 | Board | Components | LCSC lines priced | Cost for one robot (price at 1) | Cost per robot when buying for ten (price at 10 boards) |
 |---|---|---|---|---|
 | Main board (pcb/board) | 272 | 71 of 77 | $39.21 | $34.32 |
-| Pack board (pcb/pack) | 48 | 17 of 17 | $4.82 | $4.46 |
+| Pack board (pcb/pack) | 48 | 18 of 18 | $3.13 | $2.77 |
 | Camera board (pcb/camera) | 19 | 8 of 8 | $0.66 | $0.66 |
-| All three boards | 339 | 96 of 102 | **$44.69** | **$39.45** (total for ten robots: $394.52) |
+| All three boards | 339 | 97 of 103 | **$43.00** | **$37.75** (total for ten robots: about $377.5) |
 
 The main board counts the XT30PW-M at C431092. Unpriced lines: main board 6 (C72043, C5267399, C5218849, C5736151, C2887910, C4212132); pack 0; camera 0.
 
@@ -194,7 +198,6 @@ Every part flagged `LOW`, `OUT` or `?`.
 
 | Flag | Part | LCSC | Qty on board | Stock | What it is for |
 |---|---|---|---|---|---|
-| LOW | Keystone 3549-2 (pack board) | C3206081 | 1 | 12 | holder of the 15 A pack fuse (f1); a Keystone part, so US distributors are the likelier source |
 | ? | Everlight Elec 19-217/GHC-YR1S2/3T (board board) | C72043 | 1 | not found | charger status LED (chg.led1) |
 | ? | STMicroelectronics LSM6DSVTR (board board) | C5267399 | 1 | not found | gyro and accelerometer (sns.u3), no cheaper stand-in chosen |
 | ? | Texas Instruments DRV8231ADDAR (board board) | C5218849 | 3 | not found | the three motor drivers: left wheel, right wheel, brush roll (mot) |

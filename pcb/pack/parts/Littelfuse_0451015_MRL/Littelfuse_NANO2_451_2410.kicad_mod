@@ -1,0 +1,142 @@
+(footprint "Littelfuse_0451015_MRL:Littelfuse_NANO2_451_2410"
+	(version 20241229)
+	(generator "faebryk_convert")
+	(generator_version "v5")
+	(layer "F.Cu")
+	(descr "Littelfuse NANO2 451/453 series surface mount fuse, 6.10 x 2.69 x 2.69 mm body. Pads from the maker's recommended pad layout (datasheet 451/453, revised 09/10/15, Dimensions): 6.86 mm over the pads, 2.95 mm between them, 3.15 mm across, so 1.96 x 3.15 mm pads at +-2.455 mm. Hand-made; no 3D model.")
+	(property "Reference" "REF**"
+		(at 0 -3 0)
+		(layer "F.SilkS")
+		(uuid "4f4d894c-dfb0-4028-a448-a7e445e5cf08")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "Littelfuse_NANO2_451_2410"
+		(at 0 3 0)
+		(layer "F.Fab")
+		(uuid "ff4ebf15-4428-4615-acde-e54b9d4d09fa")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_line
+		(start -1.3 -1.95)
+		(end 1.3 -1.95)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "16d9a706-053f-4859-b940-dae0ca0a5254")
+	)
+	(fp_line
+		(start -1.3 1.95)
+		(end 1.3 1.95)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "fc3ef3dd-a90d-4ca2-9963-a2644e7f2af2")
+	)
+	(fp_line
+		(start -3.05 -1.345)
+		(end 3.05 -1.345)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "3a1763de-1b66-41ff-a4da-dbe9b8120ddc")
+	)
+	(fp_line
+		(start 3.05 -1.345)
+		(end 3.05 1.345)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "34d8669b-c9da-4af3-bc54-bd4e1f3ab4a9")
+	)
+	(fp_line
+		(start 3.05 1.345)
+		(end -3.05 1.345)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "18a12fd5-b721-4c36-b93a-f07bb2cde056")
+	)
+	(fp_line
+		(start -3.05 1.345)
+		(end -3.05 -1.345)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "0dbd3228-4478-4ffa-9bf2-faec5a03f2a8")
+	)
+	(fp_line
+		(start -3.685 -1.825)
+		(end 3.685 -1.825)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "72e874df-eef5-4391-8f15-c94527207390")
+	)
+	(fp_line
+		(start 3.685 -1.825)
+		(end 3.685 1.825)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "9b852bea-3ddc-4b90-bea6-7a59c70123ac")
+	)
+	(fp_line
+		(start 3.685 1.825)
+		(end -3.685 1.825)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "cefcbdd7-c0a1-4f42-8b09-b60243557e51")
+	)
+	(fp_line
+		(start -3.685 1.825)
+		(end -3.685 -1.825)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "da48c278-1502-4472-9c5b-bc9ce3e0eab0")
+	)
+	(pad "1" smd rect
+		(at -2.455 0 0)
+		(size 1.96 3.15)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "9c734150-e716-4576-923e-4cf97c77dc7f")
+	)
+	(pad "2" smd rect
+		(at 2.455 0 0)
+		(size 1.96 3.15)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "b618cd72-d6c1-42d0-807b-a46a70ca4176")
+	)
+)

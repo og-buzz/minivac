@@ -129,15 +129,15 @@ These were put to the owner after the datasheet review (`REVIEW-power.md`) and a
 - **USB-C is the only charge input.** In a vehicle, a 12 V USB-C adapter does the
   conversion. There are no dock contacts and no raw 12 V input.
 - **A fuse at the pack, about 15 A, slow.** See "The pack's harness".
-- **The main board's fuses are soldered; the pack fuse sits in a holder.** The three 5 A
-  fuses on the main board (Littelfuse 0451005.MRL, F1 to F3) are soldered and placed by the
-  assembler: from 2026-12-03 they sat in Littelfuse OMNI-BLOK holders, and since 2026-12-05
-  they are soldered again, so a blown one is changed with a soldering iron or hot air. The
-  pack fuse is a 15 A mini automotive blade fuse in a holder (decided 2026-12-03), changed
-  by hand.
-- **No second thermistor.** The protector's temperature input keeps its fixed resistors,
-  so the protector does no thermal cut-off; the charger stops charging outside 0…45 °C
-  from the one thermistor.
+- **Every fuse is soldered.** The three 5 A fuses on the main board (Littelfuse
+  0451005.MRL, F1 to F3) and the 15 A pack fuse (Littelfuse 0451015.MRL) are surface-mount
+  parts placed by the assembler. From 2026-12-03 they sat in holders; since 2026-12-05 they
+  are soldered again, so a blown one is changed with a soldering iron or hot air.
+- **A thermistor on the pack board.** Since 2026-12-05 the protector's temperature input
+  has a 10 kΩ thermistor next to the pack board's two MOSFETs (see `pcb/pack/README.md`):
+  charging stops above 50 °C and below 0 °C, everything stops above 70 °C and below −20 °C.
+  It senses the board, not the cells; the charger still stops charging outside 0…45 °C
+  from the thermistor taped to the middle cell.
 
 Taken on the reviewer's advice without asking: the surge clamp is a flat-clamp part
 (TVS2200), the data pins of the receptacle are not connected, reverse connection of the
@@ -158,26 +158,10 @@ lead and on the board: the connector maker's drawing carries no plus and minus m
 the board's wiring follows KiCad's footprint markings only. Nothing on the main board
 blocks a reversed pack; the fuse is what limits the damage.
 
-The pack fuse is a 15 A mini automotive blade fuse (Littelfuse MINI 297 series; any 15 A
-mini blade fuse fits) in a board-mount holder, Keystone 3549-2, where it lies flat. By the
-fuse's datasheet it does not open at the protector's highest trip: 18 A is 120 % of its
-rating, where it holds for at least 0.75 s against a trip of 0.2 s, and the trip carries
-65 A²s against the fuse's 270 A²s. If the protector's MOSFETs fail shorted, it opens in
-0.15 to 5 s at 30 A and within about 0.5 s at 50 A. That is slower than the surface-mount
-fuse it replaces, which opened in about 0.1 s at 50 A.
-
-To check on a real holder before the pack board is ordered:
-
-- that its four legs fit the footprint, which was drawn from the maker's drawing because
-  the supplier's footprint was wrong;
-- with a meter, which legs belong to each clip. The board takes pins 1 and 4 as one clip
-  and pins 2 and 3 as the other. If the clips are really paired the other way, the board
-  joins the two sides and the fuse is bypassed;
-- that the fuse, pushed home, stays within the holder's 5.8 mm height.
-
-Both clips are bare metal, and the one on the cell side is live whenever the cells are
-connected: change the fuse with the pack unplugged from the robot and with insulated
-pliers.
+The pack fuse is a soldered 15 A surface-mount fuse, Littelfuse 0451015.MRL, on the pack
+board. Its ratings, why it does not open at the protector's own short-circuit trip, and
+what stays live when it has opened are in `pcb/pack/README.md`. Change it with the pack
+unplugged from the robot and the cell leads taken off in the order given there.
 
 ## What the firmware must do
 

@@ -1,0 +1,21 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+
+component KUU_KNTC0603_10KJ3380_package:
+    """
+    NTC chip thermistor KNTC0603/10KJ3380 (LCSC C22389963, JLCPCB extended part): 10 kohm +-5 % at 25 C, B25/50 = 3380 K +-1 %, B25/85 = 3435 K (reference),
+    0603 (1.6 x 0.8 x 0.8 mm), -40 .. +150 C, 100 mW (maker's datasheet Rev 2.0, www.yongyutai.com, section 10 R-T table).
+    No silkscreen, courtyard 2.6 x 1.2 mm (pads plus 0.15 mm); the pads are the resistor's. Not made with `ato create part` (the part service found neither C22389963 nor its MPN, 2026-12-05): hand-made. The footprint and the
+    symbol are copies of the 10 kohm 0603 resistor's (UNI_ROYAL_0603WAF1002T5E): same pads, 0603 land pattern; the supplier symbol is a plain resistor.
+    The manufacturer name "KUU" is the one in the LCSC picture file names (UNVERIFIED); the datasheet is from www.yongyutai.com.
+    Designator prefix R (the board keeps the reference R16 the fixed resistor had; a rebuild keeps references). No 3D model.
+    """
+
+    trait is_atomic_part<manufacturer="KUU", partnumber="KNTC0603/10KJ3380", footprint="R0603.kicad_mod", symbol="KNTC0603_10KJ3380.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C22389963", manufacturer="KUU", partno="KNTC0603/10KJ3380">
+    trait has_designator_prefix<prefix="R">
+
+    # pins
+    pin 2
+    pin 1

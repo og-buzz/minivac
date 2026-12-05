@@ -240,7 +240,7 @@ stackup on the order form, part rotations and more.
 </p>
 
 A plain rectangle of 56.5 × 22.3 mm on two layers, long and narrow to sit between the
-cells. It holds the protector, its two MOSFETs and a holder for a 15 A mini blade fuse; the
+cells. It holds the protector, its two MOSFETs, a thermistor and a soldered 15 A fuse; the
 cells and the lead are soldered to pads. The picture shows the bare board, because the part
 models are not in the repository. **Status:** laid out and routed, rule check clean
 (0 errors, 0 unconnected), order files in `pcb/pack/fab/`. Not ordered, not built. The

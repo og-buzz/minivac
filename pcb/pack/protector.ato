@@ -20,6 +20,7 @@ from "parts/UNI_ROYAL_0603WAF1004T5E/UNI_ROYAL_0603WAF1004T5E.ato" import UNI_RO
 from "parts/UNI_ROYAL_0603WAF3304T5E/UNI_ROYAL_0603WAF3304T5E.ato" import UNI_ROYAL_0603WAF3304T5E_package
 from "parts/UNI_ROYAL_0603WAF4701T5E/UNI_ROYAL_0603WAF4701T5E.ato" import UNI_ROYAL_0603WAF4701T5E_package
 from "parts/UNI_ROYAL_0603WAF4703T5E/UNI_ROYAL_0603WAF4703T5E.ato" import UNI_ROYAL_0603WAF4703T5E_package
+from "parts/KUU_KNTC0603_10KJ3380/KUU_KNTC0603_10KJ3380.ato" import KUU_KNTC0603_10KJ3380_package
 
 # =====================================================================================
 # Protector: TI BQ7791501, 3 cells, low-side N-channel MOSFETs.
@@ -119,7 +120,7 @@ from "parts/UNI_ROYAL_0603WAF4703T5E/UNI_ROYAL_0603WAF4703T5E.ato" import UNI_RO
 # 15 LPWR  open: "for a single device, leave the LPWR pin floating" (Table 7-1)
 # 16 CBI   VSS: enables cell balancing                    (Table 7-1, DS 9.3.4, Fig 10-9)
 # 17 OCDP  ROCD 100 kohm to VSS: EEPROM delays 180 / 180 ms (DS 9.3.2.6, Table 9-3, Table 10-1)
-# 18 TS    10 kohm to VSS (+ pull-up from VTB, see below) (Table 7-1, Fig 9-11)
+# 18 TS    NTC R16 to VSS (+ pull-up from VTB, see below) (Table 7-1, Fig 9-11)
 # 19 VTB   RTS_PU 10k to TS                               (Fig 9-11)
 # 20 CCFG  VSS = 3 cells                                  (DS 9.3.12, Table 9-7)
 # 21 CBO   open: "for a single device, leave the CBO pin floating" (Table 7-1)
@@ -128,13 +129,16 @@ from "parts/UNI_ROYAL_0603WAF4703T5E/UNI_ROYAL_0603WAF4703T5E.ato" import UNI_RO
 #          the FETs would never turn on (DS 9.4.1.4).
 # 23 CTRC, 24 CTRD  VSS: single device, override inputs unused (DS 10.2.2.1: "CTRC and
 #          CTRD are connected directly to GND"; Fig 9-11)
-# Thermistor: no pack thermistor is fitted. Table 7-1 says "connect a 10 kohm resistor
-# to the VSS pin if the function is not used". Here TS is a 10k fixed resistor to VSS
-# plus the 10k pull-up from VTB (the DS Figure 9-11 network with RTS replaced by 10k,
-# which is a 103AT thermistor at 25 C: a constant 50 % of VTB, between all thresholds,
-# DS 8.5 VOTC/VUTC). UNVERIFIED: the DS does not say what the part reads with TS at
-# 0 V and VTB open; the pull-up was added so that it cannot read "hot". Check on the
-# bench that no OTD / OTC / UTD / UTC fault shows and measure the idle current.
+# Thermistor: R16 (was a fixed 10 kohm), an NTC chip thermistor KUU KNTC0603/10KJ3380 (LCSC C22389963, 10 kohm +-5 %,
+# B25/50 3380 K), from TS to VSS with the 10 kohm pull-up RTS_PU from VTB: the DS Figure 9-11 /
+# section 10.1.1.5 arrangement (DS 8.5 table: thresholds are fractions of VTB for "a 10k pullup and 103AT
+# thermistor"). The maker's R-T table gives 4.160 kohm at 50 C (the DS quotes 4.16 kohm for the 103AT at
+# 50 C), 2.233 kohm at 70 C, 3.024 kohm at 60 C, 5.824 kohm at 40 C, 27.445 kohm at 0 C, 68.915 kohm at
+# -20 C: the divider ratios 29.38 / 18.25 / 23.22 / 36.80 / 73.29 / 87.33 % match the DS typical
+# 29.38 / 18.22 / 23.2 / 36.82 / 73.18 / 87.14 % of VTB. Variant BQ7791501 trips (Table 6-2, 4.5 s delay,
+# DS 9.1.1): charge off above 50 C (recovers 40 C), charge and discharge off above 70 C (recovers 60 C),
+# charge refused below 0 C (recovers 10 C), everything off below -20 C (recovers -10 C).
+# The thermistor sits next to the MOSFETs (README), so it reads that board spot, not the cells.
 #
 # --- Values, arithmetic -------------------------------------------------------------
 # Sense resistor RSNS = 4 mohm 1 %:   (Table 6-1, 8.5 VCCAH +-20 % above 20 mV)
@@ -301,10 +305,11 @@ module Protector:
     rocd = new UNI_ROYAL_0603WAF1003T5E_package
     ocdp ~ rocd.1; rocd.2 ~ pack_neg
     u1.OCDP ~ ocdp
-    # temperature input: fixed 10 kohm in place of the thermistor, 10 kohm pull-up (see header)
-    # rts_pu, rts: UNI-ROYAL 0603WAF1002T5E, C25804, 10 kohm 1 %
+    # temperature input: NTC thermistor R16 (10 kohm at 25 C) from TS to VSS, 10 kohm pull-up from VTB (see header)
+    # rts_pu: UNI-ROYAL 0603WAF1002T5E, C25804, 10 kohm 1 %
+    # rts: KUU KNTC0603/10KJ3380, C22389963, NTC 10 kohm 5 %, B 3380 K (hand-made part, see its file)
     rts_pu = new UNI_ROYAL_0603WAF1002T5E_package
-    rts = new UNI_ROYAL_0603WAF1002T5E_package
+    rts = new KUU_KNTC0603_10KJ3380_package
     vtb ~ rts_pu.1; rts_pu.2 ~ ts
     ts ~ rts.1; rts.2 ~ pack_neg
     u1.VTB ~ vtb

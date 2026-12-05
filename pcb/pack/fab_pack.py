@@ -11,8 +11,8 @@ Writes
   fab/pack-bom.csv       BOM in JLCPCB's assembly format: Comment, Designator, Footprint, LCSC Part #
   fab/pack-cpl.csv       placement in JLCPCB's format: Designator, Mid X, Mid Y, Layer, Rotation (KiCad's
                          rotation written as 0..360, no other change: check the polarised parts in JLCPCB's preview, see README)
-Not in the BOM and placement files: the fuse holder XF1 (through hole, soldered by hand), the wire pads W1..W8,
-the test pads TP1..TP6 and the holes H1, H2 (no parts).
+Not in the BOM and placement files: the wire pads W1..W8, the test pads TP1..TP6 and the holes H1, H2 (no parts).
+The fuse F1 is a surface-mount part and is in both files.
 """
 import csv
 import os
@@ -28,7 +28,7 @@ BOARD_FILE = os.path.join(HERE, "layouts", "default", "default.kicad_pcb")
 FAB = os.path.join(HERE, "fab")
 GERBER_DIR = os.path.join(FAB, "gerber")
 LAYERS = "F.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
-HAND_SOLDERED = {"XF1"}
+HAND_SOLDERED = set()          # nothing is soldered by hand on this board but the wires (they are pads, not parts)
 # value text for the Comment column, by LCSC number (from the part lines in protector.ato and main.ato)
 COMMENT = {
     "C2876947": "BQ7791501PWR",
@@ -43,6 +43,8 @@ COMMENT = {
     "C25804": "10k 1% 0603",
     "C25803": "100k 1% 0603",
     "C22935": "1M 1% 0603",
+    "C44480": "15A 65V fuse 0451015.MRL 2410",
+    "C22389963": "NTC 10k 5% B3380 0603 KNTC0603/10KJ3380",
     "C26096": "3.3M 1% 0603",
     "C23162": "4.7k 1% 0603",
     "C23178": "470k 1% 0603",

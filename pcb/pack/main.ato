@@ -3,7 +3,7 @@
 import Electrical
 
 from "parts/parts.ato" import MountHoleM3, TestPointPad, WirePad18AWG, WirePadSense
-from "parts/Keystone_3549_2/Keystone_3549_2.ato" import Keystone_3549_2_package
+from "parts/Littelfuse_0451015_MRL/Littelfuse_0451015_MRL.ato" import Littelfuse_0451015_MRL_package
 from "protector.ato" import Protector
 
 module App:
@@ -66,25 +66,13 @@ module App:
     prot.cbo_nc.override_net_name = "PROT_CBO_NC"
 
     # --- pack fuse in the positive line (see README.md for the choice and the figures)
-    # Changed 2026-12-03: the fuse is no longer soldered. f1 is now a HOLDER, Keystone 3549-2 (LCSC C3206081): through-hole, horizontal entry,
-    #   for one mini automotive blade fuse; UL rating 20 A at 500 V AC (Keystone catalog M65, page 42, Cat. No. 3549-2); body 17.8 x 10.0 mm, 5.8 mm high
-    #   (the fuse lies flat in it). Its two clips are the two sides: clip_a (pins 1 and 4) on PACK+ (before the fuse), clip_b (pins 2 and 3) on OUT+.
-    #   The FUSE is bought separately and pushed in by hand: Littelfuse MINI 0297015.WXNV (15 A, blue, 32 VDC, LCSC C151095) or any 15 A mini (ATM/APM)
-    #   blade fuse. It replaces Littelfuse 0451015.MRL (NANO2, 15 A, very fast, 65 V).
-    # Figures of the fuse: Littelfuse one-page datasheet "MINI Blade Fuses Rated 32V" (copy hosted by LCSC; the page carries no revision date):
-    #   interrupting rating 1000 A at 32 VDC; opening time min / max: 110 % 360000 s / -, 135 % 0.75 s / 60 s, 200 % 0.15 s / 5 s, 350 % 0.08 s / 0.5 s,
-    #   600 % 0.03 s / 0.1 s; 15 A part: cold resistance 4.58 mohm, typical voltage drop 98 mV (UNVERIFIED: the sheet does not say at what current; presumably the rating),
-    #   I2t 270 A2s (the sheet does not say at what time; for a melt in a few ms). Against this pack (8..14 V, cells able to give well over 30 A):
-    #   5 A continuous = 33 % of 15 A (no opening below 110 %, i.e. 16.5 A, for 100 h minimum); drop at 5 A: 5 A x 4.58 mohm = 23 mV cold (0.11 W),
-    #   about 33 mV if the 98 mV is the figure at 15 A (0.16 W), plus the holder's contacts (resistance not stated by Keystone: UNVERIFIED).
-    #   Protector trips: 18 A is 120 % of the rating, between the 110 % row (100 h) and the 135 % row (0.75 s minimum), so 0.2 s does not open it; 18 A x 18 A x 0.2 s = 65 A2s
-    #   is 24 % of 270 A2s; 30 A for 1 ms is 0.9 A2s (0.3 %). Opening if the MOSFETs fail: 30 A = 200 %: 0.15 s to 5 s (about 1 s typical,
-    #   read from the curve: UNVERIFIED); 50 A = 333 %, between the 200 % and 350 % rows: about 0.1 s to 0.5 s (the curve reading, approximate: about 0.2 s);
-    #   100 A (cells' hard short, assumed) = 667 %: 0.03 s to 0.1 s. Interrupting rating 1000 A at 32 VDC is far above what 3 cells can deliver at 12.6 V.
-    #   Temperature rerating curve: falls from about 110 % at -40 C to about 80 % at 125 C (read from the graph: approximate); 5 A stays far below that.
-    f1 = new Keystone_3549_2_package
-    pack_pos ~ f1.clip_a
-    f1.clip_b ~ out_pos
+    # f1: Littelfuse 0451015.MRL (NANO2 451 series), LCSC C44480, 6.1 x 2.69 mm, SOLDERED, 15 A, 65 V DC, interrupting 150 A at 65 VDC (400 A at 32 VDC),
+    #   melting I2t 97.82 A2s at 8 ms, 3.7 mohm cold (Littelfuse datasheet "451/453 Series", rev. 09/10/15, pages 2 and 3). It had been replaced on 2026-12-03 by a holder
+    #   for a blade fuse (Keystone 3549-2) and is back from 2026-12-05 (the holder was too big and hard to buy). Pin 1 on PACK+ (before the fuse, where the
+    #   protector's supply is taken), pin 2 on OUT+. A fuse has no polarity.
+    f1 = new Littelfuse_0451015_MRL_package
+    pack_pos ~ f1.1
+    f1.2 ~ out_pos
 
     # --- wire pads
     # w_bpos, w_bneg: power wires from the stack, 18 AWG, 5 A
