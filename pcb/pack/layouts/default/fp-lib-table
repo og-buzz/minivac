@@ -581,4 +581,11 @@
 		(options "")
 		(descr "atopile: part lib: Keystone_3549_2")
 	)
+	(lib
+		(name "KUU_KNTC0603_10KJ3380")
+		(type "KiCad")
+		(uri "${KIPRJMOD}/../../parts/KUU_KNTC0603_10KJ3380")
+		(options "")
+		(descr "atopile: part lib: KUU_KNTC0603_10KJ3380")
+	)
 )

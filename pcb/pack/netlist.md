@@ -339,8 +339,8 @@
 ### R16
 
 - atopile address: `prot.rts`
-- part: UNI-ROYAL 0603WAF1002T5E
-- footprint library / name: `UNI_ROYAL_0603WAF1002T5E` / `R0603`
+- part: KUU KNTC0603/10KJ3380
+- footprint library / name: `KUU_KNTC0603_10KJ3380` / `R0603`
 
 | pad | net |
 |---|---|
