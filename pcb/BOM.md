@@ -99,8 +99,7 @@ The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netli
 | Part | LCSC | What it is | Qty | Unit price at 1 | Unit price at 10 boards | Stock | Flag |
 |---|---|---|---|---|---|---|---|
 | Diodes Incorporated 1N4148WS-7-F | C60580 | Switching Diodes, footprint SOD-323_L1.8-W1.3-LS2.5-RD | 1 | $0.0332 (from 20) | $0.0332 (20+) | 278,340 |  |
-| Keystone 3549-2 | C3206081 | Fuseholders, mini blade fuse holder (XF1, through hole, horizontal entry), 20A 500VAC UL, footprint Keystone_3549-2_Mini_Blade_Horizontal_THM; added 2026-12-03 with the fuse holders, looked up 2026-12-03 with the same server | 1 | $1.8511 | $1.8511 (1+) | 12 | LOW |
-| Littelfuse 0297015.WXNV | C151095 | Automotive Fuses, MINI blade 15A 32VDC: NOT SOLDERED, pushed by hand into XF1 (buy 1 + spares; any 15 A mini ATM/APM blade fuse does); replaces 0451015.MRL (C44480, no longer on the board); added 2026-12-03 with the fuse holders, looked up 2026-12-03 | 1 (+ spares) | $0.1095 (from 5) | $0.1095 (5+) | 10,665 |  |
+| Littelfuse 0451015.MRL | C44480 | Disposable Fuses, 15A 65V very fast acting, 2410 (F1, soldered by the machine, extended part), footprint drawn by hand from the maker's pad layout (parts/Littelfuse_0451015_MRL); back on the board 2026-12-05 in place of the Keystone 3549-2 holder; looked up 2026-12-05 | 1 | $0.2484 (from 5) | $0.2484 (5+) | 22,160 |  |
 | Samsung Electro-Mechanics CL10B105KA8NNNC | C29936 | Multilayer Ceramic Capacitors MLCC - SMD/SMT, 1uF 25V ±10%, footprint C0603 | 2 | $0.0105 (from 10) | $0.0105 (10+) | 2,653,530 |  |
 | Texas Instruments BQ7791501PWR | C2876947 | Battery Management ICs, footprint TSSOP-24_4.4x7.8mm_P0.65mm | 1 | $1.68 | $1.51 (10+) | 147 |  |
 | Texas Instruments CSD17581Q5A | C471056 | MOSFETs, footprint VSONP-8-1EP_5x6_P1.27mm | 2 | $0.4274 | $0.3329 (10+) | 6,207 |  |
@@ -180,16 +179,16 @@ Named in `pcb/board/SPEC.md` ("Leads between the boards and to the pack", "The c
 
 ## Totals (LCSC parts only)
 
-The totals were brought up to date on 2026-12-03 for the fuse holders: three holders added on the main board; on the pack board the soldered 15 A fuse taken out, and the blade fuse and its holder added. Each fuse is counted once, without spares. On 2026-12-05 the pack board's fixed 10 kohm resistor R16 became an NTC thermistor (C22389963, looked up the same day): the pack lines and totals above were raised by that part's price less the resistor's (about $0.023), not looked up again.
+The totals were brought up to date on 2026-12-03 for the fuse holders: three holders added on the main board; on the pack board the soldered 15 A fuse taken out, and the blade fuse and its holder added. Each fuse is counted once, without spares. On 2026-12-05 the pack board went back to the soldered 15 A fuse (Littelfuse 0451015.MRL, C44480, $0.2484): the Keystone holder (C3206081, $1.8511) and the blade fuse ($0.1095) were taken out, so the pack lines and totals fell by $1.71 (the all-board totals and the ten-robot figure were adjusted by that amount, not re-added line by line). Also on 2026-12-05 the pack board's fixed 10 kohm resistor R16 became an NTC thermistor (C22389963, looked up the same day): the pack lines and totals above were raised by that part's price less the resistor's (about $0.023), not looked up again.
 
 Counted: LCSC parts that returned a price, quantity times unit price. Not counted: the six parts the server did not find (listed under Watch), the hand-made items, boards, assembly, shipping, duties and the off-board items. So these totals are lower than the true parts cost; the six missing parts include the supervisor-side gyro, the three motor drivers, the pack monitor and the CAN ESD diodes. Prices of parts at 0 stock are the listed prices and may not be obtainable.
 
 | Board | Components | LCSC lines priced | Cost for one robot (price at 1) | Cost per robot when buying for ten (price at 10 boards) |
 |---|---|---|---|---|
 | Main board (pcb/board) | 270 | 71 of 77 | $40.58 | $35.24 |
-| Pack board (pcb/pack) | 48 | 18 of 18 | $4.84 | $4.48 |
+| Pack board (pcb/pack) | 48 | 18 of 18 | $3.13 | $2.77 |
 | Camera board (pcb/camera) | 19 | 8 of 8 | $0.66 | $0.66 |
-| All three boards | 337 | 97 of 103 | **$46.08** | **$40.39** (total for ten robots: $403.99) |
+| All three boards | 337 | 97 of 103 | **$44.37** | **$38.68** (total for ten robots: about $386.9) |
 
 The main board counts the XT30PW-M at C431092. Unpriced lines: main board 6 (C72043, C5267399, C5218849, C5736151, C2887910, C4212132); pack 0; camera 0.
 
@@ -199,7 +198,6 @@ Every part flagged `LOW`, `OUT` or `?`.
 
 | Flag | Part | LCSC | Qty on board | Stock | What it is for |
 |---|---|---|---|---|---|
-| LOW | Keystone 3549-2 (pack board) | C3206081 | 1 | 12 | holder of the 15 A pack fuse (f1); a Keystone part, so US distributors are the likelier source |
 | ? | Everlight Elec 19-217/GHC-YR1S2/3T (board board) | C72043 | 1 | not found | charger status LED (chg.led1) |
 | ? | STMicroelectronics LSM6DSVTR (board board) | C5267399 | 1 | not found | gyro and accelerometer (sns.u3), no cheaper stand-in chosen |
 | ? | Texas Instruments DRV8231ADDAR (board board) | C5218849 | 3 | not found | the three motor drivers: left wheel, right wheel, brush roll (mot) |

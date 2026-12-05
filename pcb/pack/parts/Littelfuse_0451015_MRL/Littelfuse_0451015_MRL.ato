@@ -1,0 +1,22 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+
+component Littelfuse_0451015_MRL_package:
+    """
+    Littelfuse 0451015.MRL (LCSC C44480, JLCPCB extended part): NANO2 451 series surface-mount fuse, very fast acting, 15 A, 65 V (150 A interrupting at 65 VDC,
+    400 A at 32 VDC), nominal melting I2t 97.82 A2s at 8 ms, cold resistance 3.7 mohm, 6.10 x 2.69 x 2.69 mm ("2410"), -55 .. +125 C
+    (maker's datasheet "451/453 Series", revised 09/10/15: pages 2 and 3 for the figures, page 4 for the dimensions and the pad layout).
+    This is the soldered 15 A fuse the pack board had until 2026-12-03 and has again from 2026-12-05. The part folder was restored from the earlier commit
+    (the symbol, from the supplier's library) and the FOOTPRINT REDRAWN by hand from the maker's recommended pad layout (1.96 x 3.15 mm pads at +-2.455 mm),
+    because the supplier's footprint (2.91 mm square pads at +-2.33 mm) is not the maker's. No 3D model. Not made with `ato create part`: no network was used.
+    Designator prefix F; the atopile address stays `f1`.
+    """
+
+    trait is_atomic_part<manufacturer="Littelfuse", partnumber="0451015.MRL", footprint="Littelfuse_NANO2_451_2410.kicad_mod", symbol="0451015.MRL.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C44480", manufacturer="Littelfuse", partno="0451015.MRL">
+    trait has_designator_prefix<prefix="F">
+
+    # pins
+    pin 1
+    pin 2

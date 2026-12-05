@@ -125,6 +125,17 @@
 | 1 | PROT_CHG_G |
 | 2 | OUT- |
 
+### F1
+
+- atopile address: `f1`
+- part: Littelfuse 0451015.MRL
+- footprint library / name: `Littelfuse_0451015_MRL` / `Littelfuse_NANO2_451_2410`
+
+| pad | net |
+|---|---|
+| 1 | PACK+ |
+| 2 | OUT+ |
+
 ### H1
 
 - atopile address: `h1`
@@ -531,19 +542,6 @@
 |---|---|
 | 1 | PACK+_SNS |
 
-### XF1
-
-- atopile address: `f1`
-- part: Keystone 3549-2
-- footprint library / name: `Keystone_3549_2` / `Keystone_3549-2_Mini_Blade_Horizontal_THM`
-
-| pad | net |
-|---|---|
-| 1 | PACK+ |
-| 2 | OUT+ |
-| 3 | OUT+ |
-| 4 | PACK+ |
-
 ## Nets
 
 ### CELL1
@@ -556,7 +554,7 @@
 
 ### OUT+
 
-4 pads: TP4.1 W6.1 XF1.2 XF1.3
+3 pads: F1.2 TP4.1 W6.1
 
 ### OUT-
 
@@ -564,7 +562,7 @@
 
 ### PACK+
 
-6 pads: R5.1 R17.1 TP6.1 W2.1 XF1.1 XF1.4
+5 pads: F1.1 R5.1 R17.1 TP6.1 W2.1
 
 ### PACK+_SNS
 
