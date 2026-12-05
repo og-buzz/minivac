@@ -11,6 +11,7 @@ Writes
   fab/pack-bom.csv       BOM in JLCPCB's assembly format: Comment, Designator, Footprint, LCSC Part #
   fab/pack-cpl.csv       placement in JLCPCB's format: Designator, Mid X, Mid Y, Layer, Rotation (KiCad's
                          rotation written as 0..360, no other change: check the polarised parts in JLCPCB's preview, see README)
+  fab/pcbway/            the PCBWay set (../pcbway_fab.py): pack-gerber.zip (a copy), pack-bom.csv, pack-centroid.csv
 Not in the BOM and placement files: the wire pads W1..W8, the test pads TP1..TP6 and the holes H1, H2 (no parts).
 The fuse F1 is a surface-mount part and is in both files.
 """
@@ -125,6 +126,9 @@ def main():
         w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
         for r in sorted(rows, key=lambda r: natural(r[0])):
             w.writerow(r)
+    sys.path.insert(0, os.path.join(HERE, ".."))
+    import pcbway_fab
+    pcbway_fab.write(board, BOARD_FILE, FAB, "pack", zpath)
     print(f"fab/: {len(os.listdir(GERBER_DIR))} Gerber and drill files, pack-gerber.zip, "
           f"pack-bom.csv ({len(groups)} lines, {len(keep)} parts), pack-cpl.csv ({len(rows)} parts); "
           f"hand soldered, not in the assembly files: {', '.join(sorted(HAND_SOLDERED))}")

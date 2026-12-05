@@ -745,6 +745,9 @@ def fab():
         w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
         for r in sorted(rows, key=lambda r: natural(r[0])):
             w.writerow(r)
+    sys.path.insert(0, os.path.join(HERE, ".."))
+    import pcbway_fab
+    pcbway_fab.write(board, BOARD_FILE, FAB, "camera", os.path.join(FAB, "camera-gerber.zip"), dict(HAND_SOLDERED))
     ntop = sum(1 for r in rows if r[3] == "Top")
     print(f"fab/: {len(os.listdir(GERBER_DIR))} Gerber and drill files, camera-gerber.zip, camera-bom.csv ({len(groups)} lines, "
           f"{len(keep)} parts), camera-cpl.csv ({ntop} on top, {len(rows) - ntop} underneath); by hand, not in the assembly files: "

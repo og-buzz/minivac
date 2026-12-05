@@ -87,18 +87,20 @@ table says (a mirrored part turned the wrong way). Tested 2026-12-04: `ato build
 and `netlist.md` is unchanged by the layout. `place_new.py` is not needed any more (its `--repark` would undo the layout): if the netlist gains a footprint, `layout_camera.py` stops and
 names it; give it a place in `PLACE` and its tracks there.
 
-## How to order (JLCPCB)
+## How to order (PCBWay)
 
-- Board: upload `fab/camera-gerber.zip`. 2 layers, FR-4, 1.6 mm, 1 oz copper, any finish, tented vias. `fab/gerber/` holds the same files for review (they carry KiCad's date, so each
-  `fab` run changes them a little). No place is reserved for the maker's order number.
-- Assembly: `fab/camera-bom.csv` (7 lines, 11 parts) and `fab/camera-cpl.csv`: **10 parts underneath** (C1 to C3, D1, Q1, R1 to R5) and **J1 on top**. That is assembly on both sides;
-  with one-sided assembly take the bottom side and solder J1 by hand.
-- **By hand, not in the assembly files:** the module U1 (not an LCSC part; soldered flat on its pads) and the light connector J2 (through hole, LCSC C173752).
-- The placement file carries KiCad's rotations unchanged (written 0 to 360) and KiCad's coordinates from the outline's top-left corner, bottom-side parts not mirrored. **Check every
-  bottom-side part and the polarised ones (D1, Q1, J1) in the maker's preview.**
+The board house is PCBWay. `fab/pcbway/` is written by `layout_camera.py fab` (through `../pcbway_fab.py`): `camera-gerber.zip` (the same files as `fab/camera-gerber.zip`), `camera-bom.csv` (13 parts on 9 lines: maker, maker part number, description, package, type, LCSC number for reference, "PCBWay to fit", "Previously hand-fitted") and `camera-centroid.csv` (13 rows: 3 on top, 10 underneath). PCBWay's figures and the places where this board falls short are in `../PCBWAY.md`.
+
+- Board: upload `fab/pcbway/camera-gerber.zip`. 2 layers, FR-4, 1.6 mm, 1 oz outer copper, any finish, tented vias, size 30 x 26 mm. `fab/gerber/` holds the same files for review (they carry KiCad's date, so each `fab` run changes them a little). No place is reserved for an order number.
+- Assembly: both sides: **10 parts underneath** (C1 to C3, D1, Q1, R1 to R5) and **3 on top** (J1, J2, U1). Upload `fab/pcbway/camera-bom.csv` and `fab/pcbway/camera-centroid.csv` (KiCad's rotations unchanged, written 0 to 360, origin at the outline's top-left corner like the Gerbers, bottom-side parts not mirrored). PCBWay's pages give no origin or rotation convention: **confirm the rotation of every bottom-side part and of the polarised ones (D1, Q1, J1) in PCBWay's own placement review.**
+- **Previously hand-fitted** (JLCPCB did not place them): the module U1 (the Seeed XIAO ESP32S3 Sense, soldered flat on its pads; not an LCSC part, no real maker part number: the product name is used) and the light connector J2 (JST PH, through hole). Both are in the BOM marked so: strike U1 to solder the module yourself, or let PCBWay source it at quote time; J2 needs their through-hole service.
+- Size and panel: 30 x 26 mm is under PCBWay's 50 x 100 mm assembly minimum, so ask for a panel (their own, with fiducials on its rails). The board has no fiducials of its own; with both sides fitted, the free places found are all in the lower right (`../PCBWAY.md`).
+- The JLCPCB set (`fab/camera-gerber.zip`, `fab/camera-bom.csv`, `fab/camera-cpl.csv`) is still written and works as before (U1 and J2 by hand).
 
 ## Before ordering (everything here is unverified)
 
+- **PCBWay's figures:** the board meets PCBWay's 1 oz two-layer figures (tracks 0.25 mm and over, spacing over 0.152 mm, vias 0.6 / 0.3 and 0.8 / 0.4 mm, ring 0.15 mm exactly); what it does not meet is the assembly size and the missing fiducials (above and `../PCBWAY.md`).
+- **Rotations and sides in the centroid file:** confirm in PCBWay's placement review (see "How to order").
 - **The outline and the holes are not from the robot's body:** a plain 30 x 26 mm rectangle, M3 holes at (3.5, 2.5) and (26.6, 12.0), chosen to fit the parts. The robot's front is not
   settled; change the numbers at the top of `outline_rect.py` (and `W`, `H` and the tables in `layout_camera.py`), then run the order above again.
 - **Room under the board:** ten parts sit underneath, the tallest are D1 (SMA) and C1, C2 (1206); their heights are not in the repository (no part models), and J2's two pins stick
@@ -111,8 +113,7 @@ names it; give it a place in `PLACE` and its tracks there.
 - **No LED is chosen** for the light (VF 2.8 to 3.4 V assumed); a shorted LED lead overloads the three resistors as long as `CAM_LED` stays high. 22 uF X5R at the DC bias not checked.
 - **The antenna end:** the no-pour circle is an assumption (see "The layout"); Seeed gives no figure. The module's underside over the board's copper and vias was not checked against
   Seeed's drawing of the module's bottom (Table 7-8 names a bottom keep-out of 13.21 x 8.24 mm; what it means for a carrier was not read here): the vias there are under solder mask.
-- **Rotations and sides in the placement file** (see "How to order").
-- **Stock:** the figures in `../BOM.md` are of the day they were read (C3, YAGEO CC0603KRX7R9BB104, C14663, showed 4,200); look again on the order day.
+- **Stock:** the figures in `../BOM.md` are JLCPCB's and LCSC's of the day they were read (C3, YAGEO CC0603KRX7R9BB104, C14663, showed 4,200); PCBWay's quote shows its own.
 - The 4.7 k into an unpowered module: neither the ESP32-S3 datasheet nor Seeed's gives a pin clamp-current limit; the design rule used (at most 1 mA, 0.68 mA worst case) is the main board's.
 - The module's footprint licence (below) and the supplier footprints' licences (`parts/README.md`).
 - Nothing has been built or measured.

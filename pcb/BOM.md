@@ -4,6 +4,8 @@ Check run: 2026-12-03, finished 16:09 EST (machine clock), with the `jlcpcb-sear
 
 The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netlist.md` (read back from the built boards) and from the `parts/` folders of each board. The lookup server's local database leaves the package and manufacturer fields empty, so the check of what it returned rests on the part number in the returned title and on the value fields (resistance, capacitance, inductance, voltage, current).
 
+The stock and prices here are LCSC's and JLCPCB's. The boards are now made and assembled by PCBWay, which quotes and sources parts itself: its BOMs are `board/fab/pcbway/main-bom.csv`, `pack/fab/pcbway/pack-bom.csv` and `camera/fab/pcbway/camera-bom.csv` (all parts, with maker part numbers). This file stays as the stock and price check of the parts and as the list the JLCPCB files were written from.
+
 ## How to read the tables
 
 - Quantity is the number of components of that part on one board. The counts add up: main board 246 LCSC parts + 26 hand-made items = 272 components (272 until the two test pads of the spare I2C channel 7 were taken out, 2026-12-04, then 270; 272 again since the review fixes of 2026-12-05 added the thermistor lead's ESD diode and its 100 ohm resistor), pack board 32 + 16 = 48, camera board 12 + 7 = 19, each equal to the component count in its `netlist.md`. The main board's three 5 A fuses are soldered parts again since 2026-12-05 (from 2026-12-03 they sat in holders, and the holders were counted here in their place). The pack board's 15 A blade fuse sits in a holder: the holder is counted as a soldered part, and the fuse pushed into it is listed and priced but is not a component of the board.

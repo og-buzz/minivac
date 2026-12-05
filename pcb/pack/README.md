@@ -231,7 +231,7 @@ Part outlines (courtyard where the footprint has one, its outline box otherwise)
     python3 layout_pack.py       # rules, placement, tracks, vias, zones, fill (removes and redraws all copper)
     python3 readback.py          # netlist.md from the board
     python3 check_pack.py        # narrowest copper per power net with IPC-2221 figures; silkscreen findings by cause
-    python3 fab_pack.py          # fab/: Gerbers, drill, zip, BOM and CPL for JLCPCB
+    python3 fab_pack.py          # fab/: Gerbers, drill, zip, BOM and CPL for JLCPCB; fab/pcbway/: zip, BOM and centroid for PCBWay
     kicad-cli pcb drc --severity-all layouts/default/default.kicad_pcb
 
 What `ato build` does to the laid-out board (tested twice, see NOTES.md): it keeps every track, via and zone with its fill, and every footprint's place;
@@ -243,21 +243,24 @@ Pictures: `kicad-cli pcb export svg --layers Edge.Cuts,F.Cu,F.Silkscreen --mode-
 then `inkscape top.svg -o layout_top.png -w 1600 -b white` (bottom: `Edge.Cuts,B.Cu,B.Silkscreen`);
 3D: `kicad-cli pcb render --side top --rotate "-35,0,20" --perspective --quality high --background opaque -w 1600 -h 900 -o layout_3d.png layouts/default/default.kicad_pcb`.
 
-## How to order (JLCPCB)
+## How to order (PCBWay)
 
-- Board: upload `fab/pack-gerber.zip`. 2 layers, FR-4, 1.6 mm, **2 oz outer copper**, any surface finish (HASL lead-free is enough), green mask, white silk.
-  The board has no reserved place for JLCPCB's order number: take their removal option or let them place it.
-- Assembly (top side): `fab/pack-bom.csv` and `fab/pack-cpl.csv` (32 parts, 17 part numbers). The CPL carries KiCad's rotations unchanged (written 0 to 360);
-  JLCPCB's convention differs for some packages. **Check the rotation in JLCPCB's preview** for the polarised parts: U1 (BQ7791501PWR, TSSOP-24, pin 1),
-  Q1 and Q2 (CSD17581Q5A, SON 5 x 6: the source pins and gate must land on the pads with the narrow pins, the drain tab on the big pad), D1 (1N4148WS, cathode)
-  and D2 (MMSZ5246B, cathode). The resistors and capacitors have no polarity.
-- **Not in the assembly files, solder by hand:** the eight wires only (18 AWG for B+, B-, OUT+, OUT-; thin wire for S-, C1, C2, S+). The fuse F1 is a surface-mount part and is placed and soldered by the machine.
+The board house is PCBWay. `fab/pcbway/` is written by `fab_pack.py` (through `../pcbway_fab.py`): `pack-gerber.zip` (the same files as `fab/pack-gerber.zip`), `pack-bom.csv` (32 parts on 17 lines: maker, maker part number, description, package, type, LCSC number for reference, "PCBWay to fit") and `pack-centroid.csv` (32 rows, all on the top side). PCBWay's figures and the places where this board falls short are in `../PCBWAY.md`.
+
+- Board: upload `fab/pcbway/pack-gerber.zip`. 2 layers, FR-4, 1.6 mm, **outer copper 2 oz (70 um) on both sides** (choose it on the form; at 1 oz the narrow places run about three times hotter), any surface finish (lead-free HASL is enough), green mask, white silk. Size 56.5 x 22.3 mm. The board has no reserved place for an order number: take their removal option or let them place it.
+- Assembly: top side only. Upload `fab/pcbway/pack-bom.csv` and `fab/pcbway/pack-centroid.csv` (KiCad's rotations unchanged, written 0 to 360, origin at the outline's top-left corner like the Gerbers). PCBWay's pages give no origin or rotation convention: **confirm the rotations in PCBWay's own placement review**, above all the polarised parts: U1 (BQ7791501PWR, TSSOP-24, pin 1), Q1 and Q2 (CSD17581Q5A, SON 5 x 6: the source pins and gate must land on the pads with the narrow pins, the drain tab on the big pad), D1 (1N4148WS, cathode) and D2 (MMSZ5246B, cathode). The resistors and capacitors have no polarity.
+- All 32 parts are fitted by PCBWay, the fuse F1 (a surface-mount part) included. Nothing in the BOM was hand-fitted under JLCPCB. **Not in the files, solder by hand:** the eight wires (18 AWG for B+, B-, OUT+, OUT-; thin wire for S-, C1, C2, S+).
+- Size and panel: 56.5 x 22.3 mm is under PCBWay's 50 x 100 mm assembly minimum, so ask for a panel (their own, with fiducials on its rails). The board has no fiducials.
 - `fab/gerber/` holds the same files as the zip, for review. The Gerber files carry KiCad's date, so each `fab_pack.py` run changes them a little.
+- The JLCPCB set (`fab/pack-gerber.zip`, `fab/pack-bom.csv`, `fab/pack-cpl.csv`) is still written and works as before (2 layers, 2 oz, top-side assembly, check the rotations in JLCPCB's preview; F1, C44480, is an extended part there).
 
 ## Before ordering
 
-1. **Order with 2 oz outer copper** (the copper figures above and the rules in "Design rules" are for 2 oz; at 1 oz the narrow places run about three times hotter; the track and space figures and the vias were under JLCPCB's 2 oz limits before 2026-12-05).
-2. The fuse F1 (LCSC C44480) is a JLCPCB extended part: it adds the extended-part fee to the assembly price. It is in `fab/pack-bom.csv` and `fab/pack-cpl.csv` and is placed by the machine (no polarity). Check in JLCPCB's preview that it sits on its two pads.
+1. **Order with 2 oz outer copper** (the copper figures above and the rules in "Design rules" are for 2 oz). PCBWay's 70 um row asks 7 / 8 mil (0.178 / 0.203 mm) for track and space: the board's tracks are at least 0.25 mm and its spacing at least 0.225 mm, so it meets it.
+2. **Three vias have a 0.15 mm hole** (PROT_DSG_G at 16.6, 16.28; PROT_TS at 21.7, 16.25; PACK- at 9.35, 9.03 mm from the outline's top-left corner). PCBWay's standard minimum is 0.15 mm, their advanced table starts at 0.20 mm and they charge extra below it. Ask whether they build them at 2 oz, or accept the quote.
+3. The board is under PCBWay's assembly size minimum (panel, above) and has no fiducials; free places are listed in `../PCBWAY.md` (near 50.0, 4.0; 50.0, 19.0; 33.5, 10.5).
+4. Rotations in PCBWay's review (above), and that F1 sits on its two pads.
+5. Stock and price at PCBWay's quote; maker names come from the part files (as LCSC shows them). The thermistor's maker name (KUU, R16) is the one in LCSC's picture file names, unverified.
 
 ## Before first use
 
@@ -282,4 +285,4 @@ Unverified:
 - Wire pad footprints are stock KiCad (`SolderWire-1sqmm` for 18 AWG, hole 1.75 mm; `SolderWire-0.15sqmm` for the sense wires, hole 0.7 mm), not checked against the real wire.
 - The temperature figures are IPC-2221 estimates, not measurements. Nothing has been built.
 - The thermistor R16 (see "Thermistor and temperature cut-off"): the trip temperatures are the datasheet's for a 103AT with a 10 kohm pull-up, checked against the maker's R-T table by arithmetic only; the real trip points were not measured, the part's B value and 5 % tolerance move them by a degree or two (the maker gives 1.4 to 2.3 C of temperature tolerance over the range used), and the temperature seen is the board's next to Q2, not the cells'.
-- JLCPCB's rotations for U1, Q1, Q2, D1, D2 (see "How to order").
+- The rotations of U1, Q1, Q2, D1, D2 in PCBWay's placement review (see "How to order").

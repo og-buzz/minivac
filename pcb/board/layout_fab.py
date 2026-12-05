@@ -11,6 +11,8 @@ Writes
                            written as 0..360 with no correction: check every part of ROTATION_CHECK in JLCPCB's preview)
   fab/hand-fitted.csv      the parts JLCPCB will not place (no LCSC number, through hole, or flagged in ../BOM.md), with the reason
 The parts of the last file are left out of the BOM and the placement file.
+  fab/pcbway/              the PCBWay set (../pcbway_fab.py): main-gerber.zip (a copy), main-bom.csv with ALL parts (the hand-fitted ones
+                           marked "previously hand-fitted"), main-centroid.csv
 
 Nothing is written while KiCad's design-rule check of the board shows an unconnected item or an error of any kind (`drc_gate`):
 a board with open connections or rule errors must not reach an order. Warnings (silkscreen, library mismatch) do not stop it.
@@ -175,6 +177,10 @@ def main(board_file):
     with open(os.path.join(FAB, "rotation-check.txt"), "w") as f:
         f.write("Check the rotation of these parts in JLCPCB's placement preview (polarised or more than two pads):\n")
         f.write(", ".join(rot) + "\n")
+    sys.path.insert(0, os.path.join(HERE, ".."))
+    import pcbway_fab
+    pcbway_fab.write(board, board_file, FAB, "main", zpath, {ref: reason for ref, _part, _lcsc, reason in hand
+                                                      if ref != "J16"})   # J16 is pads only: no part
     print(f"fab/: {len(os.listdir(GERBER_DIR))} Gerber and drill files, main-gerber.zip; main-bom.csv ({len(groups)} lines, "
           f"{len(asm)} parts: {sum(1 for fp in asm if not fp.IsFlipped())} top, {sum(1 for fp in asm if fp.IsFlipped())} bottom); "
           f"main-cpl.csv ({len(rows)}); hand-fitted.csv ({len(hand)}); rotation-check.txt ({len(rot)})")
