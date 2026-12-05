@@ -358,15 +358,20 @@ def main():
 
 
 def via_report(board):
-    """Annular ring of every via against JLCPCB's 2 oz figure (0.254 mm); the ones below are listed."""
-    low = []
+    """Every via against PCBWay's figures: hole at least 0.20 mm (0.30 preferred), annular ring at least 0.25 mm (this board's 2 oz rule;
+    PCBWay's own ring figure is 0.15 mm). Prints the sizes in use and the ones below; exits 1 if any is below."""
+    low, sizes = [], {}
     for t in board.GetTracks():
         if t.GetClass() == "PCB_VIA":
-            ring = (pcbnew.ToMM(t.GetWidth(pcbnew.F_Cu)) - pcbnew.ToMM(t.GetDrill())) / 2
-            if ring < 0.254 - 1e-6:
-                low.append(f"({pcbnew.ToMM(t.GetPosition().x) - X0:.2f}, {pcbnew.ToMM(t.GetPosition().y) - Y0:.2f}) "
-                           f"{pcbnew.ToMM(t.GetWidth(pcbnew.F_Cu)):.2f}/{pcbnew.ToMM(t.GetDrill()):.2f} ring {ring:.3f}")
-    print(f"vias with an annular ring below 0.254 mm (JLCPCB, 2 oz): {len(low)}" + (": " + "; ".join(low) if low else ""))
+            dia, drill = pcbnew.ToMM(t.GetWidth(pcbnew.F_Cu)), pcbnew.ToMM(t.GetDrill())
+            ring = (dia - drill) / 2
+            sizes[(round(dia, 2), round(drill, 2))] = sizes.get((round(dia, 2), round(drill, 2)), 0) + 1
+            if ring < 0.25 - 1e-6 or drill < 0.2 - 1e-6:
+                low.append(f"({pcbnew.ToMM(t.GetPosition().x) - X0:.2f}, {pcbnew.ToMM(t.GetPosition().y) - Y0:.2f}) {dia:.2f}/{drill:.2f} ring {ring:.3f}")
+    print("via sizes (pad / hole): " + ", ".join(f"{d:.2f}/{h:.2f} x {n}" for (d, h), n in sorted(sizes.items())))
+    print(f"vias below PCBWay's drill 0.20 mm or this board's ring 0.25 mm: {len(low)}" + (": " + "; ".join(low) if low else ""))
+    if low:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

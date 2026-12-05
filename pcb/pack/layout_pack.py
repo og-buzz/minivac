@@ -40,14 +40,15 @@ TAG_COMMENT = 7                # title-block comment 8: "layout_pack.py: <uuid>,
 TAG_PREFIX = "layout_pack.py: "
 
 # ---------------------------------------------------------------------------------------------
-# Design rules (JLCPCB 2-layer capabilities with margin; source and reasoning in README "Design rules")
+# Design rules: PCBWay 2-layer, 2 oz outer copper, with margin (README "Design rules"; ../PCBWAY.md has their figures and pages).
+# The edge, hole-to-hole, text and mask lines keep the JLCPCB figures of the first layout (PCBWay figures for them were not read).
 # ---------------------------------------------------------------------------------------------
 RULES = {
-    "min_clearance": 0.21,            # JLCPCB 2 oz: 8 mil (0.2032 mm) trace spacing, help article "Copper Weight"
-    "min_track_width": 0.21,          # JLCPCB 2 oz: 8 mil (0.2032 mm) trace width
-    "min_via_diameter": 0.6,          # JLCPCB: 0.25 mm via diameter
-    "min_through_hole_diameter": 0.15,  # JLCPCB: 0.15 mm via hole; also the smallest drilled hole here
-    "min_via_annular_width": 0.15,    # 0.6 / 0.3 via
+    "min_clearance": 0.21,            # PCBWay 70 um outer row: 8 mil (0.203 mm) spacing
+    "min_track_width": 0.21,          # PCBWay 70 um outer row: 7 mil (0.178 mm) track
+    "min_via_diameter": 0.7,          # smallest via used: 0.2 mm hole + 2 x 0.25 mm ring
+    "min_through_hole_diameter": 0.2,  # PCBWay: drill at least 0.20 mm (0.30 preferred); also the smallest drilled hole here
+    "min_via_annular_width": 0.25,    # this board's 2 oz rule (PCBWay: ring at least 0.15 mm)
     "min_copper_edge_clearance": 0.3,  # JLCPCB: 0.2 mm copper to a routed edge
     "min_hole_clearance": 0.25,       # hole to copper of another net
     "min_hole_to_hole": 0.5,          # JLCPCB: 0.45 mm pad hole to pad hole, 0.2 mm via to via
@@ -59,21 +60,21 @@ RULES = {
 SOLDER_MASK_MIN_WIDTH = 0.1           # JLCPCB: 0.10 mm solder mask bridge (green)
 NETCLASSES = [
     # name, clearance, track width, via diameter, via drill
-    ("Default", 0.21, 0.25, 0.75, 0.2),
+    ("Default", 0.21, 0.25, 0.85, 0.3),
     ("Power", 0.21, 0.5, 0.85, 0.3),   # power nets get their width from zones; the clearance stays 0.21 because
                                       # PACK- reaches U1 pins 0.25 mm from their neighbours
 ]
 POWER_NETS = ["PACK+", "PACK-", "OUT+", "OUT-", "PROT_FET_MID", "PROT_SNS_OUT"]
 DRU_TEXT = """(version 1)
 # Custom design rules for the pack board, written by layout_pack.py (edit RULES / DRU_TEXT there, not here).
-# Source: JLCPCB "PCB Capabilities" page, 2-layer, 1 oz (see README "Design rules"); values with margin.
+# Source: PCBWay capabilities, 2-layer, 2 oz (see README "Design rules" and ../PCBWAY.md); values with margin.
 
 (rule "plated hole annular ring 0.2 mm"
     (constraint annular_width (min 0.2mm))
     (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'"))
 
-(rule "via annular ring 0.15 mm"
-    (constraint annular_width (min 0.15mm))
+(rule "via annular ring 0.25 mm"
+    (constraint annular_width (min 0.25mm))
     (condition "A.Type == 'Via'"))
 
 (rule "non-plated holes 0.5 mm or more"
@@ -244,16 +245,16 @@ TRACKS = [
 ]
 
 # Vias: (net, x, y, drill, diameter)
-V6, V8 = (0.2, 0.75), (0.3, 0.85)     # 2 oz: via annular ring at least 0.254 mm (JLCPCB), so 0.75 / 0.2 and 0.85 / 0.3
-V_SMALL = (0.15, 0.66)                  # tight places: ring 0.255 mm
+V6, V8 = (0.3, 0.85), (0.3, 0.85)     # 0.3 mm hole (PCBWay: drill at least 0.20, 0.30 preferred), ring 0.275 mm (the board's 2 oz rule asks 0.25)
+V_SMALL = (0.2, 0.7)                  # the five places where 0.85 does not fit (DRC clearance 0.21): 0.2 mm hole, ring 0.25 mm
 VIAS = [
     # quiet ground (PACK- of U1 and its capacitors) to the bottom-layer quiet zone
-    ("PACK-", 9.35, 9.03) + V_SMALL, ("PACK-", 14.4, 13.09) + V6, ("PACK-", 18.0, 14.3) + V6,
+    ("PACK-", 9.35, 9.03) + V_SMALL, ("PACK-", 14.4, 13.09) + V6, ("PACK-", 18.0, 14.3) + V_SMALL,
     ("PACK-", 30.85, 11.3) + V6,
     ("PROT_TS", 28.5, 10.5) + V6, ("PROT_TS", 21.7, 16.25) + V_SMALL,   # thermistor R16
     ("PACK-", 23.6, 8.3) + V6, ("PACK-", 23.6, 9.6) + V6, ("PACK-", 23.6, 11.8) + V6, ("PACK-", 23.6, 13.6) + V6,
     # DSG gate through the bottom layer
-    ("PROT_DSG_G", 16.6, 16.28) + V_SMALL, ("PROT_DSG_G", 7.3, 16.75) + V6, ("PROT_DSG_G", 13.75, 21.2) + V6,
+    ("PROT_DSG_G", 16.6, 16.28) + V_SMALL, ("PROT_DSG_G", 7.3, 16.75) + V_SMALL, ("PROT_DSG_G", 13.75, 21.2) + V6,
     # AVDD under the VDD wall
     ("PROT_AVDD", 22.1, 7.08) + V6, ("PROT_AVDD", 24.4, 7.08) + V6,
     # power ground B- to R14: the bottom-layer copper under them
@@ -305,6 +306,12 @@ ZONES = [
     ("PACK- B- to R14, bottom", "PACK-", "B", [(4.0, 18.6), (9.6, 18.6), (9.6, 22.0), (4.0, 22.0)], "power"),
 ]
 SPOKE = {"PACK+": 1.6}          # thermal spoke width per net, mm (default 1.2); PACK+ wider: B+ has room for two spokes per layer only
+# Fiducials (PCBWay assembly: 1.0 mm copper dot, 2.0 mm solder-mask opening, three per assembled side; top side only here).
+# Places found by a search for spots 1.3 mm clear of every pad, track and via, 1.1 mm of every part outline and silkscreen, 3.2 mm of the screw
+# holes and 1.5 mm of the edge; none lies in a copper pour (README "Fiducials"). A fiducial is a footprint without a net, left out of the BOM
+# and the placement files; a rule area keeps the pour 1.05 mm from its centre so that the mask opening shows bare board round the dot.
+FIDUCIALS = {"FID1": ("F", 36.0, 10.5), "FID2": ("F", 41.5, 13.5), "FID3": ("F", 48.0, 13.5)}
+FID_DOT, FID_OPENING = 1.0, 2.0
 KEEPOUT_R = 3.2                # no copper within this radius of a hole centre (M3 screw head 5.6 mm plus margin)
 
 LABELS = {   # silkscreen text: reference -> (text, dx, dy, rotation) from the footprint position
@@ -355,6 +362,51 @@ def write_rules():
         f.write(DRU_TEXT)
 
 
+def add_fiducials(board):
+    """Remove any fiducial of an earlier run and add the ones in FIDUCIALS (each with its no-pour rule area)."""
+    for fp in list(board.GetFootprints()):
+        if fp.GetReference() in FIDUCIALS or fp.GetReference().startswith("FID"):
+            board.RemoveNative(fp)
+    for ref, (side, x, y) in FIDUCIALS.items():
+        fp = pcbnew.FOOTPRINT(board)
+        fp.SetReference(ref)
+        fp.SetValue("Fiducial")
+        fp.Reference().SetVisible(False)
+        fp.Value().SetVisible(False)
+        fp.SetAttributes(pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_POS_FILES | pcbnew.FP_EXCLUDE_FROM_BOM)
+        pad = pcbnew.PAD(fp)
+        pad.SetNumber("")
+        pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+        pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(FID_DOT), pcbnew.FromMM(FID_DOT)))
+        ls = pcbnew.LSET()
+        ls.AddLayer(pcbnew.F_Cu)
+        ls.AddLayer(pcbnew.F_Mask)
+        pad.SetLayerSet(ls)
+        pad.SetLocalSolderMaskMargin(pcbnew.FromMM((FID_OPENING - FID_DOT) / 2))
+        fp.Add(pad)
+        board.Add(fp)
+        fp.SetPosition(pt(x, y))
+        if side == "B":
+            fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+        k = pcbnew.ZONE(board)
+        k.SetIsRuleArea(True)
+        k.SetZoneName("no pour: " + ref)
+        lay = pcbnew.F_Cu if side == "F" else pcbnew.B_Cu
+        k.SetLayer(lay)
+        k.SetDoNotAllowCopperPour(True)
+        k.SetDoNotAllowTracks(True)
+        k.SetDoNotAllowVias(True)
+        k.SetDoNotAllowPads(False)
+        k.SetDoNotAllowFootprints(False)
+        o = k.Outline()
+        o.NewOutline()
+        for i in range(32):
+            a = 2 * math.pi * i / 32
+            o.Append(pcbnew.FromMM(X0 + x + (FID_OPENING / 2 + 0.05) * math.cos(a)), pcbnew.FromMM(Y0 + y + (FID_OPENING / 2 + 0.05) * math.sin(a)))
+        board.Add(k)
+
+
 def main():
     if not os.path.exists(BOARD_FILE):
         sys.exit("board not found: " + BOARD_FILE)
@@ -371,7 +423,10 @@ def main():
     if any(abs(a - b) > 0.06 for a, b in zip(ob, want)):
         sys.exit(f"outline {ob} is not the expected {want}: run outline_rect.py first (and keep its W, H equal to this script's)")
 
-    # --- placement
+    # --- placement (fiducials of an earlier run are removed first: they are not in the table)
+    for fp in list(board.GetFootprints()):
+        if fp.GetReference().startswith("FID"):
+            board.RemoveNative(fp)
     fps = {fp.GetReference(): fp for fp in board.GetFootprints()}
     missing = set(PLACE) - set(fps)
     extra = set(fps) - set(PLACE)
@@ -500,6 +555,8 @@ def main():
             ol.Append(pcbnew.FromMM(X0 + cx + KEEPOUT_R * math.cos(a)), pcbnew.FromMM(Y0 + cy + KEEPOUT_R * math.sin(a)))
         board.Add(k)
 
+    add_fiducials(board)
+
     # --- no drawings since the holder was dropped; clear the tag of the old ones
     tb.SetComment(TAG_COMMENT, TAG_PREFIX)
 
@@ -510,6 +567,100 @@ def main():
     print(f"placed {len(PLACE)} footprints; {sum(len(p) - 1 for _, _, _, p in TRACKS)} track segments, "
           f"{len(VIAS)} vias, {len(ZONES)} zones, 2 keep-outs; zones filled")
     report(board, fps)
+    bad, lines = fiducial_check(board, X0, Y0, FIDUCIALS, FID_DOT, FID_OPENING,
+                                [("screw head " + r, PLACE[r][1], PLACE[r][2], KEEPOUT_R) for r in ("H1", "H2")])
+    print("fiducials:")
+    for ln in lines:
+        print("  " + ln)
+    if bad:
+        sys.exit("fiducials: a check failed")
+
+
+def fiducial_check(board, x0, y0, fids, dot, opening, keep_circles=()):
+    """Measure every fiducial on the board file (not the table): per side the count; for each one the dot and opening size, that it is in the
+    placement-file exclusions, and the distance from its centre to the nearest copper (pad, track, via, pour) of anything else, to the nearest
+    part outline (courtyard, or the fab box) and silkscreen, to the board edge and to each circle in keep_circles (name, cx, cy, r: screw
+    heads, antenna). Returns (problems, lines)."""
+    lines, problems = [], 0
+    found = {fp.GetReference(): fp for fp in board.GetFootprints() if fp.GetReference().startswith("FID")}
+    if set(found) != set(fids):
+        return 1, [f"FAIL  fiducials on the board {sorted(found)} differ from the table {sorted(fids)}"]
+    outl = pcbnew.SHAPE_POLY_SET()
+    board.GetBoardPolygonOutlines(outl)
+
+    for ref in sorted(fids):
+        fp = found[ref]
+        side = "B" if fp.IsFlipped() else "F"
+        cu = pcbnew.B_Cu if side == "B" else pcbnew.F_Cu
+        sk = pcbnew.B_SilkS if side == "B" else pcbnew.F_SilkS
+        cy_l = pcbnew.B_CrtYd if side == "B" else pcbnew.F_CrtYd
+        c = fp.GetPosition()
+        pads = list(fp.Pads())
+        ok_attr = fp.IsExcludedFromBOM() and fp.IsExcludedFromPosFiles()
+        size = pcbnew.ToMM(pads[0].GetSize(cu).x)
+        mask = size + 2 * pcbnew.ToMM(pads[0].GetLocalSolderMaskMargin())
+        copper, other = pcbnew.SHAPE_POLY_SET(), pcbnew.SHAPE_POLY_SET()
+        for t in board.GetTracks():
+            if t.IsOnLayer(cu):
+                ps = pcbnew.SHAPE_POLY_SET()
+                t.TransformShapeToPolygon(ps, cu, 0, pcbnew.FromMM(0.02), pcbnew.ERROR_INSIDE)
+                copper.Append(ps)
+        for q in board.GetFootprints():
+            if q.GetReference() == ref:
+                continue
+            for p in q.Pads():
+                if p.IsOnLayer(cu) or p.HasHole():
+                    ps = pcbnew.SHAPE_POLY_SET()
+                    p.TransformShapeToPolygon(ps, cu, 0, pcbnew.FromMM(0.02), pcbnew.ERROR_INSIDE)
+                    copper.Append(ps)
+            cyd = q.GetCourtyard(cy_l)
+            if cyd.OutlineCount():
+                other.Append(cyd)
+            else:
+                bb = q.GetBoundingBox(False)
+                box = pcbnew.SHAPE_POLY_SET()
+                box.NewOutline()
+                for x, y in ((bb.GetLeft(), bb.GetTop()), (bb.GetRight(), bb.GetTop()), (bb.GetRight(), bb.GetBottom()), (bb.GetLeft(), bb.GetBottom())):
+                    box.Append(x, y)
+                if q.GetLayer() == cu:
+                    other.Append(box)
+            for g in q.GraphicalItems():
+                if g.GetLayer() == sk:
+                    ps = pcbnew.SHAPE_POLY_SET()
+                    g.TransformShapeToPolygon(ps, sk, 0, pcbnew.FromMM(0.02), pcbnew.ERROR_INSIDE)
+                    other.Append(ps)
+            for f in q.GetFields():
+                if f.IsVisible() and f.GetLayer() == sk:
+                    bb = f.GetBoundingBox()
+                    box = pcbnew.SHAPE_POLY_SET()
+                    box.NewOutline()
+                    for x, y in ((bb.GetLeft(), bb.GetTop()), (bb.GetRight(), bb.GetTop()), (bb.GetRight(), bb.GetBottom()), (bb.GetLeft(), bb.GetBottom())):
+                        box.Append(x, y)
+                    other.Append(box)
+        pour = pcbnew.SHAPE_POLY_SET()
+        for z in board.Zones():
+            if not z.GetIsRuleArea() and z.IsOnLayer(cu):
+                pour.Append(z.GetFilledPolysList(cu))
+
+        def d(ps):
+            if ps.OutlineCount() == 0:
+                return 99.0
+            return 0.0 if ps.Contains(c) else pcbnew.ToMM(math.sqrt(ps.SquaredDistance(c)))
+
+        dc, do, dp = d(copper), d(other), d(pour)
+        edge = pcbnew.ToMM(math.sqrt(min(outl.Outline(i).SquaredDistance(c, True) for i in range(outl.OutlineCount()))))
+        cx, cy = pcbnew.ToMM(c.x) - x0, pcbnew.ToMM(c.y) - y0
+        kc = [(n, math.hypot(cx - kx, cy - ky) - kr - opening / 2) for n, kx, ky, kr in keep_circles]
+        good = (abs(size - dot) < 1e-6 and abs(mask - opening) < 1e-6 and ok_attr and dc >= opening / 2 + 0.1 and do >= opening / 2 + 0.05
+                and dp >= opening / 2 and all(v >= 0 for _, v in kc))
+        problems += 0 if good else 1
+        lines.append(f"{'ok  ' if good else 'FAIL'}  {ref} {side} at ({cx:.2f}, {cy:.2f}): dot {size:g} mm, mask opening {mask:g} mm, out of BOM and placement file {ok_attr}; "
+                     f"nearest other copper {dc:.2f} mm, pour {dp:.2f} mm, part outline or silk {do:.2f} mm, edge {edge:.2f} mm"
+                     + "".join(f"; {n} {v:+.2f} mm outside" for n, v in kc))
+    for side in ("F", "B"):
+        n = sum(1 for fp in found.values() if fp.IsFlipped() == (side == "B"))
+        lines.append(f"      {n} fiducial(s) on the {'top' if side == 'F' else 'bottom'} side")
+    return problems, lines
 
 
 def keepbox(fp):

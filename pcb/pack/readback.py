@@ -30,6 +30,8 @@ comps = []
 nets = {}
 for fp in board.GetFootprints():
     ref = fp.GetReference()
+    if ref.startswith("FID"):
+        continue            # fiducials (layout script): no part, no net
     # part folder: the footprint library name (the part folder under parts/) and footprint name
     fpid = fp.GetFPID()
     lib, name = str(fpid.GetLibNickname()), str(fpid.GetLibItemName())
