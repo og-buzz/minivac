@@ -3,8 +3,8 @@
 One of three boards of the robot vacuum (see `../board/SPEC.md`, "Three boards"). It sits at the three 18650 cells round the fan and holds the
 battery protector, so the pack is protected by itself, lead included. It is written in atopile 0.15.9 and built into KiCad 9.
 48 footprints, 29 nets: the protector block (`protector.ato`, TI BQ7791501, two CSD17581Q5A, 4 mohm sense resistor, cell filters, balancing),
-a holder (XF1) for a 15 A mini blade fuse in the positive output, eight solder pads and six test pads, and two M3 holes. No microcontroller, no thermistor connector
-(the thermistor goes straight to the main board).
+a holder (XF1) for a 15 A mini blade fuse in the positive output, eight solder pads and six test pads, and two M3 holes. No microcontroller, no thermistor connector:
+the protector's own NTC thermistor (R16, 0603) is on the board next to the MOSFET Q2 (see "Thermistor and temperature cut-off"). The main board's separate charger thermistor on the middle cell is not on this board.
 The board is laid out and routed (2026-12-03; review fixes and 2 oz copper 2026-12-05): every part placed, all copper drawn by `layout_pack.py`, DRC clean, manufacturing files in `fab/`.
 
 Pictures: `layout_top.png` (top copper, top silkscreen, outline), `layout_bottom.png` (bottom copper, seen from the top, not mirrored),
@@ -155,17 +155,17 @@ The same widths in 1 oz copper would give 5.0, 26.8 and 116 C for `PACK+` at 5, 
 The `PACK+` copper resistance from the `B+` pad to the holder clip, by the same potential solution (0.05 mm grid): 2.57 mohm at 1 oz before the fixes, 2.80 mohm at 1 oz after, so 1.40 mohm at 2 oz now. It rose by 9 %: the strip
 had to keep clear of the pads and the `PACK-` copper, and the path is a little longer.
 
-Where the narrow places are, and why they stay as they are: `PACK+` must pass between the `S+` pad (top edge) and the supply line of U1; the filter capacitor C2/C5's ground via at (9.35, 8.9) sits 5.1 mm
+Where the narrow places are, and why they stay as they are: `PACK+` must pass between the `S+` pad (top edge) and the supply line of U1; the filter capacitor C2/C5's ground via at (9.35, 8.975) sits 5.1 mm
 below the sense pads' keep-out. The OUT+, OUT- and PACK- figures are set by the thermal spokes at the hand-soldered pads and by the part terminals; the spokes are 0.5 mm long, so the formula (for long conductors) overstates them.
 
 **PACK+ route (changed 2026-12-05 after a layout review).** `PACK+` carries the whole load current between `B+` and the fuse holder. It crosses the cell-input filter on the bottom layer, in a strip 4.4 to 5.6 mm wide
-below the sense pads: top edge of the strip 1.0 mm from the `S-`, `C1`, `C2` pads' copper (0.35 mm from `S+`, same voltage), bottom edge 0.3 mm from the one `PACK-` via of the filter (9.35, 8.9) and further from everything else.
+below the sense pads: top edge of the strip 1.0 mm from the `S-`, `C1`, `C2` pads' copper (0.35 mm from `S+`, same voltage), bottom edge 0.5 mm from the one `PACK-` via of the filter (9.35, 8.975) and further from everything else.
 The `PACK-` notch that used to cut into the strip at x 18.6 to 20.3, to reach the ground pad of C1 (the AVDD capacitor), is gone: C1 now sits at (24.9, 4.2) beside the quiet ground zone, and the AVDD line crosses under the
 VDD tracks (R17, C9) on the bottom layer, a 0.3 mm track at y 7.1 between the `PACK+` strip (above) and the quiet ground zone (below). The `S-`, `C1`, `C2` and `S+` pads moved up to 1.35 mm from the edge, and `B+` by 0.1 mm, for the same reason.
 The fuse holder moved 0.5 mm down so that its pads stand 1.0 mm from the top edge.
 
 **Spacing of `PACK+` copper, measured on both layers** (zones, tracks, vias and pads; `check_pack.py` does not measure it, the numbers are from the review's clearance script): board edge 1.00 mm; `S-`, `C1`, `C2` copper (pads and tracks) 1.00 mm;
-`OUT+` 1.00 mm; `OUT-` 1.05 mm; `PACK-` 1.00 mm on the bottom layer except 0.38 mm to the C2/C5 ground via (9.35, 8.9), and 0.77 mm on the top layer between R17's `PACK+` pad and the quiet-ground zone next to C9's pad (two parts 0.8 mm apart);
+`OUT+` 1.00 mm; `OUT-` 1.05 mm; `PACK-` 1.00 mm on the bottom layer except 0.51 mm to the C2/C5 ground via (9.35, 8.975) (re-measured 2026-12-05 after the via change below), and 0.77 mm on the top layer between R17's `PACK+` pad and the quiet-ground zone next to C9's pad (two parts 0.8 mm apart);
 the `S+` pad and sense track (same voltage) 0.32 to 0.35 mm.
 
 Thermal spokes at the hand-soldered pads (0.5 mm long): `B+` 2 top + 2 bottom spokes of 1.6 mm (the edge keep-out leaves room for two), `B-` 3 top + a 2.0 mm bottom track, `OUT+` and `OUT-` 3 + 3 of 1.2 mm,
@@ -210,8 +210,10 @@ via hole to via hole 0.2 mm, pad hole to pad hole 0.45 mm; copper to a routed ed
 text height 1.0 mm, pad to silkscreen 0.15 mm; solder mask bridge 0.10 mm (green); SMD pad to pad 0.15 mm.
 
 What was below the 2 oz limits and was changed (2026-12-05): track width and clearance 0.20 mm (limit 0.2032) now 0.21 mm; vias of 0.6 / 0.3 mm (ring 0.15 mm) and the power vias of 0.8 / 0.4 mm (ring 0.20 mm), limit 0.254 mm:
-signal vias are now 0.75 / 0.2 mm (ring 0.275), power vias 0.85 / 0.3 mm (0.275), one tight via (DSG gate, 18.3 / 16.3) 0.66 / 0.15 mm (0.255). **One via is still below:** the ground via of C2 and C5 at (9.35, 8.875) stays 0.6 / 0.3 mm (ring 0.15):
-it sits between the two capacitors' pads with 0.2 mm to each, and a larger via does not fit. JLCPCB may flag it in its checks; it is the one place to look at when the order is placed (`check_pack.py` lists it). Every other
+signal vias are now 0.75 / 0.2 mm (ring 0.275), power vias 0.85 / 0.3 mm (0.275), one tight via (DSG gate, 18.3 / 16.3) 0.66 / 0.15 mm (0.255). The ground via of C2 and C5 was the last one below (0.6 / 0.3 mm, ring 0.15 mm,
+squeezed between the two capacitors' pads with 0.2 mm to each); it is cured (2026-12-05): C2 moved 0.05 mm up (y 8.0 to 7.95 in the table) and C5 0.25 mm down (9.75 to 10.0), which opened the diagonal between C2's `PROT_VC1` pad and C5's `PROT_VC0` pad, and the via is now
+0.75 / 0.2 mm (ring 0.275) at (9.35, 8.975), 0.27 mm of clearance to each pad; the notch of the bottom `PACK+` zone above it was deepened by 0.1 mm (to y 8.1) so that the zone keeps its 0.3 mm from the via (0.51 mm measured). `PACK+`'s narrowest section is unchanged (4.23 mm, now found at x 18.6).
+Every other
 figure (track 0.25 mm and wider, copper to edge 0.3 mm, pad holes, solder mask) was already inside the 2 oz limits. Thermal spokes of 1.2 mm and the 0.3 mm zone clearance are above the limits too.
 
 Set on this board, with margin (`layout_pack.py` writes them every run): in `layouts/default/default.kicad_pro` clearance 0.21 mm, track 0.21 mm,
@@ -229,6 +231,31 @@ DRC (`kicad-cli pcb drc --severity-all layouts/default/default.kicad_pcb`, 2026-
 Fixed during the layout: labels over neighbouring outlines, U1's pin-1 mark over C1, the R14 reference over its pads (hidden), a test-pad label over C8, the `GC` label under the holder's new place.
 Part outlines (courtyard where the footprint has one, its outline box otherwise, plus the holder's real body and the fuse's space): no overlaps
 (`layout_pack.py` prints the check); KiCad's own courtyard check: none.
+
+
+## Thermistor and temperature cut-off
+
+- **Part:** R16, KUU KNTC0603/10KJ3380 (LCSC C22389963, JLCPCB extended part, 3,520 in stock on 2026-12-05): NTC chip thermistor, 10 kohm +-5 % at 25 C, B25/50 3380 K (+-1 %), 0603, -40 to +150 C, 100 mW (maker's datasheet Rev. 2.0). It replaces the fixed 10 kohm resistor that stood in for a thermistor.
+  It is a hand-made part in `parts/KUU_KNTC0603_10KJ3380/` (the part service did not find the number): the footprint is the 10 kohm resistor's pads with a courtyard and no silkscreen, the symbol a plain resistor. The reference stays R16 (a rebuild keeps references).
+  No basic (no-fee) 10 kohm NTC with B between 3380 and 3435 K was found in the JLCPCB database; the other 10 kohm 0603 NTCs found there are B 3950 (C2892547, 97,200 in stock), which would shift every trip point by several degrees, so they were not used.
+- **Circuit:** TS to R16 to `PACK-` (the IC's VSS), 10 kohm pull-up R15 from VTB to TS: TI's own arrangement for a 103AT (BQ77915 datasheet SLUSCU0L, section 10.1.1.5 and Figure 9-11; the thermistor is "103AT, 10 kohm +-3 %" in the datasheet's component table). The IC compares TS with fractions of VTB.
+- **What it does, this variant (BQ7791501, datasheet Table 6-2 row BQ7791501, printed page 3: OTD 70, OTC 50, UTD -20, UTC 0 C; Table 9-1, page 13: each trip after 4.5 s, 10 C hysteresis; the effects are those of sections 9.3.2.11 to 9.3.2.14):**
+
+  | Fault | Trips at | Recovers at | Effect | Datasheet figure (section 8.5, page 8, % of VTB, typ.) | Divider with R16 from the maker's R-T table |
+  |---|---|---|---|---|---|
+  | OTC, over-temperature in charge | above 50 C | 40 C | charge FET off (switched back on if discharge current flows) | VOTC 29.38 %, VOTC_REC 36.82 % | 4.160 kohm at 50 C: 29.38 %; 5.824 kohm at 40 C: 36.80 % |
+  | OTD, over-temperature in discharge | above 70 C | 60 C | charge and discharge off | VOTD 18.22 %, VOTD_REC 23.2 % | 2.233 kohm at 70 C: 18.25 %; 3.024 kohm at 60 C: 23.22 % |
+  | UTC, under-temperature in charge | below 0 C | 10 C | charge FET off, charge refused (same discharge rule) | VUTC 73.18 %, VUTC_REC 65.52 % | 27.445 kohm at 0 C: 73.29 % |
+  | UTD, under-temperature in discharge | below -20 C | -10 C | charge and discharge off | VUTD 87.14 %, VUTD_REC 80.94 % | 68.915 kohm at -20 C: 87.33 % |
+
+  The maker's 4.160 kohm at 50 C is the figure the datasheet itself gives for a 103AT at 50 C (section 10.1.1.5), and the other points agree within 0.2 % of VTB (about 0.3 C), so the trip points are the datasheet's to well inside the part's tolerance. Checked by arithmetic from the two datasheets; not measured on a board.
+- **What it senses:** the board next to the MOSFETs, not the cells. R16 sits on the top side 1.2 mm from the corner of Q2's body (1.05 mm above its top edge, 0.65 mm to the side) and 7.6 mm from Q1's; it reads the copper and air round the DSG FET, with the cells' temperature only through the leads and a mostly cool board. It is a protection of the board's own parts, not a cell-temperature protection.
+  The robot therefore will **refuse to charge below 0 C and will switch the pack off below -20 C** (board temperature, in a cold room or a cold-soaked robot), and will stop charging above 50 C and switch off above 70 C at the MOSFETs. The main board has its own charger thermistor on the middle cell, which is a different sensor.
+- **Where it sits and why there:** the MOSFET pair has no free place at its drain strip (0.6 mm between the bodies, and the strip carries the load), and R16 does not touch the drain copper (`PROT_FET_MID`). It stands in the one free pocket near them, above the left end of Q2 (between the sense-resistor bridge `PROT_SNS_OUT` below it and the sense tracks above),
+  at (13.8, 15.55), pads TS (right) and `PACK-` (left). Between its pads and Q2's body lie the board's top surface and Q2's pin-1 mark, then the source copper of Q2 (`PROT_SNS_OUT`: its pin-1 pad and the track to it, nearest copper of another net 0.5 mm from the TS pad). The one other place near both FETs (the strip above the gap between them, 1.4 mm from both bodies) was worked out on paper, not built:
+  it fits only with R2 moved 0.45 mm and then needs a via inside a pad for the second terminal (no room beside it), so it was not used.
+- **Routing:** the `PACK-` pad goes up to a via into the bottom quiet-ground zone (the IC's VSS reference). The TS pad goes up to a via and along the bottom layer (0.25 mm track at y 15.3, then up x 28.5) to a via at (28.5, 10.5) on the old R16 place, joining the top TS track to U1 pin 18 and R15; a top-layer track had to cross U1's CHG and DSG tracks. The bottom quiet zone gives way to the track.
+  The old `PACK-` track between R16's former pad and R11's pad was shortened.
 
 ## Rebuild
 
@@ -254,7 +281,7 @@ then `inkscape top.svg -o layout_top.png -w 1600 -b white` (bottom: `Edge.Cuts,B
 
 - Board: upload `fab/pack-gerber.zip`. 2 layers, FR-4, 1.6 mm, **2 oz outer copper**, any surface finish (HASL lead-free is enough), green mask, white silk.
   The board has no reserved place for JLCPCB's order number: take their removal option or let them place it.
-- Assembly (top side): `fab/pack-bom.csv` and `fab/pack-cpl.csv` (31 parts, 15 part numbers). The CPL carries KiCad's rotations unchanged (written 0 to 360);
+- Assembly (top side): `fab/pack-bom.csv` and `fab/pack-cpl.csv` (31 parts, 16 part numbers). The CPL carries KiCad's rotations unchanged (written 0 to 360);
   JLCPCB's convention differs for some packages. **Check the rotation in JLCPCB's preview** for the polarised parts: U1 (BQ7791501PWR, TSSOP-24, pin 1),
   Q1 and Q2 (CSD17581Q5A, SON 5 x 6: the source pins and gate must land on the pads with the narrow pins, the drain tab on the big pad), D1 (1N4148WS, cathode)
   and D2 (MMSZ5246B, cathode). The resistors and capacitors have no polarity.
@@ -265,8 +292,7 @@ then `inkscape top.svg -o layout_top.png -w 1600 -b white` (bottom: `Edge.Cuts,B
 ## Before ordering
 
 1. **Order with 2 oz outer copper** (the copper figures above and the rules in "Design rules" are for 2 oz; at 1 oz the narrow places run about three times hotter; the track and space figures and the vias were under JLCPCB's 2 oz limits before 2026-12-05).
-2. Look at JLCPCB's checks of the one via below the 2 oz annular ring (9.35, 8.875, C2/C5 ground, ring 0.15 mm), see "Design rules".
-3. Order the fuse holder (Keystone 3549-2) and the 15 A mini blade fuse separately: they are not in the assembly files.
+2. Order the fuse holder (Keystone 3549-2) and the 15 A mini blade fuse separately: they are not in the assembly files.
 
 ## Before first use
 
@@ -293,6 +319,5 @@ Unverified:
 - The parts other than the IC and the MOSFETs were not checked against manufacturer datasheets (value, tolerance and rating are the supplier's description line), except R14's land pattern above.
 - Wire pad footprints are stock KiCad (`SolderWire-1sqmm` for 18 AWG, hole 1.75 mm; `SolderWire-0.15sqmm` for the sense wires, hole 0.7 mm), not checked against the real wire.
 - The temperature figures are IPC-2221 estimates, not measurements. Nothing has been built.
-- The thermistor: the protector's TS input still has the fixed 10 kohm resistor R16 in place of a thermistor (see `protector.ato`, "Thermistor"); no pack temperature cut-off. A 10 kohm NTC (103AT-like) in place of R16 would be a drop-in
-  for the circuit (the IC's thresholds assume 10 kohm and a 103AT with a 10 kohm pull-up), but the MOSFET pair has no free place for it on this board; not done.
+- The thermistor R16 (see "Thermistor and temperature cut-off"): the trip temperatures are the datasheet's for a 103AT with a 10 kohm pull-up, checked against the maker's R-T table by arithmetic only; the real trip points were not measured, the part's B value and 5 % tolerance move them by a degree or two (the maker gives 1.4 to 2.3 C of temperature tolerance over the range used), and the temperature seen is the board's next to Q2, not the cells'.
 - JLCPCB's rotations for U1, Q1, Q2, D1, D2 (see "How to order").

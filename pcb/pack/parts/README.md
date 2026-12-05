@@ -15,3 +15,5 @@ Their licence is not known. The 3D models (.step) are git-ignored. Every `ato bu
 3. Added 2026-12-03 with the fuse holders: `Keystone_3549_2/` (the pack fuse holder, EasyEDA C3206081). Written by `ato create part`, then hand-edited: footprint redrawn from Keystone's mounting detail
 (Keystone catalog M65 page 42), 3D model dropped, the two clips tied as signals `clip_a` / `clip_b`, designator prefix `XF`; the part file no longer carries `is_auto_generated`. The supplier's symbol is kept.
 `Littelfuse_0451015_MRL/` (the soldered 15 A NANO2 fuse) was removed.
+
+4. Added 2026-12-05: `KUU_KNTC0603_10KJ3380/` (the protector's NTC thermistor R16, LCSC C22389963). Hand-made: `ato create part` found neither the LCSC number nor the part number. Footprint: the 10 kohm 0603 resistor's two pads (`UNI_ROYAL_0603WAF1002T5E/R0603.kicad_mod`, EasyEDA) with its silkscreen and 3D model removed and a 2.6 x 1.2 mm courtyard added; symbol: that resistor's, renamed; file `.ato` written by hand (no `is_auto_generated` trait).

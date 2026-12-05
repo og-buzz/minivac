@@ -119,8 +119,8 @@ PLACE = {
     # cell-input filter capacitors CIN
     "C4": ("prot.cin_32", 15.55, 8.0, 180),
     "C3": ("prot.cin_21", 12.45, 8.0, 180),
-    "C2": ("prot.cin_1g", 9.35, 8.0, 180),
-    "C5": ("prot.cin_g0", 9.35, 9.75, 180),
+    "C2": ("prot.cin_1g", 9.35, 7.95, 180),
+    "C5": ("prot.cin_g0", 9.35, 10.0, 180),
     # the protector IC and its supply parts
     "U1": ("prot.u1", XU, YU, 0),
     "C1": ("prot.cavdd", 24.9, 4.2, 90),
@@ -146,7 +146,7 @@ PLACE = {
     # configuration resistors right of U1
     "R5": ("prot.rhib", 29.25, 7.3, 180),
     "R15": ("prot.rts_pu", 29.25, 8.9, 0),
-    "R16": ("prot.rts", 29.25, 10.5, 0),
+    "R16": ("prot.rts", 13.8, 15.55, 180),   # NTC thermistor: pad 1 (TS) right, pad 2 (PACK-) left; next to Q2, see README
     "R11": ("prot.rocd", 29.25, 12.1, 0),
     "R10": ("prot.rld", 29.25, 13.7, 0),
     # gate test pads
@@ -174,15 +174,15 @@ TRACKS = [
     ("PACK+_SNS", MID, "F", [(17.1, 1.35), (17.1, 3.4), (16.9, 3.8), (16.9, 4.85)]),
     # filtered cell inputs to U1 (nested, each turns right into its pin)
     ("PROT_VC0", SIG, "F", [(7.8, 6.35), (7.8, 10.975), (20.3, 10.975)]),
-    ("PROT_VC0", SIG, "F", [(8.65, 9.75), (7.8, 9.75)]),
+    ("PROT_VC0", SIG, "F", [(8.65, 10.0), (7.8, 10.0)]),
     ("PROT_VC1", SIG, "F", [(10.9, 6.35), (10.9, 10.325), (20.3, 10.325)]),
-    ("PROT_VC1", SIG, "F", [(10.05, 8.0), (11.75, 8.0)]),
+    ("PROT_VC1", SIG, "F", [(10.05, 7.95), (11.1, 7.95), (11.75, 8.0)]),
     ("PROT_VC2", SIG, "F", [(14.0, 6.35), (14.0, 9.675), (20.3, 9.675)]),
     ("PROT_VC2", SIG, "F", [(13.15, 8.0), (14.85, 8.0)]),
     ("PROT_VC3", SIG, "F", [(16.9, 6.35), (16.9, 9.025), (20.3, 9.025)]),
     ("PROT_VC3", SIG, "F", [(16.25, 8.0), (16.9, 8.0)]),
     ("PROT_VC3", SIG, "F", [(20.3, 7.725), (20.3, 9.025)]),          # VC5 and VC4 tied to VC3 at the pins
-    ("PACK-", MID, "F", [(8.65, 8.0), (9.35, 8.875), (10.05, 9.75)]),  # C2 and C5 to their via
+    ("PACK-", MID, "F", [(8.65, 7.95), (9.35, 8.975), (10.05, 10.0)]),  # C2 and C5 to their via
     # supply of U1
     # AVDD: C1 sits right of the supply parts (its ground pad in the quiet zone); the supply line crosses under the
     # VDD wall on the bottom layer: pin 2 -> via -> bottom track -> via -> C1 (see README "PACK+ route")
@@ -203,9 +203,14 @@ TRACKS = [
     ("PROT_VTB", SIG, "F", [(26.9, 9.675), (27.55, 9.675), (28.1, 9.125), (28.5, 8.9)]),
     ("PROT_TS", SIG, "F", [(26.9, 10.325), (27.6, 10.325), (28.1, 10.5), (28.5, 10.5)]),
     ("PROT_TS", SIG, "F", [(30.0, 8.9), (30.85, 8.9), (30.85, 9.7), (28.5, 9.7), (28.5, 10.5)]),
+    # TS to the thermistor R16 beside Q2: down through a via at (28.5, 10.5) and along the bottom layer (the thermistor has no
+    # room for a top-layer track past U1's CHG and DSG tracks); the bottom quiet zone gives way to the track
+    ("PROT_TS", SIG, "B", [(28.5, 10.5), (28.5, 15.3), (14.55, 15.3), (14.55, 14.65)]),
+    ("PROT_TS", SIG, "F", [(14.55, 15.55), (14.55, 14.65)]),
+    ("PACK-", SIG, "F", [(13.05, 15.55), (13.05, 14.65)]),     # thermistor VSS pad to the bottom quiet zone
     ("PROT_OCDP", SIG, "F", [(26.9, 10.975), (27.6, 10.975), (27.6, 12.1), (28.5, 12.1)]),
     ("PROT_LD", SIG, "F", [(26.9, 12.925), (27.7, 12.925), (27.7, 13.7), (28.5, 13.7)]),
-    ("PACK-", MID, "F", [(30.0, 10.5), (30.0, 12.1)]),
+    ("PACK-", MID, "F", [(30.0, 11.3), (30.0, 12.1)]),
     ("PACK-", MID, "F", [(30.0, 11.3), (30.85, 11.3)]),
     ("OUT-", MID, "F", [(30.0, 13.7), (30.0, 14.8)]),
     # CHG gate: U1 CHG -> R1 parallel D1 -> gate of Q1; zener D2, R3 and TP1 on the gate
@@ -236,7 +241,7 @@ TRACKS = [
     ("PACK-", MID, "F", [(13.4, 13.09), (14.4, 13.09)]),
     ("PACK-", MID, "F", [(17.1, 13.835), (17.55, 14.3), (18.0, 14.3)]),
     # the quiet ground's one link to the power ground, at the B- pad (TI: "use BAT- as the mutual point")
-    ("PACK-", MID, "B", [(9.35, 8.875), (9.35, 10.1)]),                # C2/C5 ground via to the bottom quiet zone
+    ("PACK-", MID, "B", [(9.35, 8.975), (9.35, 10.1)]),                # C2/C5 ground via to the bottom quiet zone
     ("PACK-", LINK, "B", [(8.8, 11.6), (6.6, 13.8), (3.0, 17.4), (2.4, 18.7)]),
     ("PACK-", 2.0, "B", [(2.3, 19.6), (4.6, 19.6)]),               # B- pad to the bottom copper under R14
 ]
@@ -244,11 +249,11 @@ TRACKS = [
 # Vias: (net, x, y, drill, diameter)
 V6, V8 = (0.2, 0.75), (0.3, 0.85)     # 2 oz: via annular ring at least 0.254 mm (JLCPCB), so 0.75 / 0.2 and 0.85 / 0.3
 V_SMALL = (0.15, 0.66)                  # tight places: ring 0.255 mm
-V_OLD = (0.3, 0.6)                     # the one via (C2/C5 ground) that has no room for more: ring 0.15 mm, see README
 VIAS = [
     # quiet ground (PACK- of U1 and its capacitors) to the bottom-layer quiet zone
-    ("PACK-", 9.35, 8.875) + V_OLD, ("PACK-", 14.4, 13.09) + V6, ("PACK-", 18.0, 14.3) + V6,
+    ("PACK-", 9.35, 8.975) + V6, ("PACK-", 14.4, 13.09) + V6, ("PACK-", 18.0, 14.3) + V6,
     ("PACK-", 30.85, 11.3) + V6,
+    ("PROT_TS", 28.5, 10.5) + V6, ("PROT_TS", 14.55, 14.65) + V6, ("PACK-", 13.05, 14.65) + V6,   # thermistor R16
     ("PACK-", 23.6, 8.3) + V6, ("PACK-", 23.6, 9.6) + V6, ("PACK-", 23.6, 11.8) + V6, ("PACK-", 23.6, 13.6) + V6,
     # DSG gate through the bottom layer
     ("PROT_DSG_G", 18.3, 16.3) + V_SMALL, ("PROT_DSG_G", 7.3, 16.75) + V6, ("PROT_DSG_G", 13.75, 21.2) + V6,
@@ -294,7 +299,7 @@ ZONES = [
     ("PACK+ bottom", "PACK+", "B", [(1.0, 1.0), (5.95, 1.0), (5.95, 3.2), (15.85, 3.2), (15.85, 2.55), (18.3, 2.55),
                                     (18.3, 1.0), (40.0, 1.0), (40.0, 13.1), (32.4, 13.1), (32.4, 6.3), (25.7, 6.3),
                                     (25.7, 5.3), (24.1, 5.3), (24.1, 6.6), (18.6, 6.6), (18.6, 8.9), (10.9, 8.9),
-                                    (10.9, 8.2), (7.9, 8.2), (7.9, 8.9), (1.0, 8.9)], "power"),
+                                    (10.9, 8.1), (7.9, 8.1), (7.9, 8.9), (1.0, 8.9)], "power"),
     ("PACK- quiet, bottom", "PACK-", "B", [(8.4, 9.9), (19.7, 9.9), (19.7, 7.8), (31.3, 7.8), (31.3, 12.6), (28.6, 12.6),
                                            (28.6, 15.6), (8.4, 15.6)], "quiet"),
     ("OUT- bottom", "OUT-", "B", [(27.3, 16.9), (29.4, 16.9), (29.4, 14.2), (31.6, 14.2), (31.6, 14.6), (49.6, 14.6),
