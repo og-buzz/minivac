@@ -327,7 +327,7 @@ Missing from the total: the PAA5100JE (not seen; the SparkFun alternative is lis
 Two notes added after the list was researched:
 
 - **The charger evaluation module can be left out.** No small board carries the BQ25798, and TI's module is $199.20. For the first charge and discharge tests the bench supply of Step 1 does the same job: set 12.6 V and a 1.0 A current limit and charge the pack through its protector, in the bag, attended. The charger chip is then first tried on the main board. Without the module the base total of this step is $58.76.
-- **The pack board has a soldered 15 A surface-mount fuse again** (Littelfuse 0451015.MRL, machine-fitted by JLCPCB, 2026-12-05); it no longer takes a blade fuse. The stopgap harness below still uses its own ATO blade fuse and inline holder; the spares are not common with the pack board.
+- **The pack board has a soldered 15 A surface-mount fuse again** (Littelfuse 0451015.MRL, machine-fitted by the assembler, 2026-12-05); it no longer takes a blade fuse. The stopgap harness below still uses its own ATO blade fuse and inline holder; the spares are not common with the pack board.
 
 ### Cells and joining
 
