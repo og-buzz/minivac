@@ -80,18 +80,18 @@ in this checkout show). The pictures are of the board as it stands now, with six
   In3.Cu: signals. In4.Cu: second ground plane, with the VMOT strip to the west drivers and the VBUS strip down the right side inside
   it, solid under the supervisor, the charger's power stage and both regulators. B.Cu: bottom parts, the charger's and the drivers'
   power pours, signals. Ground pours fill the free area of F.Cu and B.Cu and are stitched to the planes by vias on a 2.5 mm grid.
-- **Parts:** 82 footprints on top (connectors, fuse holders, the supervisor, the regulators, 19 of the 21 test pads), 186 underneath (the
+- **Parts:** 82 footprints on top (connectors, the three fuses, the supervisor, the regulators, 19 of the 21 test pads), 186 underneath (the
   charger, the three motor drivers, the monitor, most passives), and the 4 holes: 272. Tallest underneath 3.2 mm (L2); tallest on top the fan plug, about 11 mm mated.
 - **Rules** (JLCPCB multilayer capabilities, in `layouts/default/default.kicad_pro` and `.kicad_dru`, written by `layout_main.py place`):
   tracks 0.1 mm minimum (signals 0.2, power classes 0.5 to 2.0 mm outside the power ICs' courtyards), clearance 0.1 mm board minimum,
   0.15 mm signals, 0.2 mm power classes; vias 0.45/0.2, 0.6/0.3 mm; plated holes 0.3 mm from copper on the inner layers (stage 4);
   copper 0.3 mm from every edge; silkscreen text 1.0 mm.
-- **Result (review fixes, 2026-12-05, from `layout_main.py check`):** 3622 track segments (F.Cu 835, In2.Cu 769, In3.Cu 566, B.Cu 1452),
-  761 vias (497 of 0.6/0.3 mm, 264 of 0.45/0.2 mm; 130 of them on pads), 50 zones (four are rule areas round the PACK+ and BAT sense
-  taps); no track on In1 or In4. KiCad's DRC (`--severity-all`): 0 unconnected items; 0 errors; warnings: 97 silk overlap, 53 silk over
-  copper, 2 silk to edge, 2 footprints that differ from their library copy; no dangling track or via. Narrowest track 0.1 mm (signals).
-  The board is built from the stored files (`NOTES.md`, "The state committed (review fixes)"; for stage 6, "The state committed
-  (stage 6)").
+- **Result (review fixes and soldered fuses, 2026-12-05, from `layout_main.py check`):** 3622 track segments (F.Cu 835, In2.Cu 769,
+  In3.Cu 566, B.Cu 1452), 761 vias (497 of 0.6/0.3 mm, 264 of 0.45/0.2 mm; 130 of them on pads), 51 zones (four are rule areas round
+  the PACK+ and BAT sense taps); no track on In1 or In4. KiCad's DRC (`--severity-all`): 0 unconnected items; 0 errors; warnings: 96
+  silk overlap, 50 silk over copper, 2 silk to edge, 2 footprints that differ from their library copy; no dangling track or via.
+  Narrowest track 0.1 mm (signals). The board is built from the stored files (`NOTES.md`, "The state committed (review fixes)" and
+  "Fuses soldered again"; for stage 6, "The state committed (stage 6)").
   The copper checks of `layout_main.py check` (IPC-2221 rise of every power path, rail necks, Kelvin pair, switch-node areas) are in
   `NOTES.md`.
 
@@ -139,7 +139,8 @@ the non-plated drill file with their maps, the job file), `main-gerber.zip` (the
 2. Assembly: "Standard PCBA", both sides. BOM `fab/main-bom.csv`, placement `fab/main-cpl.csv` (both sides, KiCad's rotations unchanged).
    In the placement preview check the rotation of every part listed in `fab/rotation-check.txt` (polarised parts and parts with more than
    two pads); correct them there.
-3. Fit by hand the parts of `fab/hand-fitted.csv` (next section). The three 5 A fuses (Littelfuse 0451005.MRL) go into XF1, XF2, XF3 by hand.
+3. Fit by hand the parts of `fab/hand-fitted.csv` (next section). The three 5 A fuses F1, F2, F3 (Littelfuse 0451005.MRL) are soldered
+   parts in the assembly files since 2026-12-05 (they were pushed into holders before).
 
 #### Before ordering: what is still to check
 
@@ -195,16 +196,17 @@ At the time of the order, check these numbers in JLCPCB's parts list again: seve
 With a meter and a current-limited bench supply, before the pack is connected:
 
 1. Look at the board under a lens: solder bridges on U2 (0.4 mm QFN), U12 (LQFP-64), U10 (LGA), the USB-C receptacle J1.
-2. Fuses out. With the meter (resistance), each rail to GND: PACK+, BAT, VSYS, VBUS_RAW, VBUS, VMOT, VFAN, +3V3_AON, +5V_VIS, +3V3_SNS.
+2. With the meter (resistance), each rail to GND: PACK+, BAT, VSYS, VBUS_RAW, VBUS, +3V3_AON, +5V_VIS, +3V3_SNS. The fuses are soldered,
+   so VSYS includes VMOT and VFAN (through F2 and F3) and VBUS_RAW includes VBUS (through F1); across each fuse about 0 ohm (12.5 mohm).
    None may read near 0 ohm (the capacitors charge, so the reading climbs). PACK+ to BAT across the shunt R20 reads about 0 ohm (5 mohm).
 3. Check the XT30's polarity against the pack lead with the meter before anything else (pad 2 = PACK+, pad 1 = GND; UNVERIFIED against
    AMASS's drawing, see `parts/parts.ato`).
-4. Bench supply at 11 V, current limit 50 mA, into the XT30 (PACK+ / GND), fuses still out. The charger and the always-on regulator start:
+4. Bench supply at 11 V, current limit 50 mA, into the XT30 (PACK+ / GND), motor and fan leads unplugged. The charger and the always-on regulator start:
    +3V3_AON at TP1 3.3 V (3.30 V nominal), the current a few mA. VSYS at TP14 close to the supply (the ship FET is on with no firmware,
    `charger.ato`). Nothing may get warm.
 5. Raise the limit to 200 mA. Program the supervisor through the Tag-Connect J16; check its current.
-6. Fit XF3 (fan) and XF2 (motors) one at a time with the limit at 300 mA and the leads unplugged: VFAN and VMOT appear, the current does
-   not jump.
-7. USB-C: a 5 V supply at 0.5 A limit on the receptacle (or a USB-C cable from a supply), XF1 fitted: VBUS at TP13 5 V, the charger's
+6. Raise the limit to 300 mA, motor and fan leads still unplugged: VFAN and VMOT sit at VSYS (through F3 and F2 since step 4), the current
+   does not jump.
+7. USB-C: a 5 V supply at 0.5 A limit on the receptacle (or a USB-C cable from a supply): VBUS at TP13 5 V, the charger's
    STAT light; with the 11 V supply still on BAT side, the input current stays under the hardware limit of about 0.35 A.
 8. Only then the pack, through the pack board and its 15 A fuse.

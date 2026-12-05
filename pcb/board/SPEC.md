@@ -129,9 +129,12 @@ These were put to the owner after the datasheet review (`REVIEW-power.md`) and a
 - **USB-C is the only charge input.** In a vehicle, a 12 V USB-C adapter does the
   conversion. There are no dock contacts and no raw 12 V input.
 - **A fuse at the pack, about 15 A, slow.** See "The pack's harness".
-- **Every fuse sits in a holder** (decided 2026-12-03), so a blown fuse is changed by hand
-  without soldering. The three 5 A fuses on the main board are the same fuses as before in
-  Littelfuse OMNI-BLOK holders; the pack fuse became a 15 A mini automotive blade fuse.
+- **The main board's fuses are soldered; the pack fuse sits in a holder.** The three 5 A
+  fuses on the main board (Littelfuse 0451005.MRL, F1 to F3) are soldered and placed by the
+  assembler: from 2026-12-03 they sat in Littelfuse OMNI-BLOK holders, and since 2026-12-05
+  they are soldered again, so a blown one is changed with a soldering iron or hot air. The
+  pack fuse is a 15 A mini automotive blade fuse in a holder (decided 2026-12-03), changed
+  by hand.
 - **No second thermistor.** The protector's temperature input keeps its fixed resistors,
   so the protector does no thermal cut-off; the charger stops charging outside 0…45 °C
   from the one thermistor.

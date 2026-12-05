@@ -1,0 +1,25 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+
+component Littelfuse_0451005_MRL_package:
+    """
+    Littelfuse 0451005.MRL, LCSC C48467: NANO2 surface-mount fuse, 451 series, very fast acting, 5 A, 125 V, 2410 body
+    (6.10 x 2.69 x 2.69 mm). Soldered to the board (machine-placed); no holder.
+    Made with `ato create part -s C48467 -a` (2026-12-03), removed with the fuse holders the same day, put back 2026-12-05 by hand
+    (without `is_auto_generated`): the supplier's symbol is kept; the supplier's footprint (pads 2.91 x 2.91 mm at +/-2.33 mm) did
+    not match the maker's recommended land pattern, so the stock KiCad footprint Fuse:Fuse_Littelfuse-NANO2-451_453 is used: pads
+    1.96 x 3.15 mm, 2.95 mm gap, 6.86 mm overall, as in Littelfuse's 451/453 Series datasheet (revised July 13, 2010; "Dimensions",
+    "Recommended pad layout": 1.96 (.077"), 3.15 (.124"), 2.95 (.116"), 6.86 (.270")). Pins 1 and 2 are the two end caps (no polarity).
+    Ratings, same datasheet, "Electrical Specifications by Item", 5.00 A row (amp code 005.): 125 V, nominal cold resistance
+    0.0125 ohm, nominal melting I2t 5.566 A2s (at 8 ms). JLCPCB's listing of C48467: 5 A, 125 V DC, interrupting rating 50 A,
+    I2t 5.566.
+    """
+
+    trait is_atomic_part<manufacturer="Littelfuse", partnumber="0451005.MRL", footprint="Fuse_Littelfuse-NANO2-451_453.kicad_mod", symbol="0451005.MRL.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C48467", manufacturer="Littelfuse", partno="0451005.MRL">
+    trait has_designator_prefix<prefix="F">
+
+    # pins
+    pin 1
+    pin 2

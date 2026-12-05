@@ -118,7 +118,7 @@ of its own.
 | Change a drive motor | lid (8 screws), top (4), motor cap (2) | 14 screws deep, with the cells, fan and board on the parts lifted off |
 | Change the bumper | only with the top off (12 screws) | deep |
 | Reach the cells or the boards | lid (8 screws); every lead is on a connector, the pack on a plug | the lid carries the fan motor: whether its wires can be unplugged is not settled |
-| Replace a fuse | under the lid. The three 5 A fuses on the main board are small surface-mount fuses pushed into holders (tweezers); the pack fuse is a 15 A mini automotive blade fuse | no soldering; the pack fuse is one any car parts shop sells |
+| Replace a fuse | under the lid. The three 5 A fuses on the main board are small surface-mount fuses soldered to the board (since 2026-12-05; they sat in holders before); the pack fuse is a 15 A mini automotive blade fuse in a holder | a main-board fuse is changed with a soldering iron or hot air; the pack fuse needs no tools beyond insulated pliers and is one any car parts shop sells |
 | Update the supervisor | needs an access hole over the programming pads | not in the body yet |
 | Seals | foam strips on surfaces that part whenever the top or lid comes off | life over repeated openings not assessed |
 

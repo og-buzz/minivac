@@ -106,6 +106,21 @@ def band(p0, p1, w):
     return ("band", p0, p1, w)
 
 
+# (fuses soldered again, 2026-12-05) The three fuses sat in holders (Littelfuse 01550900M, pads 4.24 x 3.81 mm at +/-3.185 mm) until
+# now; the soldered 2410 fuses F1..F3 (pads 1.96 x 3.15 mm at +/-2.455 mm, same centres and angles) have their pads inside the
+# holders' pads. The copper round them keeps the holders' pad boxes (board coordinates below, from the board with the holders), so it
+# is as wide as before at every fuse; only the pads are smaller.
+HOLDER_PAD = {("chg_in.f1", 1): (188.895, 93.295, 192.705, 97.535), ("chg_in.f1", 2): (188.895, 99.665, 192.705, 103.905),
+              ("mot.f1", 1): (172.395, 102.815, 176.205, 107.055), ("mot.f1", 2): (172.395, 96.445, 176.205, 100.685),
+              ("vf.f1", 1): (151.665, 101.295, 155.905, 105.105), ("vf.f1", 2): (145.295, 101.295, 149.535, 105.105)}
+
+
+def holder_pad(addr, num, grow=0.0):
+    """The box of the former fuse holder's pad, grown (like padarea on the holder)."""
+    x0, y0, x1, y1 = HOLDER_PAD[(addr, num)]
+    return rect(x0 - grow, y0 - grow, x1 + grow, y1 + grow)
+
+
 def shape_set(bd, shapes):
     """Union of primitive shapes as a SHAPE_POLY_SET (KiCad nm)."""
     out = pcbnew.SHAPE_POLY_SET()
@@ -175,6 +190,7 @@ POUR_ORDER = [
     "VSYS csys5 (bottom)",
     "VSYS top",
     "VBUS top at the fuse",
+    "VFAN at the fuse",
     "BAT taps under the XT30 (top)",
     "+5V_VIS cout2 (bottom)",
     "PMID third capacitor (top)",
@@ -280,7 +296,7 @@ track("CHG_SDRV", "B", 0.25, (162.55, 101.55), P("chg.q1", 4))
 # via and the INT via; SW1: the VBUS vias and C27's ground via); listed by the check as the IC-exit necks.
 # Vias: under the IC two 0.45/0.2 per node (all the room there is: the QFN's pins on all four sides); IPC-2221 applied to the barrel
 # (outer-layer k, 18 um of hole plating assumed, A = 19 mil2) gives about 19 C at 1.5 A each. At the inductor seven 0.6/0.3 vias for SW2
-# (four between XF2's pads on top, three left of them) and five for SW1, 0.43 to 0.6 A each (2 C to 4 C).
+# (four between F2's pads on top, three left of them) and five for SW1, 0.43 to 0.6 A each (2 C to 4 C).
 for net, pin, y in (("CHG_SW2", 26, 108.55), ("CHG_SW1", 28, 109.45)):
     track(net, "B", 0.2, P(U2, pin, -0.5, 0.0), (165.6, y), tap="neck at the QFN pin, to its via under the IC")
     via(net, (165.6, y), 0.45, 0.2)
@@ -291,7 +307,7 @@ track("CHG_SW1", "B", 0.3, (165.6, 109.45), (164.85, 109.7), tap="between vias u
 SW2_IN2 = [rect(164.55, 107.95, 166.4, 108.8),      # under the IC, round its two vias
            rect(166.35, 106.75, 172.3, 108.8),      # IC exit (SDRV's In2 leg and via above it)
            rect(168.15, 103.4, 172.3, 108.5),       # the strip, 5.4 mm tall at x 168..172
-           rect(170.4, 100.5, 173.4, 104.4)]        # the via field left of and between XF2's pads (top)
+           rect(170.4, 100.5, 173.4, 104.4)]        # the via field left of and between F2's pads (top)
 SW1_IN2 = [rect(164.55, 109.2, 166.4, 110.2),       # under the IC, round its two vias
            rect(166.35, 109.2, 174.6, 115.9),       # the strip under the PMID/SYS capacitor column, 6.7 mm tall (PMID's vias in it)
            rect(174.4, 102.3, 180.1, 115.9),        # the leg up to the inductor, 5.7 mm wide (H2's hole on its right)
@@ -338,7 +354,7 @@ track("GND", "F", 0.4, (173.0, 107.75), P("chg.csys3", 2, 0.0, -0.45))
 via("GND", (167.35, 112.3))
 track("GND", "B", 0.3, (167.35, 112.3), P("chg.cvbus_hf", 2))
 # the first SYS 10 uF's ground pad (C19.2): its pour island lost its via to the SW2 copper; a via between the SW2 via field and
-# C19, left of XF2's VSYS pad on top, and a tie (on In2 it stands in the SW2 pour's via field, where the current already divides)
+# C19, left of F2's VSYS pad on top, and a tie (on In2 it stands in the SW2 pour's via field, where the current already divides)
 via("GND", (171.8, 104.25))
 track("GND", "B", 0.4, (171.8, 104.25), P("chg.csys1", 2))
 # the charger's PGND pin 27 joined to the local ground strip by a track along it (the strip alone may not reach the pin's end)
@@ -402,10 +418,11 @@ track("SENSE_N", "B", 0.2, (161.9, 98.4), (161.9, 99.3), P("mon.cf", 2))
 track("SENSE_P", "B", 0.2, (160.6, 98.6), (161.0, 98.2), (161.0, 97.5))
 track("SENSE_P", "B", 0.2, (160.6, 98.6), (159.75, 99.45), P("mon.cf", 1))
 
-# ---- system rail VSYS: bottom SYS pour at the charger -> vias -> top VSYS pour (under the XT30's rear half, to the two fuse
-# holders and the top SYS capacitors) -> a strip forward under the XT30's right side to the 5 V regulator -> In2 strip along the
+# ---- system rail VSYS: bottom SYS pour at the charger -> vias -> top VSYS pour (under the XT30's rear half, to the two fuses
+# F2, F3 and the top SYS capacitors) -> a strip forward under the XT30's right side to the 5 V regulator -> In2 strip along the
 # front to the 3.3 V regulator (each regulator's input pins on the top layer, TPS62933 data sheet 12.1)
-zone("VSYS top", "VSYS", "F", 20, [rect(150.8, 100.5, 177.6, 107.0), rect(168.6, 107.0, 171.2, 110.3), rect(175.1, 107.0, 176.9, 108.5),
+zone("VSYS top", "VSYS", "F", 20, [rect(150.8, 100.5, 177.6, 107.0), holder_pad("mot.f1", 1), holder_pad("vf.f1", 1),
+                                    rect(168.6, 107.0, 171.2, 110.3), rect(175.1, 107.0, 176.9, 108.5),
                                     rect(177.0, 103.5, 179.9, 107.0), padarea("tp_vsys", 1, 0.3),
                                     rect(168.3, 87.6, 171.4, 101.0), rect(169.9, 83.95, 172.0, 85.2),
                                     padarea("vis5.cin1", 1, 0.3), rect(170.9, 85.2, 174.9, 88.4)])
@@ -420,29 +437,31 @@ zone("VSYS 3V3 input", "VSYS", "F", 20, [rect(139.5, 79.55, 144.62, 80.42), pada
 vias_near("VSYS", (142.7, 78.9), 2, 1.2)
 zone("VSYS 3V3 second input cap (bottom)", "VSYS", "B", 20, [padarea("aon.cin2", 1, 0.3), rect(140.9, 75.2, 143.2, 77.4)])
 vias_near("VSYS", (142.2, 76.5), 2, 1.0)
-# second-stage SYS capacitors and the divider of the VSYS reading, underneath beside the fan fuse holder
+# second-stage SYS capacitors and the divider of the VSYS reading, underneath beside the fan fuse F3
 vias_near("VSYS", P("chg.csys5", 1, 0.4, -1.45), 2, 2.5)
 zone("VSYS csys5 (bottom)", "VSYS", "B", 20, [padarea("chg.csys5", 1, 0.3), rect(152.2, 103.3, 155.9, 107.3),
                                               padarea("r_vs_t", 1, 0.25)])
 
-# ---- fan rail VFAN: fuse holder XF3 (pad 2) -> J18 pin 1 on top, 2 mm; its 10 uF underneath by a via
-track("VFAN", "F", 2.0, P("vf.f1", 2, 0.0, 1.0), P("vf.f1", 2, 0.0, 6.3), P("vf.j_fanpwr", 1, -0.6, 0.0))
+# ---- fan rail VFAN: fuse F3 (pad 2) -> J18 pin 1 on top, 2 mm, from where the holder's pad centre was (147.415, 103.2), in a pour on
+# the holder's pad box; its 10 uF underneath by a via
+zone("VFAN at the fuse", "VFAN", "F", 20, [holder_pad("vf.f1", 2)])
+track("VFAN", "F", 2.0, (147.415, 104.2), (147.415, 109.5), P("vf.j_fanpwr", 1, -0.6, 0.0))
 via("VFAN", P("vf.cvf", 1, 0.0, -1.3), 0.6, 0.3)
 track("VFAN", "B", 2.0, P("vf.cvf", 1, 0.0, -1.3), P("vf.cvf", 1, 0.0, -0.2))
 
-# ---- motor rail VMOT: XF2 pad 2 -> top pour to the right driver's bulk capacitor C67 -> vias -> the right driver (U7, underneath);
+# ---- motor rail VMOT: F2 pad 2 -> top pour to the right driver's bulk capacitor C67 -> vias -> the right driver (U7, underneath);
 # (stage 4) a strip in the In4 ground plane west to the brush driver (U5) and the left driver (U6). It keeps In4 solid under the
 # supervisor U12 (its courtyard), the charger's power stage (U2, L2 and their capacitors, the BAT capacitors included) and the two
 # regulators, and it stays out of U12's escape vias (just outside its pin rows, all layers): from the vias north of L2 it runs west
 # under the shunt and the ship FET (y 95.6..99), turns south at U12's bottom-right corner (between the corner, the last right-hand
 # escapes and the XT30's left locating peg), runs west 1.5 mm behind U12's lower pin row (beyond its escape vias, y 100.75..104.5),
-# down beside the fan fuse holder and west behind the fan signal header J19's pins (y 104.3..107.6) to the drivers' vias. Stage 3 had
+# down beside the fan fuse F3 and west behind the fan signal header J19's pins (y 104.3..107.6) to the drivers' vias. Stage 3 had
 # it on In2, straight under U12's lower pin row.
-zone("VMOT right top", "VMOT", "F", 20, [rect(172.3, 95.65, 181.2, 100.8), rect(181.0, 100.6, 188.6, 102.4)])
+zone("VMOT right top", "VMOT", "F", 20, [rect(172.3, 95.65, 181.2, 100.8), rect(181.0, 100.6, 188.6, 102.4), holder_pad("mot.f1", 2)])
 vias_near("VMOT", (187.4, 101.6), 2, 1.0)
 zone("VMOT U7 (bottom)", "VMOT", "B", 20, [rect(186.3, 100.75, 190.0, 103.6), padarea("mot.ch_r.cvm1", 1, 0.3),
                                          rect(186.4, 103.6, 187.7, 105.8), padarea("mot.ch_r.u", 5, 0.0)])
-VMOT_IN4 = [rect(171.8, 95.6, 174.9, 97.2),       # round the vias between XF2's VMOT pad and the slot cut-out (L2's courtyard from y 97.38)
+VMOT_IN4 = [rect(171.8, 95.6, 174.9, 97.2),       # round the vias between F2's VMOT pad and the slot cut-out (L2's courtyard from y 97.38)
             rect(157.2, 95.6, 173.3, 100.6),      # west under the shunt, the INA228's filter and the ship FET (5 mm: the sense and BAT tap
                                                   # vias of the tables stand in it at x 160.6..163.4 and take up to 1.7 mm of it)
             rect(155.3, 96.9, 159.5, 100.6),      # the turn: below U12's last right-hand escapes, between its corner and the XT30 peg
@@ -454,7 +473,7 @@ VMOT_IN4 = [rect(171.8, 95.6, 174.9, 97.2),       # round the vias between XF2's
             rect(127.0, 103.3, 131.2, 104.3),     # the brush driver's bottom-pour vias
             rect(119.6, 100.4, 121.85, 104.3)]    # the brush driver's bulk capacitor (C44, top) vias
 zone("VMOT In4", "VMOT", "In4", 18, VMOT_IN4)
-vias_near("VMOT", (173.4, 96.0), 4, 1.5)          # (stage 4) four 0.6/0.3 (0.5 A each at 2 A) north of XF2's VMOT pad, into the In4 strip
+vias_near("VMOT", (173.4, 96.0), 4, 1.5)          # (stage 4) four 0.6/0.3 (0.5 A each at 2 A) north of F2's VMOT pad, into the In4 strip
 # brush driver U5 (bottom) and its bulk capacitor C44 (top)
 zone("VMOT U5 (bottom)", "VMOT", "B", 20, [padarea("mot.ch_b.u", 5, 0.0), rect(126.4, 101.5, 130.4, 104.0),
                                          padarea("mot.ch_b.cvm1", 1, 0.3), rect(126.0, 103.9, 127.1, 105.4)])
@@ -468,7 +487,7 @@ zone("VMOT U6 (bottom)", "VMOT", "B", 20, [padarea("mot.ch_l.u", 5, 0.0), rect(1
 vias_near("VMOT", (112.6, 105.5), 2, 1.5)
 zone("VMOT C49 (top)", "VMOT", "F", 20, [padarea("mot.ch_l.cbulk", 1, 0.3), rect(110.4, 104.6, 113.0, 106.8)])
 
-# ---- charge input: USB-C VBUS_RAW -> fuse XF1 (top); VBUS: fuse -> TVS D1 (bottom, under it) -> In4 (stage 4; In2 before) down the right side -> top
+# ---- charge input: USB-C VBUS_RAW -> fuse F1 (top); VBUS: fuse -> TVS D1 (bottom, under it) -> In4 (stage 4; In2 before) down the right side -> top
 # strip along the rear edge (behind H2, under the XT30's plug) -> vias -> the charger's VBUS pins 2, 3 and their 0.1 uF
 # The receptacle's pads lie in a row at 145 degrees; "behind" a pad (away from the plug) is (-0.573, 0.819). VBUS_RAW leaves the
 # two VBUS pads straight behind them, 1.5 mm wide; the CC lines leave their pads behind too and go down by vias beside the bands
@@ -483,7 +502,7 @@ def _j1(pad, back, along=0.0):
 
 zone("VBUS_RAW top", "VBUS_RAW", "F", 20, [padarea("chg_in.j1", "A4", 0.1), padarea("chg_in.j1", "A9", 0.1),
                                           band(P("chg_in.j1", "A4"), _j1("A4", 5.0), 1.5), band(P("chg_in.j1", "A9"), _j1("A9", 4.0), 1.5),
-                                          band(_j1("A9", 4.0), (189.6, 94.2), 1.5), padarea("chg_in.f1", 1, 0.3)])
+                                          band(_j1("A9", 4.0), (189.6, 94.2), 1.5), holder_pad("chg_in.f1", 1, 0.3)])
 track("CC1", "F", 0.2, P("chg_in.j1", "A5"), _j1("A5", 1.0))
 via("CC1", _j1("A5", 1.0), 0.45, 0.2)
 track("CC1", "B", 0.2, _j1("A5", 1.0), P("chg_in.desd", 1))
@@ -493,7 +512,7 @@ track("CC2", "F", 0.2, P("chg_in.j1", "B5"), _j1("B5", 0.6), _j1("B5", 2.0, 0.7)
 via("CC2", _j1("B5", 2.0, 0.7), 0.45, 0.2)
 track("CC2", "B", 0.2, _j1("B5", 2.0, 0.7), P("chg_in.desd", 2))
 track("CC2", "B", 0.2, _j1("B5", 2.0, 0.7), P("chg_in.rcc2", 1))
-zone("VBUS top at the fuse", "VBUS", "F", 20, [padarea("chg_in.f1", 2, 0.3), rect(188.9, 103.8, 192.4, 105.0)])
+zone("VBUS top at the fuse", "VBUS", "F", 20, [holder_pad("chg_in.f1", 2, 0.3), rect(188.9, 103.8, 192.4, 105.0)])
 vias_near("VBUS", (190.6, 104.4), 4, 1.5)
 zone("VBUS at TVS (bottom)", "VBUS", "B", 20, [rect(190.5, 99.9, 191.35, 105.0), rect(188.9, 103.8, 192.4, 105.0),
                                              padarea("chg.cvbus2", 1, 0.3), padarea("chg.rsnub", 1, 0.3),
@@ -681,6 +700,12 @@ class Obstacles:
                 hole = mm(max(p.GetDrillSize().x, p.GetDrillSize().y)) / 2 if p.HasHole() else 0.0
                 pads.append((mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom()), p.GetNetCode(), npth,
                              mm(p.GetPosition().x), mm(p.GetPosition().y), hole))
+        # (fuses soldered again, 2026-12-05) the former fuse holders' pad boxes still count as pads of their nets here, so that the
+        # vias these searches place (requests, stitching, islands, ties) stay where they were with the holders: with the smaller fuse
+        # pads three groups (VMOT north of F2, VSYS by C23, VBUS south of F1) moved onto routed copper of other nets
+        for (a, num), box in HOLDER_PAD.items():
+            if a in bd.fp:
+                pads.append((*box, bd.pads(a, num)[0].GetNetCode(), False, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, 0.0))
         self.pads = pads
         self.P = np.array([q[:5] for q in pads]) if pads else np.zeros((0, 5))
         self.Pn = np.array([q[5] for q in pads])
@@ -1384,8 +1409,8 @@ POUR_PATHS = [
     ("top VSYS to the fuses", "VSYS", pcbnew.F_Cu, 6.0, 3.0, "pour under the XT30's rear half"),
     ("VSYS forward to the 5 V regulator", "VSYS", pcbnew.F_Cu, 3.1, 1.0, "strip under the XT30's right side"),
     ("VSYS front strip to the 3.3 V regulator", "VSYS", pcbnew.In2_Cu, 2.2, 0.3, "In2"),
-    ("fan rail", "VFAN", pcbnew.F_Cu, 2.0, 3.0, "track XF3 -> J18"),
-    ("motor rail right", "VMOT", pcbnew.F_Cu, 4.4, 1.0, "XF2 -> C67, U7"),
+    ("fan rail", "VFAN", pcbnew.F_Cu, 2.0, 3.0, "track F3 -> J18"),
+    ("motor rail right", "VMOT", pcbnew.F_Cu, 4.4, 1.0, "F2 -> C67, U7"),
     ("motor rail west", "VMOT", pcbnew.In4_Cu, 3.1, 2.0, "In4 strip to U5 and U6 (two drivers, 1 A limit each); 3.1 at the turn by U12's corner, "
      "3.75 to 5 elsewhere as drawn; other nets' vias in it leave 2.4 to 3.75 mm of copper across it (see NOTES.md)"),
     ("USB VBUS_RAW", "VBUS_RAW", pcbnew.F_Cu, 1.5, 3.0, "receptacle -> fuse"),

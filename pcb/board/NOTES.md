@@ -1861,3 +1861,47 @@ leaves a T-junction whose free remnant dangles (cut back, not removed: removing 
 route that starts on a 0.1 mm track can break clearance (narrowed to 0.1 mm); `layout_main.py finish` was not used.
 
 Not done: the review's remaining In3 tracks under the pours and the two items at H2 and H3 (above); the firmware for the three new pins.
+
+## Fuses soldered again (2026-12-05)
+
+The three 5 A fuses of the main board (charge input `chg_in.f1`, motors `mot.f1`, fan `vf.f1`) are soldered again, with no holders;
+they are machine-placed with the rest. Nets are unchanged. The pack board's blade fuse and its holder are not touched by this.
+
+- **Part:** Littelfuse 0451005.MRL, LCSC C48467, the fuse used before the holders (and pushed into them since 2026-12-03). Littelfuse
+  451/453 Series datasheet (revised July 13, 2010), 5.00 A row: 125 V, nominal cold resistance 0.0125 ohm, nominal melting I2t
+  5.566 A2s at 8 ms; body 6.10 x 2.69 x 2.69 mm. JLCPCB's listing (looked up 2026-12-05): 5 A, 125 V DC, interrupting rating 50 A,
+  I2t 5.566, 46,830 in stock, $0.2394 from 5. The design's reasoning in the three blocks is unchanged (3 A USB-C or fan current is
+  60 % of the rating, the motors' 1.95 A 39 %; 125 V against the pack's 12.6 V).
+- **Footprint:** stock KiCad `Fuse_Littelfuse-NANO2-451_453` (pads 1.96 x 3.15 mm, 2.95 mm gap, 6.86 mm overall), which is the
+  datasheet's "Recommended pad layout"; the supplier's footprint of the old part folder (pads 2.91 x 2.91 mm at +/-2.33 mm) is not.
+  The part folder is the one of 2026-12-03, hand-edited (`parts/README.md`).
+- **Designators:** F1 (charge input), F2 (motors), F3 (fan), for XF1, XF2, XF3. A plain build swapped the footprints in place and
+  kept the XF references, so the three footprints were taken off the board with pcbnew and the board built twice (offline); atopile then
+  gave them F1..F3 and `place` put them at the holders' centres and angles (its table is by address).
+- **Placement:** the smaller fuses moved the placer's targets of D1 and TP14 (placed by connection to the fuse pads) and freed room
+  that drew C21 and C22 1 mm closer to the charger, with six parts after them: ten HOLD entries keep all of them where they were
+  (`layout_main.py`). Every footprint other than the fuses is at the same place, side and angle as before (compared).
+- **Copper:** the fuse pads lie inside the holders' pads. `layout_route.py` keeps the holders' pad boxes as copper of the same nets
+  (`HOLDER_PAD`: in the VBUS_RAW, VBUS, VSYS and VMOT pours, and a new pour "VFAN at the fuse" under the fan track's start, which
+  stays where the holder's pad centre was), and the via searches still see those boxes as pads. Without the last, three groups of
+  vias placed by search (VMOT north of F2, VSYS by C23, VBUS south of F1) moved closer to their targets onto other nets' routed
+  copper, and the check showed 27 errors and 2 unconnected items; with it every via is where it was. Routed copper is unchanged.
+- **Copper at each fuse, measured on the filled boards** (`F.Cu`, the net's pours, pads and tracks; width of the copper across the
+  fuse's axis, through the axis, at distances from the fuse centre; same points before and after):
+
+  | Fuse | Pad | Before (holder) | After (soldered fuse) |
+  |---|---|---|---|
+  | F1 | 1 VBUS_RAW | 4.40 mm from 1.5 to 4.5 mm, 4.78 at 5.0, 5.22 at 5.5 | the same |
+  | F1 | 2 VBUS | 4.40 mm from 1.5 to 5.5 mm, 3.48 at 6.0 | the same |
+  | F2 | 1 VSYS | 5.18 at 1.5, 5.56 at 2.0, 7.56 to 15.22 from 2.5 to 5.0 | the same |
+  | F2 | 2 VMOT | 8.88 from 1.5 to 5.5, 9.10 at 6.0 | the same, except 8.84 at 1.5 (the pad's inner edge, under the fuse body) |
+  | F3 | 1 VSYS | 6.48 from 1.5 to 6.5, 4.50 at 7.0 | the same |
+  | F3 | 2 VFAN | 3.80 (the pad box) from 1.5 to 5.0; then the 2.0 mm track (1.98 measured) | the same |
+
+  The pads themselves: holder 4.24 x 3.81 mm, fuse 1.96 x 3.15 mm (the fuse's end caps are 2.69 mm wide). The drawn feeds the check
+  lists are unchanged: VSYS pour 6.0 mm, VFAN track 2.0 mm, VMOT 4.4 mm, VBUS_RAW band 1.5 mm.
+- **Check:** 0 unconnected items, 0 errors; silk overlap 96 (97), silk over copper 50 (53); top side 2220 mm2 of courtyards (48.5 %,
+  was 2325 mm2, 50.8 %); 272 components, 174 nets; the copper section of the check is as before but for the designators and one
+  more zone. `fab/main-bom.csv` has the fuse (C48467, F1..F3) where the holder (C108518) was; `hand-fitted.csv` is unchanged.
+- **Not done:** the render shows no body at F1..F3 (the stock footprint points at KiCad's 3D library, not installed here); a blown
+  fuse is now changed with a soldering iron or hot air (`docs/ROADMAP.md`, serviceability).

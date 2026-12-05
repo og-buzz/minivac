@@ -526,13 +526,6 @@
 		(descr "atopile: part lib: JST_BM05B_SRSS_TB_LF__SN")
 	)
 	(lib
-		(name "Littelfuse_01550900M")
-		(type "KiCad")
-		(uri "${KIPRJMOD}/../../parts/Littelfuse_01550900M")
-		(options "")
-		(descr "atopile: part lib: Littelfuse_01550900M")
-	)
-	(lib
 		(name "JST_S2P_VH_LF__SN")
 		(type "KiCad")
 		(uri "${KIPRJMOD}/../../parts/JST_S2P_VH_LF__SN")
@@ -545,5 +538,12 @@
 		(uri "${KIPRJMOD}/../../parts/Texas_Instruments_TPD1E10B06DPYR")
 		(options "")
 		(descr "atopile: part lib: Texas_Instruments_TPD1E10B06DPYR")
+	)
+	(lib
+		(name "Littelfuse_0451005_MRL")
+		(type "KiCad")
+		(uri "${KIPRJMOD}/../../parts/Littelfuse_0451005_MRL")
+		(options "")
+		(descr "atopile: part lib: Littelfuse_0451005_MRL")
 	)
 )

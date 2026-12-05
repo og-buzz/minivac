@@ -4,7 +4,7 @@ import ElectricPower
 import Electrical
 
 from "parts/Korean_Hroparts_Elec_TYPE_C_31_M_12/Korean_Hroparts_Elec_TYPE_C_31_M_12.ato" import Korean_Hroparts_Elec_TYPE_C_31_M_12_package
-from "parts/Littelfuse_01550900M/Littelfuse_01550900M.ato" import Littelfuse_01550900M_package
+from "parts/Littelfuse_0451005_MRL/Littelfuse_0451005_MRL.ato" import Littelfuse_0451005_MRL_package
 from "parts/Texas_Instruments_TVS2200DRVR/Texas_Instruments_TVS2200DRVR.ato" import Texas_Instruments_TVS2200DRVR_package
 from "parts/Texas_Instruments_ESD2CAN24DBZRQ1/Texas_Instruments_ESD2CAN24DBZRQ1.ato" import Texas_Instruments_ESD2CAN24DBZRQ1_package
 from "parts/UNI_ROYAL_0603WAF4702T5E/UNI_ROYAL_0603WAF4702T5E.ato" import UNI_ROYAL_0603WAF4702T5E_package
@@ -74,20 +74,14 @@ module ChargeInput:
 
     # D+ (A6, B6), D- (A7, B7), SBU1/SBU2 (A8, B8): left open on purpose (no part on those pins).
 
-    # XF1 (fuse holder) with F1 (the fuse, not soldered): fuse Littelfuse 0451005.MRL, LCSC C48467, 2410 (6.1 x 2.5 mm), one-time, very fast acting,
+    # F1 (fuse, soldered): Littelfuse 0451005.MRL, LCSC C48467, 2410 (6.1 x 2.5 mm), one-time, very fast acting,
     # 5 A, 125 V (listing). Figures read from the Littelfuse 451/453 datasheet (as used in motor_drive.ato, FUSE DS): 12.5 mohm cold, I2t 5.566 A2s (8 ms),
     # 4 h minimum at 100 %, 5 s maximum at 200 %. Here: USB-C power at 3 A is 60 % of 5 A (under the 75 % of the datasheet's 25 % continuous derating);
     # a faulty 20 V source or a TVS that fails short is cleared by this fuse (interrupting rating 50 A at 125 V per datasheet), as before.
-    # Added 2026-12-03: the fuse is no longer soldered. XF1 is the bare holder Littelfuse 01550900M (OMNI-BLOK 155900, LCSC C108518, 125 V, 10 A,
-    #   9.73 x 5.03 mm, 3.81 mm high with the fuse fitted; Littelfuse datasheet "154/154T/154L/154TL Series OMNI-BLOK Fuse and Holder Assembly",
-    #   rev. 09/16/20, p.1 note ** (holder rated 125 V, 10 A), p.2 Dimensions and Recommended Pad Layout). Footprint: stock KiCad
-    #   Fuse:Fuseholder_Littelfuse_Nano2_154x (pads 4.24 x 3.81 mm at +/-3.185 mm), which equals that drawing (the supplier's own footprint,
-    #   3.8 x 3 mm pads at +/-3.4 mm, did not). Pins 1 and 2 are the two contacts, polarity irrelevant. The FUSE is a separate part to buy and push in by
-    #   hand, NOT soldered: Littelfuse 0451005.MRL (5 A, LCSC C48467), or 0453005.MRL (same ratings, silver caps): the datasheet (p.1 note) says
-    #   a 451, 453 or 448 series fuse may be fitted. It is the same fuse as before, so the reasoning below stands; the holder adds a contact
-    #   resistance that the datasheet does not state (UNVERIFIED; the drop and heat of the holder's two contacts at 5 A are not known), and the holder's 10 A is
-    #   twice the fuse's 5 A, so the holder is never the weak link.
-    f1 = new Littelfuse_01550900M_package
+    # Soldered (changed 2026-12-05): from 2026-12-03 the fuse was pushed into a holder (Littelfuse 01550900M); now it is soldered to the
+    #   board again and placed by the assembler. Part folder parts/Littelfuse_0451005_MRL (stock KiCad footprint Fuse_Littelfuse-NANO2-451_453,
+    #   Littelfuse's recommended pad layout: pads 1.96 x 3.15 mm, 2.95 mm gap). Pins 1 and 2 are the end caps, no polarity.
+    f1 = new Littelfuse_0451005_MRL_package
     vbus_raw ~ f1.1; f1.2 ~ power_out.hv
 
     # D1: TI TVS2200DRVR, LCSC C523793, WSON-6 2 x 2 mm (DRV), unidirectional 22 V stand-off surge clamp.

@@ -6,7 +6,7 @@ import Electrical
 # Every part is a ready-made component from parts/ (made once with `ato create part`),
 # so a build needs neither the network nor the atopile sign-in.
 from "parts/Texas_Instruments_DRV8231ADDAR/Texas_Instruments_DRV8231ADDAR.ato" import Texas_Instruments_DRV8231ADDAR_package
-from "parts/Littelfuse_01550900M/Littelfuse_01550900M.ato" import Littelfuse_01550900M_package
+from "parts/Littelfuse_0451005_MRL/Littelfuse_0451005_MRL.ato" import Littelfuse_0451005_MRL_package
 from "parts/PANASONIC_EEHZA1E101XP/PANASONIC_EEHZA1E101XP.ato" import PANASONIC_EEHZA1E101XP_package
 from "parts/Samsung_Electro_Mechanics_CL31A106KAHNNNE/Samsung_Electro_Mechanics_CL31A106KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
 from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
@@ -312,20 +312,14 @@ module MotorDrive:
     enc_r_b = new Electrical
 
     # ---- Motor fuse, VSYS to VMOT, ahead of the bulk capacitors (so a shorted capacitor or driver opens it) ----
-    # Fuse (not soldered, in the holder XF1 below): Littelfuse 0451005.MRL, LCSC C48467, 2410 (6.1 x 2.6 mm), very fast acting, 5 A, 125 V.
+    # Fuse (soldered): Littelfuse 0451005.MRL, LCSC C48467, 2410 (6.1 x 2.6 mm), very fast acting, 5 A, 125 V.
     # FUSE DS: 12.5 mohm nominal cold resistance (at 0.5 A), 5.566 A2s, 100 % for 4 h minimum, 200 % within 5 s.
     # Worst case load: three motors in current regulation at the 0.65 A upper end of the limit = 1.95 A = 39 % of rating, drop 1.95 A x 12.5 mohm
     # = 24 mV (more when the fuse is warm); 39 % is under the 75 % of the 25 % continuous derating of FUSE DS.
-    # Added 2026-12-03: the fuse is no longer soldered. XF1 is the bare holder Littelfuse 01550900M (OMNI-BLOK 155900, LCSC C108518, 125 V, 10 A,
-    #   9.73 x 5.03 mm, 3.81 mm high with the fuse fitted; Littelfuse datasheet "154/154T/154L/154TL Series OMNI-BLOK Fuse and Holder Assembly",
-    #   rev. 09/16/20, p.1 note ** (holder rated 125 V, 10 A), p.2 Dimensions and Recommended Pad Layout). Footprint: stock KiCad
-    #   Fuse:Fuseholder_Littelfuse_Nano2_154x (pads 4.24 x 3.81 mm at +/-3.185 mm), which equals that drawing (the supplier's own footprint,
-    #   3.8 x 3 mm pads at +/-3.4 mm, did not). Pins 1 and 2 are the two contacts, polarity irrelevant. The FUSE is a separate part to buy and push in by
-    #   hand, NOT soldered: Littelfuse 0451005.MRL (5 A, LCSC C48467), or 0453005.MRL (same ratings, silver caps): the datasheet (p.1 note) says
-    #   a 451, 453 or 448 series fuse may be fitted. It is the same fuse as before, so the reasoning below stands; the holder adds a contact
-    #   resistance that the datasheet does not state (UNVERIFIED; the drop and heat of the holder's two contacts at 5 A are not known), and the holder's 10 A is
-    #   twice the fuse's 5 A, so the holder is never the weak link.
-    f1 = new Littelfuse_01550900M_package
+    # Soldered (changed 2026-12-05): from 2026-12-03 the fuse was pushed into a holder (Littelfuse 01550900M); now it is soldered to the
+    #   board again and placed by the assembler. Part folder parts/Littelfuse_0451005_MRL (stock KiCad footprint Fuse_Littelfuse-NANO2-451_453,
+    #   Littelfuse's recommended pad layout: pads 1.96 x 3.15 mm, 2.95 mm gap). Pins 1 and 2 are the end caps, no polarity.
+    f1 = new Littelfuse_0451005_MRL_package
     power_sys.hv ~ f1.1; f1.2 ~ vmot
 
     # ---- Reference for the current regulation, DS 7.4.2.2 Equation 3: ITRIP x AIPROPI = VVREF / RIPROPI ----
