@@ -1,0 +1,17 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Vishay_Intertech_TNPW060331K2BEEA_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C4212132", date="2026-12-03T02:15:36.480930+00:00", checksum="943d83e8701ed4127d53765646bd6493722e4fc2f97bf363af2cf131faa33039">
+
+    trait is_atomic_part<manufacturer="Vishay Intertech", partnumber="TNPW060331K2BEEA", footprint="R0603.kicad_mod", symbol="TNPW060331K2BEEA.kicad_sym", model="R0603.STEP">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C4212132", manufacturer="Vishay Intertech", partno="TNPW060331K2BEEA">
+    trait has_designator_prefix<prefix="R">
+
+    # pins
+    pin 2
+    pin 1

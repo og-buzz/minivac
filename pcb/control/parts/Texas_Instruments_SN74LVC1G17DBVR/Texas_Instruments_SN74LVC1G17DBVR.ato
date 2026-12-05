@@ -1,0 +1,20 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Texas_Instruments_SN74LVC1G17DBVR_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C7836", date="2026-12-03T16:32:53.759316+00:00", checksum="3bdec1c03978d843f41d21393966aadac49cdb2f303230e328ff68e8f411c363">
+
+    trait is_atomic_part<manufacturer="Texas Instruments", partnumber="SN74LVC1G17DBVR", footprint="SOT-23-5_L3.0-W1.7-P0.95-LS2.8-BR.kicad_mod", symbol="SN74LVC1G17DBVR.kicad_sym", model="SOT-23-5_L2.9-W1.6-H1.1-LS2.8-P0.95.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C7836", manufacturer="Texas Instruments", partno="SN74LVC1G17DBVR">
+    trait has_designator_prefix<prefix="U">
+
+    # pins
+    signal A ~ pin 2
+    signal GND ~ pin 3
+    signal N_C ~ pin 1
+    signal VCC ~ pin 5
+    signal Y ~ pin 4

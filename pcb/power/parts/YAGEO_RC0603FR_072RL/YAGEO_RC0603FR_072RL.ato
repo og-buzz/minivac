@@ -1,0 +1,17 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component YAGEO_RC0603FR_072RL_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C185341", date="2026-12-03T03:09:50.972262+00:00", checksum="ddf071a1673129f2f9025417a393046f6e7ddfa3dd22ec904745ee65281fbb99">
+
+    trait is_atomic_part<manufacturer="YAGEO", partnumber="RC0603FR-072RL", footprint="R0603.kicad_mod", symbol="RC0603FR-072RL.kicad_sym", model="R0603.STEP">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C185341", manufacturer="YAGEO", partno="RC0603FR-072RL">
+    trait has_designator_prefix<prefix="R">
+
+    # pins
+    pin 2
+    pin 1

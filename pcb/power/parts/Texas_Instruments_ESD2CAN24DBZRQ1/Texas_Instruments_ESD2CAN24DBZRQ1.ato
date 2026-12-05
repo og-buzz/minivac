@@ -1,0 +1,18 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Texas_Instruments_ESD2CAN24DBZRQ1_package:
+    # Created with `ato create part` (easyeda:C5736151) and then edited by hand: the is_auto_generated trait was removed on purpose.
+
+    trait is_atomic_part<manufacturer="Texas Instruments", partnumber="ESD2CAN24DBZRQ1", footprint="SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR.kicad_mod", symbol="ESD2CAN24DBZRQ1.kicad_sym", model="SOT-23-3P_L2.9-W1.3-H1.0-LS2.4-P0.95.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C5736151", manufacturer="Texas Instruments", partno="ESD2CAN24DBZRQ1">
+    trait has_designator_prefix<prefix="D">
+
+    # pins
+    signal GND ~ pin 3
+    # Edited by hand: the generated file tied pins 1 and 2 together as one signal "IO".
+    # They are two separate channels (SLVSFW5D Table 4-1, Figure 4-1: IO 1 and IO 2, GND 3).
+    signal IO1 ~ pin 1
+    signal IO2 ~ pin 2

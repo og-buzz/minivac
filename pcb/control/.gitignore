@@ -1,0 +1,11 @@
+build/
+.ato/
+__pycache__/
+*.kicad_pcb-bak
+*.kicad_prl
+*.lck
+
+# the suppliers' 3D models are large and of unknown licence: not kept in the repository
+parts/**/*.step
+parts/**/*.STEP
+*.rpt

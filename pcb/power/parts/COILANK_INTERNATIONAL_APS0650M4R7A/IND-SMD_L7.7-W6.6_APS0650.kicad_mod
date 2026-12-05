@@ -1,0 +1,150 @@
+(footprint "COILANK_INTERNATIONAL_APS0650M4R7A:IND-SMD_L7.7-W6.6_APS0650"
+	(version 20241229)
+	(generator "faebryk_convert")
+	(generator_version "v5")
+	(layer "F.Cu")
+	(tedit "5DC5F6A4")
+	(uuid "a2cb452a-8a8e-4c67-96c4-fb5fcb3d9832")
+	(property "Reference" "REF**"
+		(at 0 -4)
+		(layer "F.SilkS")
+		(uuid "e882ae77-6ac3-4df9-9b01-73f0a042674e")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "IND-SMD_L7.7-W6.6_APS0650"
+		(at 0 4)
+		(layer "F.Fab")
+		(uuid "87698e0b-cdf0-498a-8153-1b1508c33b3d")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(fp_circle
+		(center -3.85 3.3)
+		(end -3.82 3.3)
+		(stroke
+			(width 0.06)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(locked no)
+		(uuid "6d2ceb9c-ef92-4520-986a-a64dda017495")
+	)
+	(fp_line
+		(start -3.6 -1.98)
+		(end -3.6 -2.1)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "7f354b59-7c7c-49d4-84e6-47d12ab6a3c8")
+	)
+	(fp_line
+		(start 3.6 1.98)
+		(end 3.6 3.3)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "8ed88cbf-f5c5-4a75-93ff-0ccf5ebb363d")
+	)
+	(fp_line
+		(start 3.6 3.3)
+		(end -3.6 3.3)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "256a5a8f-5e05-478f-a0ad-447124d5f773")
+	)
+	(fp_line
+		(start -3.6 3.3)
+		(end -3.6 1.98)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "68d978d1-66d7-4bd6-a875-95494c509a4e")
+	)
+	(fp_line
+		(start -3.6 -1.98)
+		(end -3.6 -3.3)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "5533fb08-a4bd-4c2a-8f30-9bb6c3c9df42")
+	)
+	(fp_line
+		(start -3.6 -3.3)
+		(end 3.6 -3.3)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "8488a329-624d-4c64-9cdd-07cfc99cbf02")
+	)
+	(fp_line
+		(start 3.6 -3.3)
+		(end 3.6 -1.98)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(layers "F.SilkS")
+		(locked no)
+		(uuid "b8613dca-f56d-4368-b0d7-76c806d6676a")
+	)
+	(pad "1" smd rect
+		(at -3 0 -90)
+		(size 3.5 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "69d2bcd0-4edd-4160-9ea4-27115a8bc189")
+	)
+	(pad "2" smd rect
+		(at 3 0 -90)
+		(size 3.5 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(uuid "a2d63ee5-b9ea-4d4f-b048-a0e1bce00b63")
+	)
+	(model "${KIPRJMOD}/../../parts/COILANK_INTERNATIONAL_APS0650M4R7A/IND-SMD_L7.7-W6.6_APS0650.STEP"
+		(offset
+			(xyz 0 -0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+	(embedded_fonts no)
+)

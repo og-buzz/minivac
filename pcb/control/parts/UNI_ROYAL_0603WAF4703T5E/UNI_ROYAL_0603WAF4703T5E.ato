@@ -1,0 +1,19 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component UNI_ROYAL_0603WAF4703T5E_package:
+    """470KΩ (4703) ±1%"""
+
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C23178", date="2026-12-03T02:42:24.144792+00:00", checksum="48c4252500f32ff8a10c02e1a1e530c609b0c2075ae695030d4dadbbd27b5445">
+
+    trait is_atomic_part<manufacturer="UNI-ROYAL", partnumber="0603WAF4703T5E", footprint="R0603.kicad_mod", symbol="0603WAF4703T5E.kicad_sym", model="R0603.STEP">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C23178", manufacturer="UNI-ROYAL", partno="0603WAF4703T5E">
+    trait has_designator_prefix<prefix="R">
+
+    # pins
+    pin 2
+    pin 1

@@ -1,0 +1,15 @@
+(version 1)
+# Custom design rules of the split boards, written by the layout script (edit splitlib.py, not this file).
+# PCBWay standard process, 1 oz outer copper (pcb/PCBWAY.md): track 0.127 mm, clearance 0.152 mm, via 0.60/0.30 mm, ring 0.15 mm.
+
+(rule "via annular ring 0.15 mm"
+    (constraint annular_width (min 0.15mm))
+    (condition "A.Type == 'Via'"))
+
+(rule "plated hole annular ring 0.15 mm"
+    (constraint annular_width (min 0.15mm))
+    (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'"))
+
+(rule "no via on a pad: via copper 0.152 mm from every pad"
+    (constraint physical_clearance (min 0.152mm))
+    (condition "A.Type == 'Via' && B.Type == 'Pad'"))

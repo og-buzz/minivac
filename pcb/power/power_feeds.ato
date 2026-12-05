@@ -1,0 +1,79 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import Electrical
+
+# The two fused feeds that leave the POWER board (three-board split, pcb/SPLIT.md). Both modules hold parts that sat in other
+# blocks on the old single board and are moved here unchanged, with their comments, so that every fuse sits next to VSYS:
+#   MotorFuse  = the motor fuse of pcb/board/motor_drive.ato (MotorDrive.f1). Instance name `mot` in main.ato, so its address stays mot.f1.
+#                VMOT leaves through the seam connector J20 to the DRIVES board (bulk capacitors and drivers there).
+#   FanPower   = the fan fuse, the fan power connector and its 10 uF of pcb/board/fan_io.ato (FanIo.f1, j_fanpwr, cvf). Instance name `vf`,
+#                so the addresses stay vf.f1, vf.j_fanpwr, vf.cvf. The fan's signal connector and its parts stay in FanIo on the CONTROL board.
+# Documents cited below: [LF] Littelfuse 451/453 NANO2 datasheet (rev. 12/19/13 copy: https://www.farnell.com/datasheets/1788341.pdf);
+#   FUSE DS: the same series, revised 08/23/21 (pcb/board/motor_drive.ato); [RV] pcb/board/REVIEW-power.md; [JST] JST eVH sheet as cited there.
+
+from "parts/Littelfuse_0451005_MRL/Littelfuse_0451005_MRL.ato" import Littelfuse_0451005_MRL_package
+from "parts/JST_S2P_VH_LF__SN/JST_S2P_VH_LF__SN.ato" import JST_S2P_VH_LF__SN_package
+from "parts/Samsung_Electro_Mechanics_CL31A106KAHNNNE/Samsung_Electro_Mechanics_CL31A106KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+
+
+module MotorFuse:
+    """
+    The motor fuse, VSYS to VMOT (moved unchanged from MotorDrive on the old single board).
+    Interface: power_sys (VSYS, GND), vmot (fused motor rail, to the seam connector J20 and on to the DRIVES board).
+    """
+    power_sys = new ElectricPower
+    vmot = new Electrical
+
+    # ---- Motor fuse, VSYS to VMOT, ahead of the bulk capacitors (so a shorted capacitor or driver opens it) ----
+    # Fuse (soldered): Littelfuse 0451005.MRL, LCSC C48467, 2410 (6.1 x 2.6 mm), very fast acting, 5 A, 125 V.
+    # FUSE DS: 12.5 mohm nominal cold resistance (at 0.5 A), 5.566 A2s, 100 % for 4 h minimum, 200 % within 5 s.
+    # Worst case load: three motors in current regulation at the 0.65 A upper end of the limit = 1.95 A = 39 % of rating, drop 1.95 A x 12.5 mohm
+    # = 24 mV (more when the fuse is warm); 39 % is under the 75 % of the 25 % continuous derating of FUSE DS.
+    # Soldered (changed 2026-12-05): from 2026-12-03 the fuse was pushed into a holder (Littelfuse 01550900M); now it is soldered to the
+    #   board again and placed by the assembler. Part folder parts/Littelfuse_0451005_MRL (stock KiCad footprint Fuse_Littelfuse-NANO2-451_453,
+    #   Littelfuse's recommended pad layout: pads 1.96 x 3.15 mm, 2.95 mm gap). Pins 1 and 2 are the end caps, no polarity.
+    f1 = new Littelfuse_0451005_MRL_package
+    power_sys.hv ~ f1.1; f1.2 ~ vmot
+
+
+module FanPower:
+    """
+    Fan fuse, fan power connector and its 10 uF (moved unchanged from FanIo on the old single board).
+    Interface: power_sys (VSYS, GND), vfan (VSYS after the fan fuse, at the connector).
+    """
+    power_sys = new ElectricPower
+    vfan = new Electrical           # VSYS after the fan fuse
+
+    # Fuse (soldered): Littelfuse 0451005.MRL, C48467, 2410, 5 A, 125 V, very fast acting NANO2 [LF]. Why 5 A: [LF] derate 25 % for continuous operation
+    #   (3 A / 5 A = 60 %, under 75 %; further temperature re-rating not checked: UNVERIFIED); 100 % of rating carries "4 hours minimum" so the
+    #   5 A for 1 s start surge does not open it; 200 % (10 A) opens within 5 s maximum; cold resistance 12.5 mohm (0.11 W at 3 A);
+    #   nominal melting I2t 5.566 A2s; interrupting 300 A at 32 VDC. Against the rest of the chain: the charger's power path is rated 6 A,
+    #   so 5 A stays under it; the pack protector's lowest over-current trip is OCD1 7.0 A [RV section 2.1], so a fan fault between 5 A and 7 A
+    #   opens this fuse (sustained) before the protector; above that the protector acts first on the short (SCD 24..36 A, 0.96 ms) and
+    #   the fuse is the second line. A time-lag part (Littelfuse 0452005) would tolerate a fan with a large start pulse better: choose when the
+    #   controller is known (UNVERIFIED: the controller's inrush is not known).
+    # Soldered (changed 2026-12-05): from 2026-12-03 the fuse was pushed into a holder (Littelfuse 01550900M); now it is soldered to the
+    #   board again and placed by the assembler. Part folder parts/Littelfuse_0451005_MRL (stock KiCad footprint Fuse_Littelfuse-NANO2-451_453,
+    #   Littelfuse's recommended pad layout: pads 1.96 x 3.15 mm, 2.95 mm gap). Pins 1 and 2 are the end caps, no polarity.
+    f1 = new Littelfuse_0451005_MRL_package
+    power_sys.hv ~ f1.1
+    f1.2 ~ vfan
+    # Power connector J: JST S2P-VH(LF)(SN), C160355, side entry (right angle), 3.96 mm, 2 pins, 10 A, 250 V [JST eVH, side entry type with stopper];
+    #   was the top-entry B2P-VH(LF)(SN) (C160315) until layout stage 2: mated it stood 16.5 mm high in a 12.3 mm bay. Same family and mating housing
+    #   (VHR-2N), so the ratings stand: 10 A with AWG 16 on the standard header, 7 A with AWG 18 on the shrouded one [RV 3.1, JST eVH]; 5 A is covered.
+    #   Header 8.5 mm high, 15.4 mm deep; the plug lies on the board, opening toward the robot's front (pcb/board/NOTES.md "Layout").
+    #   Pin 1 = VFAN, pin 2 = GND (circuit 1 is on the left looking into the opening). The pack connector J3 is an XT30 (AMASS XT30PW-M),
+    #   so a pack plug cannot be put into this VH header.
+    j_fanpwr = new JST_S2P_VH_LF__SN_package
+    j_fanpwr.1 ~ vfan
+    j_fanpwr.2 ~ power_sys.lv
+    # Local capacitance on VFAN: only a 10 uF ceramic here, NO bulk. The bulk belongs at the controller (a hobby speed controller carries its own
+    #   low-ESR capacitors at its power stage, and the loop that needs them is the controller's). Reasons: (1) the protector turns on with an inrush
+    #   limit of 24 A min for 528 us [RV 4.2, "up to roughly 2 mF in total"], and VSYS already holds about 40 uF effective plus the motor
+    #   board's bulk; a capacitor of 1 mF behind a plug-in connector adds a 12 V * 1 mF / 0.14 ohm inrush when plugged live; (2) charge-direction
+    #   current: a controller with active braking can push 4..6 A back into the rail for 10 ms and trip OCC (REVIEW finding 16): capacitance
+    #   at the controller absorbs that, capacitance here would only shorten the time to the trip. Do not hot-plug the fan connector.
+    # cvf: Samsung CL31A106KAHNNNE, C9807, 1206, 10 uF +/-10 %, 25 V, X5R
+    cvf = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    vfan ~ cvf.1; cvf.2 ~ power_sys.lv

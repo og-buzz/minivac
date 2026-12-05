@@ -1,0 +1,17 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component C_K_KSR221GLFS_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C221785", date="2026-12-03T03:01:57.115095+00:00", checksum="cf2f1db033ca5291d0ab56835ed868c5581d7e3dbfce41be01df8db148d0e927">
+
+    trait is_atomic_part<manufacturer="C&K", partnumber="KSR221GLFS", footprint="KEY-SMD_2P-L6.0-W3.8-LS7.30-L.kicad_mod", symbol="KSR221GLFS.kicad_sym", model="KEY-SMD_2P-L6.0-W3.8-H2.5-LS7.30.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C221785", manufacturer="C&K", partno="KSR221GLFS">
+    trait has_designator_prefix<prefix="SW">
+
+    # pins
+    pin 1
+    pin 2

@@ -1,0 +1,19 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+
+component Texas_Instruments_TPD1E10B06DPYR_package:
+    # Written by hand (2026-12-05, offline): TI TPD1E10B06DPYR, single-channel bidirectional ESD diode, X1SON-2 (DPY) 1.0 x 0.6 x 0.45 mm max,
+    # LCSC C48260. Data sheet TI SLLSEB1G (Aug 2024), https://www.ti.com/lit/ds/symlink/tpd1e10b06.pdf.
+    # Footprint: the STOCK KiCad 9 file Package_SON.pretty/Texas_DPY0002A_0.6x1mm_P0.65mm (pads 0.3 x 0.5 mm at 0.7 mm, as TI's
+    #   "Example board layout" of DPY0002A), with one edit: its silkscreen pin-1 dot (a filled circle) is a 0.5 mm line at the same place,
+    #   because atopile 0.15.9 stops on a footprint whose silkscreen is only circles (NOTES.md). Symbol: stock KiCad Device:D_TVS, renamed.
+    #   No 3D model (the stock file points at ${KICAD9_3DMODEL_DIR}).
+    trait is_atomic_part<manufacturer="Texas Instruments", partnumber="TPD1E10B06DPYR", footprint="Texas_DPY0002A_0.6x1mm_P0.65mm.kicad_mod", symbol="TPD1E10B06DPYR.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C48260", manufacturer="Texas Instruments", partno="TPD1E10B06DPYR">
+    trait has_designator_prefix<prefix="D">
+
+    # pins (SLLSEB1G Table 4-1: pin 1 and pin 2 are both "ESD protected I/O, connect other pin ground"; the clamp is symmetric,
+    # back-to-back; 5.6 gives the clamp voltages with the strike on pin 1 and pin 2 grounded, the arrangement used here)
+    signal IO ~ pin 1
+    signal GND ~ pin 2

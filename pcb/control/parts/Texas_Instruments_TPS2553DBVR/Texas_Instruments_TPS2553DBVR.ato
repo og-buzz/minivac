@@ -1,0 +1,21 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Texas_Instruments_TPS2553DBVR_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C55266", date="2026-12-03T17:55:24.330034+00:00", checksum="966133effe954acb820d4ff93be0450f96fb71290713cd08db5414edf8b48ecf">
+
+    trait is_atomic_part<manufacturer="Texas Instruments", partnumber="TPS2553DBVR", footprint="SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR.kicad_mod", symbol="TPS2553DBVR.kicad_sym", model="SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C55266", manufacturer="Texas Instruments", partno="TPS2553DBVR">
+    trait has_designator_prefix<prefix="U">
+
+    # pins
+    signal EN ~ pin 3
+    signal GND ~ pin 2
+    signal ILIM ~ pin 5
+    signal IN ~ pin 1
+    signal OUT ~ pin 6
+    signal _FAULT ~ pin 4

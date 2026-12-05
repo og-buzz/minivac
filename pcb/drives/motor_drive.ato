@@ -1,0 +1,367 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import Electrical
+
+# Every part is a ready-made component from parts/ (made once with `ato create part`),
+# so a build needs neither the network nor the atopile sign-in.
+from "parts/Texas_Instruments_DRV8231ADDAR/Texas_Instruments_DRV8231ADDAR.ato" import Texas_Instruments_DRV8231ADDAR_package
+from "parts/PANASONIC_EEHZA1E101XP/PANASONIC_EEHZA1E101XP.ato" import PANASONIC_EEHZA1E101XP_package
+from "parts/Samsung_Electro_Mechanics_CL31A106KAHNNNE/Samsung_Electro_Mechanics_CL31A106KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
+from "parts/YAGEO_CC0603JRX7R9BB103/YAGEO_CC0603JRX7R9BB103.ato" import YAGEO_CC0603JRX7R9BB103_package
+from "parts/UNI_ROYAL_0603WAF1001T5E/UNI_ROYAL_0603WAF1001T5E.ato" import UNI_ROYAL_0603WAF1001T5E_package
+from "parts/UNI_ROYAL_0603WAF1002T5E/UNI_ROYAL_0603WAF1002T5E.ato" import UNI_ROYAL_0603WAF1002T5E_package
+from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
+from "parts/UNI_ROYAL_0603WAF1501T5E/UNI_ROYAL_0603WAF1501T5E.ato" import UNI_ROYAL_0603WAF1501T5E_package
+from "parts/UNI_ROYAL_0603WAF1502T5E/UNI_ROYAL_0603WAF1502T5E.ato" import UNI_ROYAL_0603WAF1502T5E_package
+from "parts/JST_SM06B_SRSS_TB_LF__SN/JST_SM06B_SRSS_TB_LF__SN.ato" import JST_SM06B_SRSS_TB_LF__SN_package
+from "parts/JST_S2B_PH_K_S_LF__SN/JST_S2B_PH_K_S_LF__SN.ato" import JST_S2B_PH_K_S_LF__SN_package
+from "parts/Texas_Instruments_TPS2553DBVR/Texas_Instruments_TPS2553DBVR.ato" import Texas_Instruments_TPS2553DBVR_package
+from "parts/Diodes_Incorporated_DFLS130L_7/Diodes_Incorporated_DFLS130L_7.ato" import Diodes_Incorporated_DFLS130L_7_package
+from "parts/Samsung_Electro_Mechanics_CL10B105KA8NNNC/Samsung_Electro_Mechanics_CL10B105KA8NNNC.ato" import Samsung_Electro_Mechanics_CL10B105KA8NNNC_package
+
+# =====================================================================================
+# Motor drive: three brushed N20 gearmotors (left wheel, right wheel, brush roll), one
+# TI DRV8231A H-bridge each, with hardware current regulation at about 0.6 A (0.52 to 0.65 A over tolerances;
+# it acts in a stall and at start-up, REVIEW-control.md finding 3).
+#
+# Datasheets ("DS" and "FUSE DS"):
+#   DS       TI DRV8231A, SLVSFZ8A (November 2021, revised January 2026),
+#            https://www.ti.com/lit/ds/symlink/drv8231a.pdf
+#            Orderable: DRV8231ADDAR, SO PowerPAD (DDA) 8 pins, 3000 on tape and reel,
+#            marking DRV8231A (DS section 11, Packaging Information). It is the "A"
+#            variant with the integrated current mirror (IPROPI pin), DS Table 4-1.
+#            The WSON variant DRV8231ADSGR has the same pinout (DS Figure 5-2) but
+#            RthetaJA 66.5 instead of 42.8 C/W (DS 6.4); the HSOP is used for the heat.
+#   FUSE DS  Littelfuse 451/453 series very fast-acting fuse, revised 08/23/21,
+#            https://www.littelfuse.com/products/fuses/surface-mount-fuses/nano-2-fuses/451.aspx
+#            (read from the CERN-hosted copy of that datasheet): 0451005.MRL = 5 A, 125 V,
+#            nominal cold resistance 0.0125 ohm (measured at 10 % of rated current, 25 C),
+#            nominal melting I2t 5.566 A2s (at 8 ms); opening time 4 hours minimum at
+#            100 % and 5 s maximum at 200 % of rating.
+#   Motor    The motor is not on this board. The pinout of the drive-motor connector was
+#            matched to the BJ-N20-12-1000 encoder motor (12 V, stall 0.7 A, 7 pulses per
+#            revolution per channel, encoder 3.3 / 5 V, cable SH1.0-6P), specification
+#            sheet hosted by SparkFun (28633_datasheet_N20_Motor_With_Encoder_and_Cable_pair.pdf).
+#            Other N20 encoder motors order the six wires differently (Olimex MG-12V-DE:
+#            M1, supply, A, B, GND, M2): CHECK THE ORDER AGAINST THE MOTORS ACTUALLY BOUGHT.
+#   The other parts (resistors, capacitors, connectors, electrolytic) were NOT checked against
+#   manufacturer datasheets: value, tolerance and rating are the supplier's description line
+#   printed by `ato create part`.
+#
+# Net names: none are set here (the channel module is used three times); main.ato names the nets.
+#
+# THREE-BOARD SPLIT (pcb/SPLIT.md): this is the DRIVES board's copy of pcb/board/motor_drive.ato. Two things left it, nothing else changed:
+#   - the motor fuse f1 (VSYS to VMOT) is on the POWER board (pcb/power/power_feeds.ato, module MotorFuse, same address mot.f1), so VMOT
+#     arrives fused through the seam connector J22 and MotorDrive no longer takes VSYS;
+#   - the four 1 kohm series resistors and four BAT54S clamps of the encoder lines (rs_a, rs_b, d_a, d_b of each port) are on the CONTROL
+#     board next to the supervisor pins they protect (pcb/control/encoder_clamps.ato, same addresses mot.port_l.rs_a ...). The encoder
+#     lines therefore leave this board at the connector side of the series resistors: enc_a_cn / enc_b_cn (ENC_x_A_CN, ENC_x_B_CN),
+#     with their 10 kohm pull-ups to +3V3_ENC_x still here.
+# =====================================================================================
+
+
+module MotorChannel:
+    """
+    One DRV8231A with its decoupling, its current-regulation reference and sense parts,
+    the input pull-downs and the filter of the current reading.
+
+    Interface (all Electrical nodes, named from main.ato):
+      vm, gnd     motor supply (VMOT) and ground
+      vref        current-regulation reference, 1.32 V from the divider in MotorDrive (shared)
+      in1, in2    logic inputs, each with 100 kohm to ground
+      out1, out2  H-bridge outputs (MOT_x_A = OUT1, MOT_x_B = OUT2)
+      ipropi      current-mirror output node: RIPROPI to ground, before the filter
+      isns        filtered reading for the supervisor's ADC
+    """
+    vm = new Electrical
+    gnd = new Electrical
+    vref = new Electrical
+    in1 = new Electrical
+    in2 = new Electrical
+    out1 = new Electrical
+    out2 = new Electrical
+    ipropi = new Electrical
+    isns = new Electrical
+
+    # U: TI DRV8231ADDAR, LCSC C5218849, SO PowerPAD-8 (DDA), pins as DS Table 5-1:
+    # 1 IPROPI, 2 IN2, 3 IN1, 4 VREF, 5 VM, 6 OUT1, 7 GND, 8 OUT2, thermal pad (9) = GND ("Connect to board ground").
+    # OUT1 and OUT2 go straight to the motor connector (Table 5-1). Nothing is left open.
+    u = new Texas_Instruments_DRV8231ADDAR_package
+    u.VM ~ vm
+    u.GND ~ gnd
+    u.VREF ~ vref
+    u.IN1 ~ in1
+    u.IN2 ~ in2
+    u.OUT1 ~ out1
+    u.OUT2 ~ out2
+    u.IPROPI ~ ipropi
+
+    # Supply decoupling, DS Table 7-1 (CVM1 0.1 uF low-ESR ceramic VM-rated; CVM2 bulk, section 8.4.1) and
+    # DS Figure 8-1 (0.1 uF + 47 uF at VM in the typical application).
+    # cvm1: YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF +/-10 %, 50 V, X7R (X5R and X7R are recommended, DS 8.5.1)
+    cvm1 = new YAGEO_CC0603KRX7R9BB104_package
+    vm ~ cvm1.1; cvm1.2 ~ gnd
+    # cvm2: Samsung CL31A106KAHNNNE, C9807, 1206, 10 uF +/-10 %, 25 V, X5R. About 4 uF is left at 12.6 V (REVIEW-power.md, DC bias -60 %).
+    # It is the low-ESR part for the switching edges; the electrolytic below holds the charge.
+    cvm2 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    vm ~ cvm2.1; cvm2.2 ~ gnd
+    # cbulk: Panasonic EEH-ZA1E101XP (supplier part EEHZA1E101XP, C264047), conductive-polymer HYBRID aluminium capacitor, SMD D6.3 x L7.7 mm, 100 uF +/-20 %, 25 V,
+    # replaces the NCC EMVE250ARA101MF80G electrolytic (REVIEW-control.md finding 2: 100 mA rms ripple and 1000 h against about 0.3..0.5 A rms of PWM ripple per driver).
+    # Panasonic ZA series sheet (product change notice and catalogue page, 2025-09-01, read): ripple current 2000 mArms at 100 kHz / 105 C, ESR 30 mohm max at 100 kHz / 20 C,
+    # tan delta 0.14 at 120 Hz, endurance 10 000 h at 105 C with rated ripple, -55..+105 C, size code D8 (6.3 x 7.7 mm), height 7.8 mm max, negative marking (-) on the can.
+    # (The LCSC line "300 mA@100Hz" is the same rating at the lowest frequency step of the sheet's correction table.) Ripple estimate 0.3..0.5 A rms: 15..25 % of the rating.
+    # More than the 47 uF of DS Figure 8-1; the rating is 2x the 12.6 V rail (DS 8.4.1). Same pad pattern class as before (two pads 5.3 mm apart, 6.6 mm body).
+    # Polarity: pad 1 = plus (the chamfered corners of the footprint's silkscreen are on the pad-1 side, as the Panasonic drawing marks the NEGATIVE side with a band on the
+    # can and the positive side is the chamfered terminal), pad 2 = minus: cbulk.1 on VMOT, cbulk.2 on ground. The footprint is the supplier's, not compared with the
+    # Panasonic land pattern (UNVERIFIED); check the chamfer side against the real part before ordering.
+    cbulk = new PANASONIC_EEHZA1E101XP_package
+    vm ~ cbulk.1; cbulk.2 ~ gnd
+
+    # VREF decoupling at the pin: 100 nF (good practice, not in the DS; the divider is 6 kohm, 15 k || 10 k, three pins 300 nF: about 90 Hz corner).
+    # YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF 50 V X7R
+    cvref = new YAGEO_CC0603KRX7R9BB104_package
+    vref ~ cvref.1; cvref.2 ~ gnd
+
+    # RIPROPI from IPROPI to ground, DS 7.4.2.1 Equation 2: VIPROPI = IPROPI x RIPROPI, IPROPI = (ILS1 + ILS2) x AIPROPI (Eq. 1),
+    # AIPROPI = 1500 uA/A (Table 6.5). 1.5 kohm is the value of the DS typical application (Table 8-1, 8-2).
+    # => 2.25 V per ampere (unchanged by the new limit), full scale of the supervisor's ADC at 3.3 V = 1.47 A. ITRIP: Equation 3 (see MotorDrive).
+    # The IPROPI clamp (DS 7.4.2.1, relative to VREF) holds the reading near VREF = 1.32 V, i.e. near 0.59 A, so the reading
+    # saturates at the limit: a stall shows as "at the limit" (flat reading), not as a larger number.
+    # UNI-ROYAL 0603WAF1501T5E, C22843, 0603, 1.5 kohm +/-1 %, 100 mW (1.5 mA x 2.25 V = 3.4 mW at the trip point)
+    ripropi = new UNI_ROYAL_0603WAF1501T5E_package
+    ipropi ~ ripropi.1; ripropi.2 ~ gnd
+
+    # Filter of the reading for the ADC: 10 kohm and 10 nF, corner 1/(2 pi x 10 k x 10 n) = 1.59 kHz. The 10 kohm also limits
+    # the current into the ADC pin if IPROPI ever overshoots VREF (the IPROPI clamp, DS 7.4.2.1, is relative to VREF).
+    # The capacitor sits behind the 10 kohm, not on the IPROPI pin, so the regulation comparator is delayed by only about
+    # RIPROPI x C = 15 us (see MotorDrive notes).
+    # rf: UNI-ROYAL 0603WAF1002T5E, C25804, 0603, 10 kohm +/-1 %
+    rf = new UNI_ROYAL_0603WAF1002T5E_package
+    ipropi ~ rf.1; rf.2 ~ isns
+    # cf: YAGEO CC0603JRX7R9BB103, C115056, 0603, 10 nF +/-5 %, 50 V, X7R
+    cf = new YAGEO_CC0603JRX7R9BB103_package
+    isns ~ cf.1; cf.2 ~ gnd
+
+    # Input pull-downs: 100 kohm to ground on IN1 and IN2. The DS gives an internal 100 kohm pulldown (Table 6.5 RPD, typical only,
+    # Figure 7-9), so both inputs are low with the supervisor in reset or unprogrammed; the external parts make that a
+    # guaranteed value (internal one only "typ"). Result: IN1 = IN2 = 0 = coast / sleep (Table 7-2, 7.5.2).
+    # UNI-ROYAL 0603WAF1003T5E, C25803, 0603, 100 kohm +/-1 %
+    rpd1 = new UNI_ROYAL_0603WAF1003T5E_package
+    in1 ~ rpd1.1; rpd1.2 ~ gnd
+    rpd2 = new UNI_ROYAL_0603WAF1003T5E_package
+    in2 ~ rpd2.1; rpd2.2 ~ gnd
+
+
+module DriveMotorPort:
+    """
+    Six-pin drive-motor connector with its own protected encoder supply, the encoder pull-ups, the series resistors and the clamps.
+
+    Connector JST SM06B-SRSS-TB (SH, 1.0 mm pitch, side entry), the mate of the SH1.0-6P cable of the BJ-N20-12-1000.
+    Pin order of that cable (specification sheet): 1 GND (blue), 2 encoder A (green), 3 encoder B (white),
+    4 +3.3 V (yellow), 5 motor - (black), 6 motor + (red). Pins 7 and 8 are the solder tabs, tied to ground.
+    Motor + is OUT1 (MOT_x_A), motor - is OUT2 (MOT_x_B): "forward" (DS Table 7-2: current OUT1 to OUT2) drives current into
+    the red wire. The two wheels face opposite ways, so the firmware reverses one of them.
+
+    ENCODER SUPPLY (REVIEW-control.md finding 4, second part): pin 4 sits 1 mm from pin 5 (motor -, up to 12.6 V), so it has its own supply net
+    per connector (+3V3_ENC_L / +3V3_ENC_R), separate from +3V3_SNS, made like this:
+      +3V3_AON -> U (TI TPS2553DBVR current-limited switch, ILIM tied to IN = 75 mA typ, 50..100 mA) -> OUT (ENC_x_SW) -> D (Schottky DFLS130L-7, 30 V) -> +3V3_ENC_x -> pin 4.
+    Why AON and not SNS: nothing a motor-connector fault does can then reach the sensor rail, and the encoder feed does not add the sensor switch's drop. It is
+    off with the sensor rail at no cost, because the switch's EN pin is wired to +3V3_SNS (SNS_EN's 470 k pull-down is not loaded by it).
+    (A short on a sensor lead that collapses +3V3_SNS also switches the encoders off; accepted: the robot is to stop then anyway.)
+    Datasheet figures (TI SLVS841G TPS2552/53, read): IOS 50 / 75 / 100 mA with ILIM shorted to IN (6.5), response to a short 2 us (typ), auto-retry (the
+    -1 and TPS25530 versions latch), rDS(on) 85 mohm typ / 95 mohm max at 25 C (DBV), EN VIH 1.1 V / VIL 0.66 V, EN current +-0.5 uA, UVLO 2.35..2.45 V rising,
+    abs max 7 V on IN, OUT, EN (6.1): the diode keeps the connector's 12.6 V away from OUT.
+    Diodes DFLS130L (DS30492 Rev 5-2, read): 30 V, VF 0.21 V typ at 0.1 A (Fig. 1: about 0.13 V at 10 mA, 25 C; about 0.2 V at -20 C), IR 0.26 mA typ at 5 V, 1.0 mA max at 30 V
+    (25 C; Fig. 2: about 0.15 mA at 12.6 V, 25 C, 4 mA at 85 C). Pad 1 = cathode (large pad, towards the encoder), pad 2 = anode (symbol of the supplier's part; the Diodes
+    sheet gives only "cathode band").
+    Voltage at the encoder at 10 mA (per encoder; with the pull-up/pull-down load about 11 mA): +3V3_AON min 3.22 V (3.296 V -2.4 %) - 11 mA x 95 mohm (1 mV) - diode
+    0.13..0.17 V (25 C .. 0 C) = 3.05..3.09 V, at least 3.0 V as asked. ASSUMPTION TO CHECK: the encoder's minimum supply. The sheet of the BJ-N20 motor says
+    3.3 / 5 V; typical Hall-sensor encoder boards of this kind work from 2.7 V (UNVERIFIED, not found in a datasheet); at -40 C the diode would cost 0.25 V.
+    Short of pin 4 to ground: the switch limits to 100 mA max (<150 mA), then constant-current mode: 3.3 V x 0.075 A = 0.25 W at 182 C/W (DBV) is +45 C, no thermal cycling;
+    +3V3_AON sees a 75..100 mA step, a few millivolts; the first 2 us before the limit act are covered by the 1 uF at IN and the 44 uF of +3V3_AON.
+    12.6 V from a 1 A source on pin 4: the diode blocks it (reverse 30 V rating; leakage about 0.15 mA at 25 C goes back into +3V3_AON through the switch, which conducts
+    in reverse, no rise); the 12.6 V reaches the 100 nF (50 V), the 100 k pull-down and the two 10 k pull-ups, which pass 12.6 V / 11 k = 1.1 mA each into the clamps on ENC_x_A / ENC_x_B
+    (clamp to +3V3_AON, see below): 2.3 mA at most into +3V3_AON. Nothing on the board is damaged and no other rail changes.
+    One protected feed per connector: a fault on one wheel's pin 4 does not touch the other wheel's encoder.
+
+    CLAMPS (on the CONTROL board since the three-board split, pcb/control/encoder_clamps.ato; the text is kept because the arithmetic
+    is unchanged) (REVIEW-control.md finding 5): the STM32's FT pins have no diode to VDD (DS13560 Table 22 note 3), so each of the four encoder lines gets a BAT54S dual Schottky
+    (Diodes DS11005, read: 30 V, IO 200 mA, IFRM 300 mA, VF 0.4 V max at 10 mA, IR 2 uA at 25 V; pin 3 common = the line, pin 1 = GND, pin 2 = +3V3_AON) on the SUPERVISOR side
+    of the 1 k series resistor. A motor wire (12.6 V) on an encoder signal pin: (12.6 - 3.3 - 0.4 V) / 1 k = 8.9 mA into +3V3_AON through that clamp. That is below the always-on
+    rail's load whenever a motor wire can carry 12.6 V at all (the drivers only drive their outputs while the supervisor runs: 8.6 mA supervisor + gyro, monitor, pull-ups
+    = more than 10 mA, see REVIEW-control.md 4.3); with the supervisor asleep the drivers are asleep (1 uA) and no motor wire is at 12.6 V. The clamp holds the pin at about 3.7 V.
+    (The review says the always-on rail "always" draws more than 9 mA: it does not in sleep, but the argument above does not need it.)
+
+    Interface: power_aon (+3V3_AON, .lv = ground), sns_ref (+3V3_SNS, only the EN of the switch), motor_a, motor_b, enc_a_cn, enc_b_cn (at the
+    connector, with the pull-up; they leave this board through the seam connector to the series resistors and clamps on the CONTROL board).
+    Internal nodes for naming: enc_pwr (+3V3_ENC_x),
+    enc_sw (switch output, before the diode), fault (the switch's open-drain FAULT, active low; in main.ato the left port's goes with the
+    sensor-rail switch's on SW_FAULT to supervisor pin PC15, the right port's on ENC_R_FAULT to PD6, both pulled up inside the supervisor:
+    review fix 2026-12-05, it was left open).
+    """
+    power_aon = new ElectricPower
+    sns_ref = new Electrical
+    motor_a = new Electrical
+    motor_b = new Electrical
+    enc_a_cn = new Electrical
+    enc_b_cn = new Electrical
+    enc_pwr = new Electrical
+    enc_sw = new Electrical
+    fault = new Electrical
+
+    # J: JST SM06B-SRSS-TB(LF)(SN), LCSC C160405, 1 A per contact, 50 V, AWG 28 to 32 (supplier listing; JST eSH 1.0 A AC/DC (AWG 28) as read in REVIEW-control.md)
+    j = new JST_SM06B_SRSS_TB_LF__SN_package
+    j.1 ~ power_aon.lv
+    j.2 ~ enc_a_cn
+    j.3 ~ enc_b_cn
+    j.4 ~ enc_pwr
+    j.5 ~ motor_b
+    j.6 ~ motor_a
+    j.7 ~ power_aon.lv
+    j.8 ~ power_aon.lv
+
+    # Current-limited switch: pins as TPS2553 DBV (Table 5-1): 1 IN, 2 GND, 3 EN, 4 FAULT, 5 ILIM, 6 OUT. ILIM tied to IN: 75 mA typ limit (6.5; "additional low-ESR
+    # ceramic capacitance can be necessary from IN to GND in this configuration": cin_sw 1 uF).
+    u_sw = new Texas_Instruments_TPS2553DBVR_package
+    u_sw.IN ~ power_aon.hv
+    u_sw.GND ~ power_aon.lv
+    u_sw.EN ~ sns_ref
+    u_sw.ILIM ~ power_aon.hv
+    u_sw.OUT ~ enc_sw
+    u_sw._FAULT ~ fault              # open drain, active low (Table 5-1); VOL 180 mV at 1 mA, off leakage 1 uA max at 6.5 V (6.5 FAULT FLAG)
+    # cin_sw: Samsung CL10B105KA8NNNC, 1 uF +/-10 %, 25 V, X7R, 0603
+    cin_sw = new Samsung_Electro_Mechanics_CL10B105KA8NNNC_package
+    power_aon.hv ~ cin_sw.1; cin_sw.2 ~ power_aon.lv
+    # d_blk: Diodes DFLS130L-7, C110493, PowerDI123, 30 V 1 A Schottky: pad 1 = cathode (to the connector), pad 2 = anode (from the switch)
+    d_blk = new Diodes_Incorporated_DFLS130L_7_package
+    enc_sw ~ d_blk.2; d_blk.1 ~ enc_pwr
+
+    # Encoder supply decoupling at the connector. YAGEO CC0603KRX7R9BB104, C14663, 100 nF 50 V X7R
+    cenc = new YAGEO_CC0603KRX7R9BB104_package
+    enc_pwr ~ cenc.1; cenc.2 ~ power_aon.lv
+    # rpd_enc: 100 kohm to ground: holds +3V3_ENC_x (and so the pulled-up encoder lines) at 0 V while the switch is off, instead of a floating node
+    # (the switch has no output discharge). 33 uA while on. UNI-ROYAL 0603WAF1003T5E, C25803, 100 kohm +/-1 %
+    rpd_enc = new UNI_ROYAL_0603WAF1003T5E_package
+    enc_pwr ~ rpd_enc.1; rpd_enc.2 ~ power_aon.lv
+
+    # Pull-ups on the encoder channels: the output stage of the encoder is not stated on the specification sheet
+    # ("square wave AB phase"): UNVERIFIED. Hall-sensor encoder boards are commonly open-drain or push-pull; a 10 kohm pull-up
+    # to the encoder supply is needed for the first and harmless for the second (0.33 mA when the output is low).
+    # UNI-ROYAL 0603WAF1002T5E, C25804, 0603, 10 kohm +/-1 %. The pull-up goes to the rail that powers the encoder (+3V3_ENC_x), so with
+    # the encoder supply off the channels sit at 0 V and nothing flows.
+    rpu_a = new UNI_ROYAL_0603WAF1002T5E_package
+    enc_pwr ~ rpu_a.1; rpu_a.2 ~ enc_a_cn
+    rpu_b = new UNI_ROYAL_0603WAF1002T5E_package
+    enc_pwr ~ rpu_b.1; rpu_b.2 ~ enc_b_cn
+
+    # The 1 kohm series resistors and the BAT54S clamps that follow enc_a_cn / enc_b_cn on the old single board are on the CONTROL board
+    # (pcb/control/encoder_clamps.ato), at the supervisor pins they protect; the seam connector carries enc_a_cn / enc_b_cn.
+
+
+module MotorDrive:
+    """
+    Motor drive block (DRIVES board): bulk capacitance, three DRV8231A, two 6-pin drive-motor connectors, one 2-pin brush connector.
+    The motor fuse is on the POWER board; the encoder lines' series resistors and clamps are on the CONTROL board.
+
+    Interface:
+      power_sys   GND (lv) only (the hv side is unused here: VSYS stays on the POWER board)
+      vmot        VMOT, fused on the POWER board, arriving through the seam connector J22
+      power_sns   +3V3_SNS: only enables the two encoder-supply switches (their EN pins), so the encoders are off with the sensor rail
+      power_3v3   +3V3_AON: input of the two encoder-supply switches (and ground of the reference divider)
+      vref_en     top of the current-regulation reference divider: a supervisor output (PA8, MOT_VREF_EN), high only while a motor may run
+      mot_l_in1, mot_l_in2, mot_r_in1, mot_r_in2, mot_b_in1, mot_b_in2   logic inputs (100 kohm pull-down each)
+      mot_l_isns, mot_r_isns, mot_b_isns                                 analogue outputs, 2.25 V per ampere, 1.59 kHz low-pass
+      port_l.enc_a_cn, port_l.enc_b_cn, port_r.enc_a_cn, port_r.enc_b_cn   encoder channels at the connectors, 10 kohm pull-up (to the seam)
+    Internal nets for naming from main.ato: vref, mot_l_a, mot_l_b, mot_r_a, mot_r_b, mot_b_a, mot_b_b,
+      ch_l.ipropi, ch_r.ipropi, ch_b.ipropi, port_l.enc_a_cn, port_l.enc_b_cn, port_r.enc_a_cn, port_r.enc_b_cn,
+      port_l.enc_pwr, port_r.enc_pwr (+3V3_ENC_L / _R), port_l.enc_sw, port_r.enc_sw, port_l.fault, port_r.fault.
+    """
+    power_sys = new ElectricPower
+    power_sns = new ElectricPower
+    power_3v3 = new ElectricPower
+    power_sys.lv ~ power_sns.lv
+    power_sys.lv ~ power_3v3.lv
+
+    vmot = new Electrical
+    vref = new Electrical
+    vref_en = new Electrical
+    mot_l_a = new Electrical
+    mot_l_b = new Electrical
+    mot_r_a = new Electrical
+    mot_r_b = new Electrical
+    mot_b_a = new Electrical
+    mot_b_b = new Electrical
+    mot_l_in1 = new Electrical
+    mot_l_in2 = new Electrical
+    mot_r_in1 = new Electrical
+    mot_r_in2 = new Electrical
+    mot_b_in1 = new Electrical
+    mot_b_in2 = new Electrical
+    mot_l_isns = new Electrical
+    mot_r_isns = new Electrical
+    mot_b_isns = new Electrical
+
+    # ---- Motor fuse: on the POWER board (pcb/power/power_feeds.ato, MotorFuse, address mot.f1); VMOT arrives through J22 already fused ----
+
+    # ---- Reference for the current regulation, DS 7.4.2.2 Equation 3: ITRIP x AIPROPI = VVREF / RIPROPI ----
+    # Changed from 4.7 k (ITRIP 1.0 A, never reached in a stall: N20 stall 0.75 A, 0.79..0.87 A at 12.6 V cold) to 15 k, so that the
+    # hardware limit acts DURING A STALL AND AT START-UP, and keeps the JST SH contacts (1.0 A) at about 60 %.
+    # VVREF = 3.296 V x 10 k / (15 k + 10 k) = 1.318 V (inside the 0 to 3.6 V of Table 6.3).
+    # ITRIP = VVREF / (RIPROPI x AIPROPI) = 1.318 V / (1.5 kohm x 1500 uA/A) = 0.586 A (Equation 3; check: the DS example 3.3 V, 1375 ohm
+    #   gives 1.6 A by the same formula).
+    # Range: rail 3.296 V +/-2 % (TPS62933 VFB +/-1.5 %, 0.1 % / 1 % divider), three 1 % resistors, and the current-mirror error AERR:
+    #   the DS gives +/-6 % at 1 A only (Table 6.5); Figure 6-9 at 0.6 A shows about +7 % / -5.5 % (6 sigma curves, read by eye, UNVERIFIED).
+    #   A positive error trips earlier. Result: 0.52 A minimum, 0.65 A maximum (0.586 A nominal). Wheel motors at normal running current
+    #   (well below the 0.75 A stall) are unaffected; starting torque is limited to about 70 % of stall torque.
+    # New reading: unchanged 2.25 V per ampere (RIPROPI is still 1.5 k), full scale at 3.3 V = 1.47 A; reading at the limit = 1.32 V.
+    # Divider current 3.3 V / 25 k = 132 uA. Source impedance 15 k || 10 k = 6 kohm, 100 nF at each VREF pin.
+    # Review fix 2026-12-05: the divider's top is fed from supervisor pin PA8 (net MOT_VREF_EN, supervisor.ato), not from +3V3_AON, so its
+    #   132 uA flows only while firmware drives the pin high (motors in use); it was an always-on drain. PA8 is a plain I/O (FT_fcs, DS13560
+    #   Table 12 pin 36), not touched by the ROM bootloader (AN2606 Table 112). Pin low, floating (reset: analog input, Table 11 note) or
+    #   pulled down by its UCPD dead-battery resistor (Table 12 note 4): VREF = 0 V, ITRIP = 0 (Eq. 3), the bridges deliver no current,
+    #   so a motor cannot run without the pin: fail safe. FIRMWARE: drive PA8 high before driving a motor, wait 5 x 6 kohm x 100 nF x 3
+    #   (the three VREF capacitors) = about 9 ms for VREF to settle, and drive it low when all three motors are off.
+    #   Pin drop: VOH >= VDD - 0.4 V at 2 mA for FT_c pins (DS Table 57); at 0.13 mA that is at most about 26 mV (0.8 % of 3.3 V,
+    #   linear estimate), so ITRIP sits at most 0.8 % lower than computed above (0.516 A minimum).
+    # rvr_t: UNI-ROYAL 0603WAF1502T5E, C22809, 15 kohm +/-1 %;  rvr_b: UNI-ROYAL 0603WAF1002T5E, C25804, 10 kohm +/-1 %
+    rvr_t = new UNI_ROYAL_0603WAF1502T5E_package
+    rvr_b = new UNI_ROYAL_0603WAF1002T5E_package
+    vref_en ~ rvr_t.1; rvr_t.2 ~ vref
+    vref ~ rvr_b.1; rvr_b.2 ~ power_3v3.lv
+
+    # ---- The three drivers ----
+    ch_l = new MotorChannel
+    ch_r = new MotorChannel
+    ch_b = new MotorChannel
+    vmot ~ ch_l.vm; vmot ~ ch_r.vm; vmot ~ ch_b.vm
+    power_sys.lv ~ ch_l.gnd; power_sys.lv ~ ch_r.gnd; power_sys.lv ~ ch_b.gnd
+    vref ~ ch_l.vref; vref ~ ch_r.vref; vref ~ ch_b.vref
+    mot_l_in1 ~ ch_l.in1; mot_l_in2 ~ ch_l.in2
+    mot_r_in1 ~ ch_r.in1; mot_r_in2 ~ ch_r.in2
+    mot_b_in1 ~ ch_b.in1; mot_b_in2 ~ ch_b.in2
+    mot_l_a ~ ch_l.out1; mot_l_b ~ ch_l.out2
+    mot_r_a ~ ch_r.out1; mot_r_b ~ ch_r.out2
+    mot_b_a ~ ch_b.out1; mot_b_b ~ ch_b.out2
+    mot_l_isns ~ ch_l.isns
+    mot_r_isns ~ ch_r.isns
+    mot_b_isns ~ ch_b.isns
+
+    # ---- Drive-motor connectors ----
+    port_l = new DriveMotorPort
+    port_r = new DriveMotorPort
+    power_3v3 ~ port_l.power_aon
+    power_3v3 ~ port_r.power_aon
+    power_sns.hv ~ port_l.sns_ref
+    power_sns.hv ~ port_r.sns_ref
+    mot_l_a ~ port_l.motor_a; mot_l_b ~ port_l.motor_b
+    mot_r_a ~ port_r.motor_a; mot_r_b ~ port_r.motor_b
+
+    # ---- Brush-motor connector ----
+    # JST S2B-PH-K-S(LF)(SN), LCSC C173752, PH 2.0 mm, side entry, 2 A per contact (supplier listing; JST datasheet not read: UNVERIFIED),
+    # against 0.65 A at most in regulation (0.75 A stall): margin 3.
+    # Pin 1 = OUT1 (MOT_B_A), pin 2 = OUT2 (MOT_B_B). No encoder.
+    j_brush = new JST_S2B_PH_K_S_LF__SN_package
+    j_brush.1 ~ mot_b_a
+    j_brush.2 ~ mot_b_b

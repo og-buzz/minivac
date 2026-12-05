@@ -1,0 +1,24 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component JST_BM07B_SRSS_TB_LF__SN_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C160393", date="2026-12-03T16:40:14.697341+00:00", checksum="86d6e197b104460824c2f38b2c77b26cea87564f79e17281c4d14982dc1be0ad">
+
+    trait is_atomic_part<manufacturer="JST", partnumber="BM07B-SRSS-TB(LF)(SN)", footprint="CONN-SMD_7P-P1.00_BM07B-SRSS-TB.kicad_mod", symbol="BM07B-SRSS-TB(LF)(SN).kicad_sym", model="CONN-SMD_SR1.00-LS-7P.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C160393", manufacturer="JST", partno="BM07B-SRSS-TB(LF)(SN)">
+    trait has_designator_prefix<prefix="J">
+
+    # pins
+    pin 1
+    pin 2
+    pin 3
+    pin 4
+    pin 5
+    pin 6
+    pin 7
+    pin 8
+    pin 9

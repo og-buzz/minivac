@@ -1,0 +1,369 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import ElectricLogic
+import Electrical
+import I2C
+
+# Supervisor: ST STM32G0B1RET6 (Cortex-M0+, 512 KB flash, 144 KB RAM, LQFP64 10 x 10 mm, -40..85 C), 3.3 V from +3V3_AON.
+#
+# Sources
+#   DS  = ST STM32G0B1xB/xC/xE data sheet DS13560 Rev 6, https://www.st.com/resource/en/datasheet/stm32g0b1re.pdf
+#   RM  = ST RM0444 Rev 6 (STM32G0x1 reference manual), https://www.st.com/resource/en/reference_manual/rm0444-stm32g0x1-advanced-armbased-32bit-mcus-stmicroelectronics.pdf
+#   AN  = ST AN2606 Rev 71 (system memory boot mode), https://www.st.com/resource/en/application_note/an2606-stm32-microcontroller-system-memory-boot-mode-stmicroelectronics.pdf
+#   AO  = Alpha & Omega AO3400A data sheet Rev 3.1 (July 2023), https://www.aosmd.com/res/data_sheets/AO3400A.pdf
+#   Part numbers, supplier numbers and values of every part: see the comment on its line. Pins of a two-pin part are `.1` and `.2`.
+#
+# Interface (nets are named from main.ato, none here)
+#   power_3v3   +3V3_AON (hv) and GND (lv)
+#   i2c         SDA, SCL (main bus; the pull-ups are in main.ato)
+#   chg_int_n, chg_stat, mon_alert   inputs, open-drain sources with pull-ups to +3V3_AON elsewhere
+#   chg_ce      output; the net has its own 100 k pull-down (charger.ato): charging allowed when this pin floats
+#   chg_qon     the charger's QON line: read through D_QON, pulled low through Q_QON, never connected to a pin (see below)
+#   vis_en      output, push-pull when driven; the net has its own pull-down
+#   cc1_sns, cc2_sns   analogue inputs (47 k source from the charge input: R44/R45), 47 nF at the pin
+#   one Electrical per other net of SPEC.md "Nets of the control side" that belongs to the supervisor (names in the list below)
+#   vsys_sns    PA6, ADC_IN6: battery voltage, from the divider in main.ato (VSYS_SNS), 100 nF there
+#   mot_vref_en PA8 (pin 36), output: top of the motor drivers' VREF divider (MOT_VREF_EN, motor_drive.ato); high only while a motor may run
+#   sw_fault    PC15 (pin 5), input with the internal pull-up: the FAULT outputs (open drain) of the sensor-rail switch and the left encoder-supply
+#               switch, wired together (SW_FAULT)
+#   enc_r_fault PD6 (pin 56), input with the internal pull-up: the FAULT output (open drain) of the right encoder-supply switch (ENC_R_FAULT)
+#   nc_*        the 7 spare pins, each on a node of its own (name them from main.ato, nothing else is on them)
+# Internal nodes to name from outside: qon_rd, qon_pull, buzz_pz, led_a
+#
+# ======================================================================================================================
+# WHY THIS PART (details in the report): G0B1RET6 is the lowest-current part of those compared that has the timers, the pins and the
+# stock. DS Table 28 Run 8.6 mA typ at 64 MHz (2.3 mA at 16 MHz), DS Table 30 Sleep 1.9 mA at 64 MHz, DS Table 32 Stop 1 3.3 uA typ /
+# 14.6 uA max (3 V, 25 C, RTC off), DS Table 33 Standby 0.5 uA typ with the IWDG running. Independent watchdog on its own 32 kHz RC (DS 3.18.5,
+# can be forced on by option bit IWDG_SW = 0, RM 3.7.8); brown-out reset BOR levels 2.0..2.8 V falling (DS Table 26, RM 3.7.8); HSI16 within
+# +-1 % over 0..85 C and 15.88..16.08 MHz at 30 C (DS Table 44): no crystal is needed for 115200 baud or the fan timing.
+#
+# POWER (DS 5.1.6 Figure 15 "Power supply scheme", DS 3.7.1): the 64-pin package has ONE VDD/VDDA pin (8) and ONE VSS/VSSA pin (9),
+# a VBAT pin (6) and a VREF+ pin (7); VDDIO2 is internally tied to VDD on this package (DS 3.7.1). Figure 15: VDD/VDDA 100 nF + 4.7 uF, as close
+# as possible to the pins, "or below the pins on the underside of the PCB" (Caution under the figure). VDDA is the same pin as VDD, so there is no
+# separate analogue-supply filter (no ferrite): the scheme for this package is the two capacitors. VREF+ (VREFBUF off): DS 3.7.1 "when VDDA >= 2 V,
+# VREF+ must be between 2 V and VDDA", so it is tied to VDD; Figure 15 shows 100 nF on VREF+ (the 1 uF there is only for VREFBUF use).
+# VBAT (RTC not used): tied to VDD (DS 3.7.1: VBAT 1.55..3.6 V). VDD limits DS Table 24: 1.7..3.6 V; +3V3_AON is 3.3 V +-2 %.
+#
+# RESET (DS 5.3.15 Table 60, Figure 27): NRST has an internal pull-up (25..55 kohm); the recommended external part is 0.1 uF to GND placed as
+# close as possible; no external pull-up. A reset button is two pads (tp_nrst, tp_nrst_gnd) shorted by tweezers; the Tag-Connect pin 3 is NRST.
+#
+# BOOT (RM 2.5 Table 8, RM 3.7.8 Table 17 "Organization of option bytes", AN Table 112 and 50.2): BOOT0 is the same pin as SWCLK (PA14, DS Table 12 pin 46).
+# Factory option bytes (RM Table 17 "Factory value" row): nBOOT_SEL = 1, nBOOT0 = 1, nBOOT1 = 1, so the BOOT0 PIN IS IGNORED and the part boots
+# from main flash (RM Table 8 row nBOOT_SEL = 1, nBOOT0 = 1). BUT a blank flash makes the EMPTY flag boot the system bootloader (RM 2.5.4, AN Pattern 11);
+# the bootloader drives pins (AN Table 112): push-pull outputs PA9, PA2, PC10, PD1 (idle high), PA6 and PB14 (set to 3.3 V once SPI DMA is armed), and pull-ups/
+# pull-downs on PA10, PA3, PC11, PD0, PA7, PA5, PA4, PB15, PB13, PB12, open-drain with pull-up on PB6, PB7, PB10, PB11 and USB pins PA11, PA12.
+# THEREFORE no motor input, fan throttle, power-switch or charger-enable line is on any of those pins (pin table in the report): in reset, blank or
+# programmed-but-not-yet-running the pins that carry them are high-impedance analogue inputs (DS Table 11 note: "Upon reset, all I/Os are set as analog inputs").
+# Reset state of the debug pins (DS Table 12 note 6): PA13 SWDIO pull-up, PA14 SWCLK pull-down, both internal. R_SWCLK adds 100 k to GND on SWCLK so
+# that BOOT0 reads low even if the option bits are ever changed to take the pin (nBOOT_SEL = 0); a debugger drives the pin and overrides it.
+# Option bytes to program at manufacture (RM 3.7.8): BOR_EN = 1 with BORF_LEV = 11 (falling 2.8 V) and BORR_LEV = 11 (rising 2.9 V), IWDG_SW = 0 (hardware
+# watchdog from reset), WWDG_SW left at 1. Factory value of BOR_EN is 0 (BOR off): it must be set.
+#
+# CHG_QON (the line idles at 3.2..3.8 V from the charger's own 200 k pull-up, DS of BQ25798 Table 6.5; low < 0.4 V = VIL_QON): no MCU pin is ever on it.
+#  * Why: DS Table 21 gives an FT pin VIN max = VDD + 4.0 V (4.0 V with VDD = 0) and Table 22 note 3 says positive injection is "not possible" on FT pins
+#    (no diode to VDD), BUT no leakage or behaviour is specified for VDD = 0 V: Table 55 gives the input leakage only for VDDIOx supplied (+-70 nA
+#    up to VDDIOx, 600 nA from VDDIOx to VDDIOx + 1 V on FT pins). Table 24 gives VIN max Min(VDD + 3.6, 5.5) = 3.6 V for VDD = 0, below the line's 3.8 V.
+#    So the data sheet does not guarantee "no load when unpowered". The structure below does, with parts whose limits are in their data sheets.
+#  * Pull low: Q_QON AO3400A (low-side N-FET, drain on CHG_QON, source GND, gate = qon_pull = pin PC5). R_QON_G 100 k holds the gate at GND, so the FET is off when the
+#    pin is high-impedance (reset, blank, unpowered). Off leakage: AO IDSS 1 uA max at VDS 30 V, 25 C (5 uA at 55 C) (AO page 2); at 3.8 V it is lower.
+#    1 uA x 200 k = 0.2 V, QON stays far above VIH 1.3 V. On: RDS(on) < 48 mohm at VGS 2.5 V, so the line goes to ~0 V (< VIL 0.4 V). Gate drive 3.3 V > VGS(th) max 1.45 V.
+#  * Read: D_QON 1N4148WS, anode = qon_rd (pin PC13), cathode = CHG_QON. R_QON_PU 470 k from +3V3_AON to qon_rd. Line high: diode reverse biased, pin sits at
+#    3.3 V (high). Button down or Q_QON on: diode conducts from the pull-up, pin = Vf + ~0 V = about 0.35..0.5 V at 7 uA, below VIL max 0.3 x VDD = 0.99 V (DS Table 55).
+#    Unpowered MCU (VDD = 0 and the pull-up rail at 0): the diode is reverse biased by the line (3.2..3.8 V), the only load is the diode leakage
+#    (1N4148WS IR is a micro-ampere class figure at 75 V; UNVERIFIED at 3.8 V: check the Diodes Inc. data sheet value and bench-measure), no clamp is possible.
+#    PC13 is also WKUP2 (DS Table 12), so a button press wakes the part from Standby as well as Stop (EXTI13).
+#
+# SOUNDER: piezo sounder, Murata PKLCS1212E4001-R1 (12 x 12 x 3.0 mm max, 2 terminals, no polarity stated), Murata specification JGB40-1584B (issued 2021-05-21,
+# document read in full): sound pressure 75 dB min at 10 cm for a +-1.5 Vo-p, 4 kHz square wave (section 5-1, 6-1; DigiKey lists 84 dB typ); maximum input +-12.5 Vo-p
+# (4-1); -20..+70 C (4-2); the document gives no capacitance and no resonant frequency beyond the 4 kHz test frequency (the part number's "4001" and the listings
+# say 4 kHz). Section 12-3: NEVER apply DC voltage; section 12-4: when driven from an IC, put 1 k to 2 k in series with the sounder (Fig. A) for stable sounding and to
+# protect the IC. Driven directly from BUZZ (TIM14_CH1, PC12, AF2) through R_BUZ 1 k, 3.3 V square wave 3.3 Vo-p (more than twice the test level, so louder than the
+# 75 dB minimum), 4 kHz, 50 %. No transistor, no flyback diode, no reservoir capacitor (the earlier MLT-8530 magnetic sounder, whose pinout could not be established,
+# and its Q_BUZ, D_FLY, 10 uF and gate resistor are gone). Average pin current: a capacitive load of C = 10..30 nF (UNVERIFIED, typical of 12 mm piezo elements)
+# charged through 1 k at 4 kHz: about 2 x C x 3.3 V x 4 kHz = 0.3..0.8 mA, peak 3.3 mA: no problem for the pin. BUZZ must go LOW (not high) when the sounder is silent
+# (section 12-3: no DC): the pin is high-impedance in reset, which leaves the element floating with no DC across it. A shock can make the element generate
+# a voltage (section 12-2): the 1 k and the pin's protection limit it.
+#
+# STATUS LIGHT: LED_STAT sinks: +3V3_AON - R_LED 1 k - red LED (Hubei KENTO KT-0603R, C2286: 1.8..2.4 V, 20 mA max, 615..630 nm per the part search line; its data
+# sheet could not be fetched: UNVERIFIED) - pin PB14. About (3.3 - 2.1 - 0.1) / 1 k = 1.1 mA. Lit when the pin is LOW; off in reset and when the bootloader
+# drives PB14 high.
+#
+# DEBUG: Tag-Connect TC2030-IDC-NL footprint (no part, no connector height, 6 pads). Pin order used (Tag-Connect's ARM SWD cable): 1 VTref = +3V3_AON, 2 SWDIO,
+# 3 NRST, 4 SWCLK, 5 GND, 6 SWO (not connected: the Cortex-M0+ has no SWO). UNVERIFIED: this pin order is from memory of Tag-Connect's documentation; compare with the
+# cable before first use. DBG_TX / DBG_RX are USART1 (PA9 / PA10, AF1) on two test pads, with one GND pad. These are the pins of the ROM bootloader's USART1
+# (AN2606 Rev 71 Table 112: PA10 RX and PA9 TX, alternate push-pull with pull-up, 8 bits, even parity, 1 stop bit), so the same pads reflash a blank part or a
+# part that jumped to the bootloader, without SWD. PA9 and PA10 are the "UCPD1_DBCC1 / DBCC2" dead-battery pins (DS Table 12, FT_fds): the datasheet's note 4 says
+# a pull-down may appear at reset on PA8 and PB15 (the UCPD CC pins) depending on the level on PA9 / PA10, and RM0444 7.3.16 says to strobe the SYSCFG strobe bits to
+# remove it. PB15 is spare here (nothing connected), so that pull-down touches nothing there; on PA8 (MOT_VREF_EN since 2026-12-05) it only holds the motor
+# reference divider low, which is the safe state (VREF = 0 V, no motor current); PA9 / PA10 themselves have no pull-down (they are inputs of
+# the dead-battery logic); the only cost is the higher leakage of FT_d pins (Table 55: 4.5 uA max against 70 nA on the other pins), irrelevant on a serial line.
+# Firmware: strobe UCPD1_STROBE (SYSCFG_CFGR1 bit 9) early, as RM0444 asks, before driving PA8 (MOT_VREF_EN) high. PD6 (an old USART2 pin) carries ENC_R_FAULT since 2026-12-05; PD5 (the other) carries MUX_RST since layout stage 6.
+#
+# BATTERY VOLTAGE: PA6 (ADC_IN6, FT_ea, DS Table 12) reads VSYS through the divider in main.ato (1.0 M / 270 k, 100 nF at the pin): see there. In the ROM bootloader
+# PA6 is SPI1_MISO push-pull (AN2606 Table 112): 3.3 V into 270 k is 12 uA, harmless.
+
+from "parts/STMicroelectronics_STM32G0B1RET6/STMicroelectronics_STM32G0B1RET6.ato" import STMicroelectronics_STM32G0B1RET6_package
+from "parts/Alpha___Omega_Semicon_AO3400A/Alpha___Omega_Semicon_AO3400A.ato" import Alpha___Omega_Semicon_AO3400A_package
+from "parts/Murata_Electronics_PKLCS1212E4001_R1/Murata_Electronics_PKLCS1212E4001_R1.ato" import Murata_Electronics_PKLCS1212E4001_R1_package
+from "parts/Hubei_KENTO_Elec_KT_0603R/Hubei_KENTO_Elec_KT_0603R.ato" import Hubei_KENTO_Elec_KT_0603R_package
+from "parts/Diodes_Incorporated_1N4148WS_7_F/Diodes_Incorporated_1N4148WS_7_F.ato" import Diodes_Incorporated_1N4148WS_7_F_package
+from "parts/Samsung_Electro_Mechanics_CL05B104KB54PNC/Samsung_Electro_Mechanics_CL05B104KB54PNC.ato" import Samsung_Electro_Mechanics_CL05B104KB54PNC_package
+from "parts/Samsung_Electro_Mechanics_CL10A475KO8NNNC/Samsung_Electro_Mechanics_CL10A475KO8NNNC.ato" import Samsung_Electro_Mechanics_CL10A475KO8NNNC_package
+from "parts/YAGEO_CC0402KRX7R9BB473/YAGEO_CC0402KRX7R9BB473.ato" import YAGEO_CC0402KRX7R9BB473_package
+from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
+from "parts/UNI_ROYAL_0603WAF4703T5E/UNI_ROYAL_0603WAF4703T5E.ato" import UNI_ROYAL_0603WAF4703T5E_package
+from "parts/UNI_ROYAL_0603WAF1001T5E/UNI_ROYAL_0603WAF1001T5E.ato" import UNI_ROYAL_0603WAF1001T5E_package
+from "parts/parts.ato" import TestPointPad
+from "parts/supervisor_parts.ato" import TagConnectTC2030
+
+module Supervisor:
+    """
+    Supervisor microcontroller block: STM32G0B1RET6 with its decoupling, reset, boot and debug parts, the CHG_QON
+    read/pull-low circuit, the status light and the sounder. See the comments at the top of the file and the pin table
+    in the report (pin, name, net, alternate function, reset state, 5 V tolerance).
+    """
+    power_3v3 = new ElectricPower
+    i2c = new I2C
+    i2c.scl.reference ~ power_3v3       # one shared reference; pull-ups are in main.ato
+    assert power_3v3.voltage within 3.2V to 3.4V     # DS Table 24: VDD 1.7..3.6 V
+
+    # inputs that already exist in main.ato (ElectricLogic like the other modules)
+    chg_int_n = new ElectricLogic
+    chg_stat = new ElectricLogic
+    mon_alert = new ElectricLogic
+    chg_ce = new ElectricLogic
+    chg_qon = new ElectricLogic
+    vis_en = new ElectricLogic
+    chg_int_n.reference ~ power_3v3
+    chg_stat.reference ~ power_3v3
+    mon_alert.reference ~ power_3v3
+    chg_ce.reference ~ power_3v3
+    chg_qon.reference ~ power_3v3
+    vis_en.reference ~ power_3v3
+
+    # nets of the control side, one line each
+    cc1_sns = new Electrical
+    cc2_sns = new Electrical
+    mot_l_in1 = new Electrical
+    mot_l_in2 = new Electrical
+    mot_r_in1 = new Electrical
+    mot_r_in2 = new Electrical
+    mot_b_in1 = new Electrical
+    mot_b_in2 = new Electrical
+    mot_l_isns = new Electrical
+    mot_r_isns = new Electrical
+    mot_b_isns = new Electrical
+    enc_l_a = new Electrical
+    enc_l_b = new Electrical
+    enc_r_a = new Electrical
+    enc_r_b = new Electrical
+    fan_thr = new Electrical
+    fan_tlm = new Electrical
+    mux_rst = new Electrical
+    tof_int = new Electrical
+    tof_lpn = new Electrical
+    spi_sck = new Electrical
+    spi_mosi = new Electrical
+    spi_miso = new Electrical
+    imu_cs = new Electrical
+    imu_int = new Electrical
+    flow_cs = new Electrical
+    flow_int = new Electrical
+    bump_l = new Electrical
+    bump_r = new Electrical
+    vis_tx = new Electrical
+    vis_rx = new Electrical
+    sns_en = new Electrical
+    cam_led = new Electrical
+    led_stat = new Electrical
+    buzz = new Electrical               # PC12, to the sounder through R_BUZ (nothing else on it)
+    vsys_sns = new Electrical           # PA6, ADC_IN6: divider from VSYS (main.ato)
+    swdio = new Electrical
+    swclk = new Electrical
+    nrst = new Electrical
+    dbg_tx = new Electrical
+    dbg_rx = new Electrical
+    # review fixes 2026-12-05 (three of the spare pins)
+    mot_vref_en = new Electrical        # PA8, output: feeds the 15 k / 10 k VREF divider (132 uA while high)
+    sw_fault = new Electrical           # PC15, input with pull-up: FAULT of the sensor-rail switch and of the left encoder-supply switch
+    enc_r_fault = new Electrical        # PD6, input with pull-up: FAULT of the right encoder-supply switch
+
+    # internal nodes (named from main.ato)
+    qon_rd = new Electrical             # PC13, anode of D_QON, 470 k to +3V3_AON
+    qon_pull = new Electrical           # PC5, gate of Q_QON
+    buzz_pz = new Electrical            # between R_BUZ and the piezo sounder
+    led_a = new Electrical              # between R_LED and the LED anode
+
+    # spare pins, each alone on a node (DS 5.3.14: floating inputs should be analog or driven; reset state is analog input, firmware keeps it)
+    nc_pa2 = new Electrical
+    nc_pb13 = new Electrical
+    nc_pb15 = new Electrical
+    nc_pd0 = new Electrical
+    nc_pd1 = new Electrical
+    nc_pd2 = new Electrical
+    nc_pd3 = new Electrical
+
+    gnd = new Electrical
+    vdd = new Electrical
+    gnd ~ power_3v3.lv
+    vdd ~ power_3v3.hv
+
+    # ---------------------------------------------------------------- the microcontroller
+    # U1 STMicroelectronics STM32G0B1RET6, C2829307, LQFP-64 10 x 10 mm P0.5 (stock KiCad footprint Package_QFP:LQFP-64_10x10mm_P0.5mm, ST DS Table 90 body 10 x 10, pitch 0.5)
+    u1 = new STMicroelectronics_STM32G0B1RET6_package
+
+    # supply (DS Table 12 pins 6, 7, 8, 9; Figure 15)
+    u1.VDD_VDDA ~ vdd               # pin 8
+    u1.VSS_VSSA ~ gnd               # pin 9
+    u1.VBAT ~ vdd                   # pin 6, RTC not used (DS 3.7.1)
+    u1.VREFpos ~ vdd                # pin 7, VREFBUF off (DS 3.7.1)
+    # decoupling, DS Figure 15
+    c_vdd_a = new Samsung_Electro_Mechanics_CL05B104KB54PNC_package     # 100 nF X7R 50 V (part number code, UNVERIFIED rating), 0402, C307331: VDD/VDDA to VSS at pins 8/9
+    c_vdd_b = new Samsung_Electro_Mechanics_CL10A475KO8NNNC_package     # 4.7 uF +-10 % 16 V, 0603, C19666: VDD/VDDA to VSS at pins 8/9 (X5R, derates under DC bias; 3.3 V on a 16 V part is mild)
+    c_vref = new Samsung_Electro_Mechanics_CL05B104KB54PNC_package      # 100 nF 0402, C307331: VREF+ to VSS (Figure 15)
+    vdd ~ c_vdd_a.1; c_vdd_a.2 ~ gnd
+    vdd ~ c_vdd_b.1; c_vdd_b.2 ~ gnd
+    vdd ~ c_vref.1; c_vref.2 ~ gnd
+
+    # reset and debug (DS Table 12 pins 12, 45, 46; Table 60; Figure 27)
+    u1.PF2_NRST ~ nrst
+    u1.PA13 ~ swdio                 # SWDIO, AF0, reset state: AF0 with internal pull-up (Table 12 note 6)
+    u1.PA14_BOOT0 ~ swclk           # SWCLK, AF0, reset state: AF0 with internal pull-down (note 6); also BOOT0 (see above)
+    c_nrst = new Samsung_Electro_Mechanics_CL05B104KB54PNC_package      # 100 nF 0402, C307331: NRST to GND, Figure 27 footnote 3
+    nrst ~ c_nrst.1; c_nrst.2 ~ gnd
+    r_swclk = new UNI_ROYAL_0603WAF1003T5E_package                      # 100 kohm 1 %, 0603, C25803: SWCLK/BOOT0 to GND
+    swclk ~ r_swclk.1; r_swclk.2 ~ gnd
+    tp_nrst = new TestPointPad          # reset button: short tp_nrst to tp_nrst_gnd
+    tp_nrst_gnd = new TestPointPad
+    nrst ~ tp_nrst.P
+    gnd ~ tp_nrst_gnd.P
+    j_dbg = new TagConnectTC2030
+    vdd ~ j_dbg.p1                      # VTref (sense only)
+    swdio ~ j_dbg.p2
+    nrst ~ j_dbg.p3
+    swclk ~ j_dbg.p4
+    gnd ~ j_dbg.p5
+    # j_dbg.p6 (SWO) not connected
+    tp_dbg_tx = new TestPointPad
+    tp_dbg_rx = new TestPointPad
+    tp_dbg_gnd = new TestPointPad
+    dbg_tx ~ tp_dbg_tx.P
+    dbg_rx ~ tp_dbg_rx.P
+    gnd ~ tp_dbg_gnd.P
+
+    # ---------------------------------------------------------------- the pin table (DS Table 12 pin names and numbers; AF = Tables 13..19)
+    # motors: TIM3 CH1..CH4 (L bridge CH1/CH2, R bridge CH3/CH4, one timer) and TIM15 CH1/CH2 (B bridge)
+    u1.PC6 ~ mot_l_in1              # pin 38, TIM3_CH1 AF1 (Table 17)
+    u1.PC7 ~ mot_l_in2              # pin 39, TIM3_CH2 AF1
+    u1.PB0 ~ mot_r_in1              # pin 27, TIM3_CH3 AF1 (Table 15)
+    u1.PB1 ~ mot_r_in2              # pin 28, TIM3_CH4 AF1
+    u1.PC1 ~ mot_b_in1              # pin 14, TIM15_CH1 AF2 (Table 17)
+    u1.PC2 ~ mot_b_in2              # pin 15, TIM15_CH2 AF2
+    # encoders: TIM1 (left) and TIM2 (right, 32-bit) in encoder mode on CH1/CH2 (RM 21.3.22, DS 3.18.2)
+    u1.PC8 ~ enc_l_a                # pin 48, TIM1_CH1 AF2
+    u1.PC9 ~ enc_l_b                # pin 49, TIM1_CH2 AF2
+    u1.PA15 ~ enc_r_a               # pin 47, TIM2_CH1_ETR AF2 (Table 13)
+    u1.PB3 ~ enc_r_b                # pin 57, TIM2_CH2 AF2 (Table 15)
+    # fan
+    u1.PB8 ~ fan_thr                # pin 62, TIM16_CH1 AF2 (Table 15); DMAMUX request 44 TIM16_CH1, 46 TIM16_UP (RM Table 55)
+    u1.PB9 ~ fan_tlm                # pin 63, TIM17_CH1 AF2 input capture; or USART3_RX AF4, USART6_RX AF8, TIM4_CH4 AF9 (Table 15/16)
+    # analogue (ADC_INx additional function, Table 12)
+    u1.PA0 ~ mot_l_isns             # pin 17, ADC_IN0, FT_a
+    u1.PA7 ~ mot_r_isns             # pin 24, ADC_IN7, FT_a
+    u1.PB11 ~ mot_b_isns            # pin 31, ADC_IN15, FT_fa
+    u1.PA1 ~ cc1_sns                # pin 18, ADC_IN1, FT_ea (switchable diode to VDD, Table 56)
+    u1.PB2 ~ cc2_sns                # pin 29, ADC_IN10, FT_ea
+    c_cc1 = new YAGEO_CC0402KRX7R9BB473_package         # 47 nF X7R 50 V +-10 %, 0402, C272875: CC1_SNS to GND (47 k source, DS Table 63 RAIN max 50 k: see report)
+    c_cc2 = new YAGEO_CC0402KRX7R9BB473_package         # same, CC2_SNS
+    cc1_sns ~ c_cc1.1; c_cc1.2 ~ gnd
+    cc2_sns ~ c_cc2.1; c_cc2.2 ~ gnd
+    # I2C1 (RM: I2C1 wakes from Stop on address match, DS Table 8)
+    u1.PB6 ~ i2c.scl.line           # pin 60, I2C1_SCL AF6 (Table 15), FT_fa
+    u1.PB7 ~ i2c.sda.line           # pin 61, I2C1_SDA AF6
+    u1.PD5 ~ mux_rst                # pin 55, GPIO out (on pin 33, PB13, until layout stage 6; the ROM bootloader does not use PD5,
+                                    # AN Table 112 as listed above, so in reset and in the bootloader the 470 k pull-down alone holds MUX_RST low)
+    u1.PA3 ~ tof_int                # pin 20, GPIO in, EXTI3
+    u1.PA11PA9 ~ tof_lpn            # pin 43 (PA11), GPIO out
+    # SPI1
+    u1.PA5 ~ spi_sck                # pin 22, SPI1_SCK AF0 (Table 13), TT_ea
+    u1.PB5 ~ spi_mosi               # pin 59, SPI1_MOSI AF0 (Table 15)
+    u1.PB4 ~ spi_miso               # pin 58, SPI1_MISO AF0
+    u1.PA12PA10 ~ imu_cs            # pin 44 (PA12), GPIO out
+    u1.PC10 ~ flow_cs               # pin 64, GPIO out (the bootloader drives it high = deselected)
+    u1.PA4 ~ imu_int                # pin 21, GPIO in, EXTI4, TT_a
+    u1.PC14_OSC32_IN ~ flow_int     # pin 4, GPIO in, EXTI14 (no 32 kHz crystal)
+    # bumpers
+    u1.PF0_OSC_IN ~ bump_l          # pin 10, GPIO in, EXTI0 (no HSE crystal)
+    u1.PF1_OSC_OUT ~ bump_r         # pin 11, GPIO in, EXTI1
+    # vision link: USART3 (wake from Stop, DS Table 9) and its enable, plus the other switches
+    u1.PD8 ~ vis_tx                 # pin 40, USART3_TX AF0 (Table 18)
+    u1.PD9 ~ vis_rx                 # pin 41, USART3_RX AF0
+    u1.PC0 ~ vis_en.line            # pin 13, GPIO out
+    u1.PC3 ~ sns_en                 # pin 16, GPIO out
+    u1.PD4 ~ cam_led                # pin 54, GPIO out
+    # charger and monitor
+    u1.PB10 ~ chg_int_n.line        # pin 30, GPIO in, EXTI10
+    u1.PC11 ~ chg_stat.line         # pin 1, GPIO in, EXTI11
+    u1.PB12 ~ mon_alert.line        # pin 32, GPIO in, EXTI12 (also TIM1_BKIN AF2, not used)
+    u1.PC4 ~ chg_ce.line            # pin 25, GPIO out
+    u1.PC13 ~ qon_rd                # pin 3, GPIO in, EXTI13 / WKUP2
+    # (review fixes 2026-12-05)
+    # PA8, pin 36, FT_fcs (DS Table 12): GPIO out, push-pull, high while a motor may run. Load 132 uA (25 k divider). Not driven by the ROM
+    #   bootloader (AN2606 Table 112). Reset: analog input, or the UCPD1 dead-battery pull-down (Table 12 note 4): the divider stays low.
+    u1.PA8 ~ mot_vref_en
+    # PC15, pin 5 (DS Table 12): GPIO in with the internal pull-up (RPU 25..55 kohm, Table 55), EXTI15 (line 15 is free). PC13..PC15 may
+    #   sink but not source current (Table 12 note 1): an input is fine. Two open-drain FAULT outputs on it (TPS2553: VOL 180 mV at
+    #   1 mA, off leakage 1 uA max each, SLVS841G 6.5): high level at least 3.3 V - 2 uA x 55 k = 3.19 V. Low = one switch in current
+    #   limit, thermal shutdown or reverse voltage (deglitched 7.5 ms for over-current, SLVS841G 8.3.3); firmware reads the rails to tell which.
+    u1.PC15_OSC32_OUT ~ sw_fault
+    # PD6, pin 56, FT (DS Table 12): GPIO in with the internal pull-up, EXTI6 (line 6 is free). Not touched by the ROM bootloader (AN2606
+    #   Table 112, as above). The right encoder-supply switch's FAULT alone (U16, at the board's right edge): its way to PC15 ran 14 mm on In3
+    #   under the charger's switch-node pour, and a way round displaced too many routes, so it has a pin of its own (NOTES.md, review fixes).
+    #   High level at least 3.3 V - 1 uA x 55 k = 3.25 V.
+    u1.PD6 ~ enc_r_fault
+    u1.PC5 ~ qon_pull               # pin 26, GPIO out
+    # people
+    u1.PB14 ~ led_stat              # pin 34, GPIO out (sink)
+    u1.PC12 ~ buzz                  # pin 2, TIM14_CH1 AF2 (Table 17)
+    # debug serial: USART1 (the ROM bootloader's USART1 pins, AN2606 Table 112), AF1 (Table 13 / 14)
+    u1.PA9 ~ dbg_tx                 # pin 37, USART1_TX AF1
+    u1.PA10 ~ dbg_rx                # pin 42, USART1_RX AF1
+    # battery voltage
+    u1.PA6 ~ vsys_sns               # pin 23, ADC_IN6, FT_ea
+    # spare
+    u1.PA2 ~ nc_pa2
+    u1.PB15 ~ nc_pb15
+    u1.PD0 ~ nc_pd0
+    u1.PD1 ~ nc_pd1
+    u1.PD2 ~ nc_pd2
+    u1.PD3 ~ nc_pd3
+    u1.PB13 ~ nc_pb13
+
+    # ---------------------------------------------------------------- CHG_QON circuit
+    q_qon = new Alpha___Omega_Semicon_AO3400A_package   # AO3400A, C20917, SOT-23 (stock KiCad footprint), 30 V, IDSS 1 uA max at 30 V, VGS(th) 0.65..1.45 V
+    r_qon_g = new UNI_ROYAL_0603WAF1003T5E_package      # 100 kohm 1 %, 0603, C25803: gate to GND
+    d_qon = new Diodes_Incorporated_1N4148WS_7_F_package    # 1N4148WS-7-F, C60580, SOD-323: anode qon_rd, cathode CHG_QON
+    r_qon_pu = new UNI_ROYAL_0603WAF4703T5E_package     # 470 kohm 1 %, 0603, C23178: qon_rd to +3V3_AON
+    chg_qon.line ~ q_qon.D
+    gnd ~ q_qon.S
+    qon_pull ~ q_qon.G
+    qon_pull ~ r_qon_g.1; r_qon_g.2 ~ gnd
+    qon_rd ~ d_qon.A
+    d_qon.C ~ chg_qon.line
+    vdd ~ r_qon_pu.1; r_qon_pu.2 ~ qon_rd
+
+    # ---------------------------------------------------------------- sounder
+    # Piezo sounder BZ1 (Murata PKLCS1212E4001-R1, LCSC C113159) driven from BUZZ through R_BUZ 1 kohm (Murata spec 12-4: 1 k to 2 k in series).
+    r_buz = new UNI_ROYAL_0603WAF1001T5E_package        # 1 kohm 1 %, 0603, C21190
+    bz1 = new Murata_Electronics_PKLCS1212E4001_R1_package    # footprint pads 1 / 2 at +-5.5 mm, 1.5 x 4.5 mm (Murata land pattern: 12.4 mm over, 10.0 mm between: compare before ordering)
+    buzz ~ r_buz.1; r_buz.2 ~ buzz_pz
+    buzz_pz ~ bz1.pos
+    bz1.neg ~ gnd
+
+    # ---------------------------------------------------------------- status light
+    r_led = new UNI_ROYAL_0603WAF1001T5E_package        # 1 kohm 1 %, 0603, C21190
+    led1 = new Hubei_KENTO_Elec_KT_0603R_package        # KT-0603R, C2286, red 0603 (UNVERIFIED data sheet)
+    vdd ~ r_led.1; r_led.2 ~ led_a
+    led_a ~ led1.A
+    led1.K ~ led_stat
