@@ -12,8 +12,8 @@ the shortest one, both layers together, is the narrowest section (co-area formul
 integral of |grad V| over the cells in a thin potential band). The first and last 10 % of the voltage drop are not
 counted: they lie inside the terminal pads and their thermal spokes. This replaces the earlier vertical cuts, which
 missed a diagonal neck between two pads (2.36 mm where the cuts said 5.30 mm). The check FAILS (exit status 1) if a net
-is narrower than its limit in LIMIT_MM. Accuracy: the raster step is 0.1 mm, so a figure is good to about 0.1 to 0.2 mm. PACK+ must reach 4.0 mm at 2 oz
-(8.0 mm in 1 oz terms); the other limits are set a little below what the board has, so that a later change cannot narrow them unnoticed.
+is narrower than its limit in LIMIT_MM. Accuracy: the raster step is 0.1 mm, so a figure is good to about 0.1 to 0.2 mm. PACK+ must reach 5.0 mm at 2 oz
+(10.0 mm in 1 oz terms; 5.02 mm measured on 2026-12-05, so the margin is the raster's 0.1 mm); the other limits are set a little below what the board has, so that a later change cannot narrow them unnoticed.
 The old vertical cuts (PATHS) are still printed for comparison.
 
 The vertical cuts: for each power net the copper is cut with straight lines across the current's way, every 0.05 mm
@@ -54,8 +54,8 @@ GRID = 0.1                    # mm
 END_SKIP = 0.10               # fraction of the voltage drop ignored at each end (inside the terminals)
 # net -> (terminal pads A, terminal pads B), as (reference, pad number or None for all pads of that reference)
 TERMINALS = {
-    "PACK+": ([("W2", None)], [("XF1", "1"), ("XF1", "4")]),
-    "OUT+": ([("XF1", "2"), ("XF1", "3")], [("W6", None)]),
+    "PACK+": ([("W2", None)], [("F1", "1")]),
+    "OUT+": ([("F1", "2")], [("W6", None)]),
     "OUT-": ([("Q1", "1")], [("W5", None)]),
     "PACK-": ([("R14", "1")], [("W1", None)]),
 }
@@ -63,15 +63,15 @@ TERMINALS = {
 # neck for the field method to find (its figure there is set by the terminals' edges), so they keep the straight cuts.
 # Smallest allowed narrowest section, mm, both layers together, 2 oz copper (= twice that in 1 oz copper). PACK+ is the
 # long one-neck path; the others are short bridges between parts' own terminals, so their limit is lower.
-LIMIT_MM = {"PACK+": 4.0, "OUT+": 2.0, "OUT-": 3.0, "PACK-": 2.0}
+LIMIT_MM = {"PACK+": 5.0, "OUT+": 7.0, "OUT-": 3.0, "PACK-": 2.0}
 LIMIT_CUT_MM = {"PROT_SNS_OUT": 3.0, "PROT_FET_MID": 5.0}   # straight-cut limits of the bridges
 
 # net -> (direction of the cuts, from, to, cross range); "x": vertical cut lines at x = from..to, spanning y in
 # the cross range; "y": horizontal cut lines. Coordinates in mm from the outline's corner. Each range runs
 # between the pads at the two ends of the stretch, so the pads themselves are not counted as a neck.
 PATHS = {
-    "PACK+": ("x", 3.75, 35.35, (0.0, 22.3)),         # B+ pad -> holder clip A (XF1 pads 1 and 4)
-    "OUT+": ("x", 45.65, 52.75, (0.0, 22.3)),         # holder clip B (XF1 pads 2 and 3) -> OUT+ pad
+    "PACK+": ("x", 3.75, 33.4, (0.0, 22.3)),          # B+ pad -> fuse pad 1 (F1)
+    "OUT+": ("x", 40.6, 52.75, (0.0, 22.3)),          # fuse pad 2 (F1) -> OUT+ pad
     "OUT-": ("x", 27.6, 52.75, (12.0, 22.3)),         # Q1 sources -> OUT- pad
     "PACK-": ("x", 3.75, 5.45, (17.6, 22.3)),         # B- pad -> sense resistor pad 1 (power ground only)
     "PROT_SNS_OUT": ("x", 12.95, 14.3, (16.0, 21.6)),  # sense resistor pad 2 -> Q2 sources

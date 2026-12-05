@@ -41,8 +41,6 @@ Pages: https://www.readymaderc.com/products/details/EMAX-ECO-II-2207-Brushless-M
 
 | Item | Qty | Price seen |
 |---|---|---|
-| Keystone 3549-2 fuse holder | 2 | not seen (page gave 403) |
-| 15 A mini blade fuses (for the pack board's holder check) | a few | not seen (page gave 403) |
 | Only if the bench build goes ahead: ST NUCLEO-G0B1RE | 1 | $20.13 (first check, bulk packaging) |
 | **Cart 3 sum of prices seen** | | **$0.00** (no price read today); with the Nucleo, $20.13 |
 
@@ -223,7 +221,7 @@ Not in the total: the optional Scorpion pair ($22.50), the Strix and Mepsking sp
 
 ### Controller and drivers
 
-Digi-Key and Mouser pages (the Nucleo, the Keystone 3549-2 fuse holder, the fuses) could not be read on the second check (403 and a bot wall). Every figure for those parts in this file is from the first check.
+Digi-Key and Mouser pages (the Nucleo, the fuses) could not be read on the second check (403 and a bot wall). Every figure for those parts in this file is from the first check.
 
 | Item | Exact product | Spec that matters | Qty | Source and URL | Price seen | Stock and notes |
 |---|---|---|---|---|---|---|
@@ -329,7 +327,7 @@ Missing from the total: the PAA5100JE (not seen; the SparkFun alternative is lis
 Two notes added after the list was researched:
 
 - **The charger evaluation module can be left out.** No small board carries the BQ25798, and TI's module is $199.20. For the first charge and discharge tests the bench supply of Step 1 does the same job: set 12.6 V and a 1.0 A current limit and charge the pack through its protector, in the bag, attended. The charger chip is then first tried on the main board. Without the module the base total of this step is $58.76.
-- **The pack board now takes a 15 A MINI blade fuse** (Littelfuse 0297015.WXNV or any 15 A mini blade fuse), not the larger ATO size listed below. For the stopgap harness, mini fuses in an inline mini-blade holder keep the spares common with the pack board. No product was looked up for that holder.
+- **The pack board has a soldered 15 A surface-mount fuse again** (Littelfuse 0451015.MRL, machine-fitted by JLCPCB, 2026-12-05); it no longer takes a blade fuse. The stopgap harness below still uses its own ATO blade fuse and inline holder; the spares are not common with the pack board.
 
 ### Cells and joining
 
@@ -413,7 +411,7 @@ Lead-time warnings from the pages: Nucleo G0B1RE 99 weeks (377 in stock now), BQ
 
 ## Pages that would not load or showed no price
 
-- 403: Digi-Key and Mouser (second check: the Keystone 3549-2, fuses and Nucleo; first-check figures kept), 18650BatteryStore (curl; the fetch tool got 429), Zoro (all pages), B&H, Dwyer/DwyerOmega, Kele, GetFPV, Hobbyking, Microcenter, K&J Magnetics, Accu-Components, Bolt Depot, Hisco (blank), Newegg, Illumn, Powerwerx.
+- 403: Digi-Key and Mouser (second check: fuses and Nucleo; first-check figures kept), 18650BatteryStore (curl; the fetch tool got 429), Zoro (all pages), B&H, Dwyer/DwyerOmega, Kele, GetFPV, Hobbyking, Microcenter, K&J Magnetics, Accu-Components, Bolt Depot, Hisco (blank), Newegg, Illumn, Powerwerx.
 - 429: Polymaker shop, Pimoroni (both URLs), Race Day Quads, DefianceRC, KDE Direct product page (second try), 18650BatteryStore (Molicel and nickel strip), CNC Kitchen M3 x 5.7 page, Battery Junction, IMR Batteries.
 - 503: Amazon (O1 rod, Zeee bag).
 - Blank or without prices: supermagnete.us, McMaster category pages and product pages (placeholder price), Walmart (human check), ST eStore, TalentCell page (no price), Mouser (timeouts for the DRV5032, XIAO and NTC).
