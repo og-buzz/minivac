@@ -118,7 +118,7 @@ of its own.
 | Change a drive motor | lid (8 screws), top (4), motor cap (2) | 14 screws deep, with the cells, fan and board on the parts lifted off |
 | Change the bumper | only with the top off (12 screws) | deep |
 | Reach the cells or the boards | lid (8 screws); every lead is on a connector, the pack on a plug | the lid carries the fan motor: whether its wires can be unplugged is not settled |
-| Replace a fuse | under the lid. The three 5 A fuses on the main board are small surface-mount fuses pushed into holders (tweezers); the pack fuse is a soldered 15 A surface-mount fuse (Littelfuse 0451015.MRL) | no soldering for the main board's fuses; the pack fuse takes a soldering iron or hot air |
+| Replace a fuse | under the lid. All fuses are soldered surface-mount parts (since 2026-12-05; they sat in holders before): three 5 A fuses on the main board (Littelfuse 0451005.MRL) and one 15 A fuse on the pack board (Littelfuse 0451015.MRL) | a blown fuse is changed with a soldering iron or hot air |
 | Update the supervisor | needs an access hole over the programming pads | not in the body yet |
 | Seals | foam strips on surfaces that part whenever the top or lid comes off | life over repeated openings not assessed |
 

@@ -43,7 +43,7 @@ import SPI
 #     spare6_sda, spare6_scl, spare7_sda, spare7_scl   (switch channels 6 and 7: no pull-ups; channel 6 to test pads, channel 7 to nothing)
 #   lead-side nets of series-resistor lines: tof_int_l, tof_lpn_l, flow_sck_l, flow_mosi_l, flow_miso_l, flow_cs_l,
 #     flow_int_l (connector side of the series resistors), bump_l_lead, bump_r_lead (connector side of the bumper lines)
-#   sw_fault_nc (FAULT pin of the sensor-rail switch), ilim (RILIM node), dis_g, dis_d (output-discharge circuit), unused pins: imu_int2_nc (LSM6DSV INT2), baro_int_nc (LPS27HHW INT_DRDY), esd9_nc (the fourth channel of the ESD array u9)
+#   sw_fault (FAULT pin of the sensor-rail switch, to supervisor pin PC15 on SW_FAULT with the left encoder-supply switch), ilim (RILIM node), dis_g, dis_d (output-discharge circuit), unused pins: imu_int2_nc (LSM6DSV INT2), baro_int_nc (LPS27HHW INT_DRDY), esd9_nc (the fourth channel of the ESD array u9)
 
 from "parts/parts.ato" import TestPointPad
 from "parts/Texas_Instruments_TPS2553DBVR/Texas_Instruments_TPS2553DBVR.ato" import Texas_Instruments_TPS2553DBVR_package
@@ -121,7 +121,8 @@ module Sensing:
     #   The sensors' peak is 245 mA by this block's own budget (about 175 mA typical, REVIEW-control.md 4.3), so the limit is at least 1.6 times the peak: no nuisance trips
     #   (the forward sensor's 150 mA pulses, inrush into about 50 uF at the switch's 3.3 V / 1.1 ms slew: 0.15 A). Needed above the minimum: yes (396 mA > 245 mA).
     # Into a short circuit on a sensor lead: the switch limits the current to IOS = 0.40..0.50 A within 2 us; +3V3_SNS collapses (Vout = IOS x Rload); the sensors lose power
-    #   (their readings stop: firmware sees I2C errors; FAULT, open drain, is left open, no supervisor pin is free for it). Dissipation in the switch = 3.3 V x 0.45 A = 1.5 W against 182 C/W (DBV, 6.4): it reaches the 135 C current-limit shutdown within a few tens of ms,
+    #   (their readings stop: firmware sees I2C errors; FAULT, open drain, active low, goes to supervisor pin PC15 on SW_FAULT, shared with the left encoder-supply
+    #   switch, pulled up by the pin's own pull-up: review fix 2026-12-05, it was left open). Dissipation in the switch = 3.3 V x 0.45 A = 1.5 W against 182 C/W (DBV, 6.4): it reaches the 135 C current-limit shutdown within a few tens of ms,
     #   turns off until it has cooled 10 C, and retries: it thermal-cycles on and off (SW 8.3.1, 9.1.1) until the short is cleared or the firmware drops SNS_EN. +3V3_AON sees a
     #   0.45 A step (about 0.2 A typical load + 0.45 A, well inside the TPS62933's 4.2 A minimum limit): with about 30 uF effective output capacitance and a loop crossover of tens of kHz
     #   the dip is dI / (2 pi fc C) = 0.45 A / (2 pi x 40 kHz x 30 uF) = about 60 mV (the same method as REVIEW-control.md 4.3), i.e. +3V3_AON stays above 3.1 V, far from the 2.8 V
@@ -148,8 +149,8 @@ module Sensing:
     u1.ILIM ~ ilim
     rilim = new UNI_ROYAL_0603WAF5902T5E_package                  # 59 kohm +/-1 %, 0603: current limit 0.40..0.50 A
     rilim.1 ~ ilim; rilim.2 ~ power_3v3.lv
-    sw_fault_nc = new Electrical                                  # FAULT (open drain, active low): unused
-    u1._FAULT ~ sw_fault_nc
+    sw_fault = new Electrical                                     # FAULT (open drain, active low): to the supervisor (SW_FAULT, PC15, internal pull-up)
+    u1._FAULT ~ sw_fault
     cin1 = new Samsung_Electro_Mechanics_CL10B105KA8NNNC_package   # 1 uF +/-10 %, 25 V, X7R, 0603
     cin1.1 ~ power_3v3.hv; cin1.2 ~ power_3v3.lv
     cout1 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package  # 10 uF +/-10 %, 25 V, X5R, 1206: bulk on +3V3_SNS
@@ -331,7 +332,7 @@ module Sensing:
     #   INT_DRDY (7): not used, left open. Pad 11: a centre pad that the supplier's footprint has and the data sheet's pin table does
     #   not list; tied to GND by the supplier part (UNVERIFIED against the package drawing, Figure 27, which is not text).
     # Decoupling: 100 nF on VDD and on VDD_IO, each (section 6, power supply decoupling text: "100 nF ... as near as possible";
-    #   additional 4.7 uF optional: not fitted). Power-off: keep VDD at 0 V >= 10 ms (same section): QOD gives this.
+    #   additional 4.7 uF optional: not fitted). Power-off: keep VDD at 0 V >= 10 ms (same section): the rail's output discharge (q_dis, R_DIS 47 ohm) gives this.
     # Mounting: the port in the metal lid must see the bay air; keep it clear of the board's flux and of fans (layout).
     u4 = new STMicroelectronics_LPS27HHWTR_package
     u4.VDD ~ power_sns.hv
@@ -395,13 +396,16 @@ module Sensing:
     #   reset or LED pin: the maker's page returned HTTP 429 and was not read. The chip itself (research-sensing-parts.md, from the
     #   PAA5100JE-Q data sheet v1.00): VDD 1.8..2.1 V, VDDIO 1.8..3.6 V, 6 mA typical plus an LED up to 15 mA; SPI 4-wire up to 2 MHz.
     # Protection of the shared SPI bus while +3V3_SNS is off (the gyro on AON keeps the bus alive): the flow sensor is then an unpowered
-    #   part whose input pins clamp to its supply pin. The supervisor can still be driving SCK, MOSI, CS (firmware must drive them LOW or
-    #   release them before SNS goes off, but the hardware must survive a mistake). With an input clamp of about 0.6 V:
+    #   part whose input pins clamp to its supply pin, and the lead side of each line is clamped to +3V3_SNS by the ESD arrays D18 (u8:
+    #   FLOW_SCK_L, FLOW_MOSI_L) and D19 (u9: FLOW_MISO_L, FLOW_CS_L, FLOW_INT_L), section 6 below. The supervisor can still be driving
+    #   SCK, MOSI, CS (firmware must drive them LOW or release them before SNS goes off, and must not use the gyro while SNS is off unless
+    #   SCK and MOSI stay low: SPEC.md, firmware notes; but the hardware must survive a mistake). With a clamp of about 0.6 V:
     #   SCK, MOSI: 2.0 k -> (3.3 V - 0.6 V) / 2.0 k = 1.35 mA each; FLOW_CS: 4.7 k -> 0.57 mA, TOF_LPN 4.7 k -> 0.57 mA (other connector);
     #   MISO: the carrier's output is dead (high impedance, no clamp to a positive level unless the bus is high: the IMU or the pull-up
     #   drives it up to 3.3 V through 2.0 k -> 1.35 mA, only while CS of the IMU is low).
-    #   All of it flows into the SNS rail through the sensor's own clamps and is sunk by the 150 ohm of QOD: worst case
-    #   (1.35 * 2 + 0.57 + 0.57 + 1.35 mA) = 5.2 mA * 150 ohm = 0.8 V on the dead rail, far below the 1.7 V that the sensors need to wake
+    #   All of it flows into the SNS rail through D18 / D19 and the sensor's own clamps and is sunk by the rail's output discharge (q_dis with
+    #   R_DIS 47 ohm, section 1; corrected 2026-12-05: this paragraph still named the 150 ohm QOD of an earlier switch and 0.8 V): worst case
+    #   (1.35 * 2 + 0.57 + 0.57 + 1.35 mA) = 5.2 mA * 47 ohm = 0.24 V on the dead rail, far below the 1.7 V that the sensors need to wake
     #   and below any LDO's start-up threshold (UNVERIFIED for the carriers). It is below the absolute maximum of every pin (clamped, not above).
     #   Speed: 2.0 k * (10 pF carrier input + 10 pF lead) = 40 ns time constant, fine at 2 MHz (half period 250 ns).
     #   Where the supervisor has pulled the lines low or has released them, the current is zero. A buffer was considered and rejected: the

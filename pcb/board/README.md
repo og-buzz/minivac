@@ -8,8 +8,8 @@ and `REVIEW-control.md`; `netlist.md` lists every part, pad and net.
 
 ## The board as laid out
 
-**Laid out and routed; never built.** Since layout stage 6 (2026-12-04) every connection is routed: KiCad's design-rule check shows
-0 unconnected items and 0 errors, and `fab/` holds the manufacturing files (`layout_main.py fab` writes them, and refuses while the
+**Laid out and routed; never built.** Since layout stage 6 (2026-12-04) every connection is routed, and so are the four circuit changes
+of the review fixes (2026-12-05: `NOTES.md`, "Review fixes"): KiCad's design-rule check shows 0 unconnected items and 0 errors, and `fab/` holds the manufacturing files (`layout_main.py fab` writes them, and refuses while the
 check shows any unconnected item or any error). No board has been made or tested. Before an order, read "What is uncertain" below and
 the list "Before ordering" in "How to order": several things rest on estimates or on pages read once, not on a check.
 
@@ -21,7 +21,7 @@ leaves the IC it is narrower for 1.4 to 1.8 mm (2.05 mm wide for SW2), and under
 1.5 A each by the same estimate). The switch-node copper grew to about 154 mm2 (SW1) and 60 mm2 (SW2); the switching noise has not been
 seen. Since stage 4 (six layers) the motor rail to the two west drivers runs as a strip inside the In4 ground plane, round the
 supervisor and clear of the charger and the regulators (3.1 mm at its narrowest, 0.5 oz: about 20 C at 2 A by IPC-2221), and VBUS down
-the right side is a 6.2 mm strip there too (about 16 C at 3 A). Vias of other nets pass through both strips (29 in VMOT's, 7 in VBUS's):
+the right side is a 6.2 mm strip there too (about 16 C at 3 A). Vias of other nets pass through both strips (29 in VMOT's, 6 in VBUS's):
 across VMOT's strip they leave 2.47 mm of copper at the worst (about 30 C at 2 A by the same estimate, over about one via's width;
 `NOTES.md`, "Layout, stage 4" and "stage 6"). The regulator rails are drawn at
 their class width (0.8 mm) with necks of 0.2 mm only at pads; `check` lists every neck, two are longer than 1 mm (1.52 mm between U10's
@@ -36,16 +36,19 @@ from their pins (the check lists 16 over 3 mm, among them C9 6.4 mm and C10 4.6 
 follows `../BOM.md`'s stock check, which may be out of date. Rotations in the placement file are KiCad's and must be checked in JLCPCB's
 preview. The thermal paths of the charger and the three motor drivers (underneath, into In1 and In4 through vias) were not
 calculated. The 6-layer stackup is the one JLCPCB's impedance page lists as "No requirement" (no stackup chosen); that the order form
-gives exactly this build when nothing is chosen was not checked. **126 vias sit on pads of their own net** (107 from the autorouter and
+gives exactly this build when nothing is chosen was not checked. **130 vias sit on pads of their own net** (107 from the autorouter and
 the finishing router, 15 thermal vias in the motor drivers' pads, 4 from the tables and pre-routes, among them the via of the 5 V
-regulator's bootstrap pin in pad 1 of R109): the board has to be made with filled and capped vias, which stage 4 read to be JLCPCB's default for six layers
+regulator's bootstrap pin in pad 1 of R109, and 4 ground vias of the review fixes in capacitor pads at the charger): the board has to be made with filled and capped vias, which stage 4 read to be JLCPCB's default for six layers
 and which was not checked again. The 5 V regulator's bootstrap resistor and capacitor (R109, C80) are underneath, reached through that
 via and through the switch node's via, not beside the pins as TI draws them; the regulator has not run. The multiplexer's reset
 `MUX_RST` is on pin 55 (PD5) of the supervisor since stage 6 (it was on pin 33, PB13): in the ROM bootloader nothing drives PD5, so
 only the 470 k pull-down holds the multiplexer in reset there (taken from `REVIEW-control.md`'s pin table, not checked against ST's
 documents again). Spare I2C channel 7 of the multiplexer (U9 pins 19, 20) has no test pads any more: no way to them could be routed
 (`NOTES.md`, "Layout, stage 6"). Signal tracks are 0.2 mm, but the autorouter's 0.10 mm tracks from stage 2 on are still there, some of
-them long (VIS_EN's whole route, for one); 0.10 mm is the board's minimum and above JLCPCB's 0.09 mm.
+them long (VIS_EN's whole route, for one); 0.10 mm is the board's minimum and above JLCPCB's 0.09 mm. The review fixes left some
+signal tracks on In3 under the charger's switch-node pours (CHG_STAT, VIS_MOD_TX and CHG_REGN about 14 mm each, MOT_R_IN2 10 mm,
+the +3V3_AON rail 6 mm), a MOT_R_IN2 via 3.1 mm from hole H2's centre and the +3V3_AON rail 2.0 mm from H3's: no local way out was
+found (`NOTES.md`, "Review fixes").
 
 **How the last five connections were closed (stage 6; `NOTES.md`, "Layout, stage 6", gives pads, coordinates and what was tried):**
 
@@ -77,17 +80,18 @@ in this checkout show). The pictures are of the board as it stands now, with six
   In3.Cu: signals. In4.Cu: second ground plane, with the VMOT strip to the west drivers and the VBUS strip down the right side inside
   it, solid under the supervisor, the charger's power stage and both regulators. B.Cu: bottom parts, the charger's and the drivers'
   power pours, signals. Ground pours fill the free area of F.Cu and B.Cu and are stitched to the planes by vias on a 2.5 mm grid.
-- **Parts:** 82 footprints on top (connectors, fuse holders, the supervisor, the regulators, 19 of the 21 test pads), 184 underneath (the
-  charger, the three motor drivers, the monitor, most passives), and the 4 holes: 270. Tallest underneath 3.2 mm (L2); tallest on top the fan plug, about 11 mm mated.
+- **Parts:** 82 footprints on top (connectors, the three fuses, the supervisor, the regulators, 19 of the 21 test pads), 186 underneath (the
+  charger, the three motor drivers, the monitor, most passives), and the 4 holes: 272. Tallest underneath 3.2 mm (L2); tallest on top the fan plug, about 11 mm mated.
 - **Rules** (JLCPCB multilayer capabilities, in `layouts/default/default.kicad_pro` and `.kicad_dru`, written by `layout_main.py place`):
   tracks 0.1 mm minimum (signals 0.2, power classes 0.5 to 2.0 mm outside the power ICs' courtyards), clearance 0.1 mm board minimum,
   0.15 mm signals, 0.2 mm power classes; vias 0.45/0.2, 0.6/0.3 mm; plated holes 0.3 mm from copper on the inner layers (stage 4);
   copper 0.3 mm from every edge; silkscreen text 1.0 mm.
-- **Result (stage 6, from `layout_main.py check`):** 3396 track segments (F.Cu 756, In2.Cu 735, In3.Cu 499, B.Cu 1406), 731 vias (510 of
-  0.6/0.3 mm, 221 of 0.45/0.2 mm; 126 of them on pads), 50 zones (four are rule areas round the PACK+ and BAT sense taps); no track on
-  In1 or In4. KiCad's DRC (`--severity-all`): 0 unconnected items; 0 errors; warnings: 97 silk overlap, 53 silk over copper, 2 silk to
-  edge, 7 dangling vias (escape vias their routes do not use), 2 footprints that differ from their library copy. Narrowest track 0.1 mm
-  (signals). A rebuild from the stored files gives the same board (`NOTES.md`, "The state committed (stage 6)").
+- **Result (review fixes and soldered fuses, 2026-12-05, from `layout_main.py check`):** 3622 track segments (F.Cu 835, In2.Cu 769,
+  In3.Cu 566, B.Cu 1452), 761 vias (497 of 0.6/0.3 mm, 264 of 0.45/0.2 mm; 130 of them on pads), 51 zones (four are rule areas round
+  the PACK+ and BAT sense taps); no track on In1 or In4. KiCad's DRC (`--severity-all`): 0 unconnected items; 0 errors; warnings: 96
+  silk overlap, 50 silk over copper, 2 silk to edge, 2 footprints that differ from their library copy; no dangling track or via.
+  Narrowest track 0.1 mm (signals). The board is built from the stored files (`NOTES.md`, "The state committed (review fixes)" and
+  "Fuses soldered again"; for stage 6, "The state committed (stage 6)").
   The copper checks of `layout_main.py check` (IPC-2221 rise of every power path, rail necks, Kelvin pair, switch-node areas) are in
   `NOTES.md`.
 
@@ -129,13 +133,14 @@ the non-plated drill file with their maps, the job file), `main-gerber.zip` (the
    "No requirement" build, `NOTES.md` "Layout, stage 4"; check that the order form shows those layer thicknesses), layer order from
    the file names: F_Cu (1), In1_Cu (2, ground), In2_Cu (3), In3_Cu (4), In4_Cu (5, ground with the VMOT and VBUS strips), B_Cu (6).
    **Vias: filled and capped** (whatever the order form calls its option for vias in pads; its name there was not looked up), not
-   merely tented: 126 vias sit on pads, listed below.
+   merely tented: 130 vias sit on pads, listed below.
    The drill files and the coordinates use the robot's origin (X = 0, Y = 0),
    which lies outside the board; the Gerbers and the placement file use the same origin.
 2. Assembly: "Standard PCBA", both sides. BOM `fab/main-bom.csv`, placement `fab/main-cpl.csv` (both sides, KiCad's rotations unchanged).
    In the placement preview check the rotation of every part listed in `fab/rotation-check.txt` (polarised parts and parts with more than
    two pads); correct them there.
-3. Fit by hand the parts of `fab/hand-fitted.csv` (next section). The three 5 A fuses (Littelfuse 0451005.MRL) go into XF1, XF2, XF3 by hand.
+3. Fit by hand the parts of `fab/hand-fitted.csv` (next section). The three 5 A fuses F1, F2, F3 (Littelfuse 0451005.MRL) are soldered
+   parts in the assembly files since 2026-12-05 (they were pushed into holders before).
 
 #### Before ordering: what is still to check
 
@@ -143,22 +148,27 @@ None of these is settled by the files; each is a check a person makes at the ord
 
 - [ ] The stackup: with no stackup chosen, the order form shows the layer thicknesses of "The board as laid out" (not checked).
 - [ ] Filled and capped vias are chosen, and what they cost (stage 4 read on JLCPCB's pages that this is free and the default on
-      6-layer boards; not checked again, and not on the order form). Without them solder can run into the 126 vias on pads.
+      6-layer boards; not checked again, and not on the order form). Without them solder can run into the 130 vias on pads.
 - [ ] The Gerbers look right in a viewer or in JLCPCB's preview (they were not opened in one): six copper layers in the order above,
       the two wire-slot cut-outs and the two boss holes in the outline, the drill origin.
 - [ ] The rotation of every part in `fab/rotation-check.txt` in the placement preview (KiCad's rotations, uncorrected).
 - [ ] Stock of the parts in `fab/hand-fitted.csv` and of the assembled ones (`../BOM.md` was checked on 2026-12-03).
 - [ ] The XT30's polarity on the real receptacle and on the pack lead (bring-up step 3); the Tag-Connect cable's pin order against
       J16 before first use (`supervisor.ato`); the mated height of the fan plug (an estimate).
-- [ ] The firmware's pin list has `MUX_RST` on PD5 (pin 55), not PB13, and never selects channel 7 of the I2C switch.
+- [ ] The firmware's pin list has `MUX_RST` on PD5 (pin 55), not PB13, and never selects channel 7 of the I2C switch; `MOT_VREF_EN` on
+      PA8 (pin 36, driven high before a motor runs), `SW_FAULT` on PC15 (pin 5) and `ENC_R_FAULT` on PD6 (pin 56), both with pull-ups
+      (`SPEC.md`).
 
 #### The vias on pads
 
 All are on pads of their own net; `python3 layout_main.py check` counts them and writes the list with coordinates to
-`build/vias_on_pads.txt`, and `NOTES.md` ("Vias on pads", stage 6) holds that list as it is now. By pad (a number in brackets: that many vias on the pad; six of the vias touch two pads and are named under both):
+`build/vias_on_pads.txt`, and `NOTES.md` ("Vias on pads", stage 6) holds that list as it was then (the review fixes added the four
+ground vias named below). By pad (a number in brackets: that many vias on the pad; six of the vias touch two pads and are named under both):
 
 - from the tables, 0.45/0.2 mm: R109.1 (V5_BST, at 168.40, 85.90: the via stage 6 added, wholly inside the pad), J1.A5 (CC1, on the
   pad's edge); from the motor outputs' pre-routes, 0.6/0.3 mm: J6.6 (MOT_L_A), U5.6 (MOT_B_A);
+- ground vias of the review fixes at the charger, 0.6/0.3 mm (`layout_route.py`): C13.2 and C20.2 (centre in the pad), C19.2 and C22.2
+  (on the pad's edge);
 - thermal vias, 0.6/0.3 mm, five in each driver's pad: U5.9, U6.9, U7.9;
 - routed (autorouter and finishing router), 107 vias: BUZZER1.2, C7.1, C7.2, C10.1, C17.2, C29.2, C39.2, C40.2, C41.2, C43.2, C47.2
   (3), C50.1, C58.2, C59.2, C61.2, C63.2, C65.1, C66.1, C71.2, C88.1, C89.2, C90.2, C91.2, D2.6, D5.2, D10.3, D11.1, D14.1, D14.2,
@@ -186,16 +196,17 @@ At the time of the order, check these numbers in JLCPCB's parts list again: seve
 With a meter and a current-limited bench supply, before the pack is connected:
 
 1. Look at the board under a lens: solder bridges on U2 (0.4 mm QFN), U12 (LQFP-64), U10 (LGA), the USB-C receptacle J1.
-2. Fuses out. With the meter (resistance), each rail to GND: PACK+, BAT, VSYS, VBUS_RAW, VBUS, VMOT, VFAN, +3V3_AON, +5V_VIS, +3V3_SNS.
+2. With the meter (resistance), each rail to GND: PACK+, BAT, VSYS, VBUS_RAW, VBUS, +3V3_AON, +5V_VIS, +3V3_SNS. The fuses are soldered,
+   so VSYS includes VMOT and VFAN (through F2 and F3) and VBUS_RAW includes VBUS (through F1); across each fuse about 0 ohm (12.5 mohm).
    None may read near 0 ohm (the capacitors charge, so the reading climbs). PACK+ to BAT across the shunt R20 reads about 0 ohm (5 mohm).
 3. Check the XT30's polarity against the pack lead with the meter before anything else (pad 2 = PACK+, pad 1 = GND; UNVERIFIED against
    AMASS's drawing, see `parts/parts.ato`).
-4. Bench supply at 11 V, current limit 50 mA, into the XT30 (PACK+ / GND), fuses still out. The charger and the always-on regulator start:
+4. Bench supply at 11 V, current limit 50 mA, into the XT30 (PACK+ / GND), motor and fan leads unplugged. The charger and the always-on regulator start:
    +3V3_AON at TP1 3.3 V (3.30 V nominal), the current a few mA. VSYS at TP14 close to the supply (the ship FET is on with no firmware,
    `charger.ato`). Nothing may get warm.
 5. Raise the limit to 200 mA. Program the supervisor through the Tag-Connect J16; check its current.
-6. Fit XF3 (fan) and XF2 (motors) one at a time with the limit at 300 mA and the leads unplugged: VFAN and VMOT appear, the current does
-   not jump.
-7. USB-C: a 5 V supply at 0.5 A limit on the receptacle (or a USB-C cable from a supply), XF1 fitted: VBUS at TP13 5 V, the charger's
+6. Raise the limit to 300 mA, motor and fan leads still unplugged: VFAN and VMOT sit at VSYS (through F3 and F2 since step 4), the current
+   does not jump.
+7. USB-C: a 5 V supply at 0.5 A limit on the receptacle (or a USB-C cable from a supply): VBUS at TP13 5 V, the charger's
    STAT light; with the 11 V supply still on BAT side, the input current stays under the hardware limit of about 0.35 A.
 8. Only then the pack, through the pack board and its 15 A fuse.

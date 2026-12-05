@@ -6,7 +6,7 @@ The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netli
 
 ## How to read the tables
 
-- Quantity is the number of components of that part on one board. The counts add up: main board 244 LCSC parts + 26 hand-made items = 270 components (272 until the two test pads of the spare I2C channel 7 were taken out, 2026-12-04), pack board 32 + 16 = 48, camera board 12 + 7 = 19, each equal to the component count in its `netlist.md`. Since 2026-12-03 the fuses sit in holders: the holders are counted here as soldered parts, and the fuses pushed into them are listed and priced but are not components of a board.
+- Quantity is the number of components of that part on one board. The counts add up: main board 246 LCSC parts + 26 hand-made items = 272 components (272 until the two test pads of the spare I2C channel 7 were taken out, 2026-12-04, then 270; 272 again since the review fixes of 2026-12-05 added the thermistor lead's ESD diode and its 100 ohm resistor), pack board 32 + 16 = 48, camera board 12 + 7 = 19, each equal to the component count in its `netlist.md`. The main board's three 5 A fuses are soldered parts again since 2026-12-05 (from 2026-12-03 they sat in holders, and the holders were counted here in their place). The pack board's 15 A blade fuse sits in a holder: the holder is counted as a soldered part, and the fuse pushed into it is listed and priced but is not a component of the board.
 - Price at 1 is the unit price at quantity 1, or at the lowest break LCSC offers when that break is above 1 (shown as "from N"). Price at 10 boards is the unit price at the highest break not above 10 times the quantity per board; the break is shown in brackets.
 - Flag `OUT`: stock is 0. `LOW`: stock under 20 times the quantity for one robot. `?`: the lookup found nothing, or the part did not match exactly. No part was flagged `LOW`.
 - Stock 0 and "not found" both come from the lookup server's database; "not found in database" is the server's own answer for those numbers (retried once after 10 s with the same answer). It does not prove the part cannot be bought.
@@ -34,8 +34,7 @@ The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netli
 | JST S2B-PH-K-S(LF)(SN) | C173752 | Wire to Board Connector, 2A, footprint CONN-TH_S2B-PH-K-S-LF-SN | 3 | $0.0402 (from 20) | $0.0402 (20+) | 129,520 |  |
 | JST SM06B-SRSS-TB(LF)(SN) | C160405 | Wire to Board Connector, 1A, footprint CONN-SMD_SM06B-SRSS-TB-LF-SN | 2 | $0.8783 | $0.7261 (10+) | 13,984 |  |
 | Korean Hroparts Elec TYPE-C-31-M-12 | C165948 | USB Connectors, footprint USB_C_Receptacle_HRO_TYPE-C-31-M-12 | 1 | $0.1888 (from 5) | $0.1888 (5+) | 346,295 |  |
-| Littelfuse 01550900M | C108518 | Fuseholders, NANO2 fuse holder (XF1..XF3, bare, soldered), 10A 125V, footprint Fuseholder_Littelfuse_Nano2_154x; added 2026-12-03 with the fuse holders, looked up 2026-12-03 with the same server | 3 | $0.4729 | $0.3241 (30+) | 19,060 |  |
-| Littelfuse 0451005.MRL | C48467 | Disposable Fuses, 5A: NOT SOLDERED, one pushed by hand into each of the three holders XF1..XF3 (buy 3 + spares, e.g. 10); same part as before, no longer on the board; list it with the order but not in the assembly BOM | 3 (+ spares) | $0.2391 (from 5) | $0.2391 (5+) | 36,880 |  |
+| Littelfuse 0451005.MRL | C48467 | Disposable Fuses, 5A 125V, footprint Fuse_Littelfuse-NANO2-451_453 (F1..F3, soldered and machine-placed again since 2026-12-05; in holders from 2026-12-03); looked up again 2026-12-05 with the same lookup tool | 3 | $0.2394 (from 5) | $0.2394 (5+) | 46,830 |  |
 | Milliohm HoLLR1206-1W-5mR-1% | C2988648 | Shunt Resistors, 5mΩ ±1%, footprint R1206 | 1 | $0.0556 (from 10) | $0.0556 (10+) | 38,420 |  |
 | Murata Electronics PKLCS1212E4001-R1 | C113159 | Buzzers, footprint BUZ-SMD_2P-L12.0-W12.0-L_PKLCS1212E4001-R1 | 1 | $1.02 | $0.8729 (10+) | 0 | OUT |
 | PANASONIC EEHZA1E101XP | C264047 | Hybrid Aluminum Electrolytic Capacitors, 100uF 25V ±20%, footprint CAP-SMD_BD6.3-L6.6-W6.6-FD | 3 | $0.8171 (from 5) | $0.8171 (5+) | 7,765 |  |
@@ -58,12 +57,13 @@ The part lists come from `board/netlist.md`, `pack/netlist.md` and `camera/netli
 | Texas Instruments INA228AIDGSR | C2887910 | Texas Instruments INA228AIDGSR, footprint VSSOP-10_3x3mm_P0.5mm | 1 | - | - | not found | ? |
 | Texas Instruments SN74LVC1G17DBVR | C7836 | Buffers, Drivers, Receivers, Transceivers, footprint SOT-23-5_L3.0-W1.7-P0.95-LS2.8-BR | 1 | $0.1730 (from 5) | $0.1730 (5+) | 0 | OUT |
 | Texas Instruments TCA9548APWR | C130026 | Signal Switches, Multiplexers, Decoders, footprint TSSOP-24_4.4x7.8mm_P0.65mm | 1 | $0.8619 | $0.7262 (10+) | 13,036 |  |
+| Texas Instruments TPD1E10B06DPYR | C48260 | Electrostatic and Surge Protection (TVS/ESD), footprint X1SON-2 (DPY) 1.0 x 0.6 mm; added 2026-12-05 (review fix, thermistor lead D3); looked up that day | 1 | $0.0452 (from 20) | $0.0452 (20+) | 292,580 |  |
 | Texas Instruments TPD4E001DBVR | C465736 | Electrostatic and Surge Protection (TVS/ESD), footprint SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL | 6 | $0.3936 (from 5) | $0.3082 (50+) | 3,565 |  |
 | Texas Instruments TPS2553DBVR | C55266 | Power Distribution Switches, footprint SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR | 3 | $0.5459 | $0.3821 (30+) | 33,007 |  |
 | Texas Instruments TPS62933DRLR | C3200405 | DC-DC Converters, footprint SOT-583-8 | 2 | $0.4731 | $0.3610 (10+) | 21,554 |  |
 | Texas Instruments TVS2200DRVR | C523793 | Electrostatic and Surge Protection (TVS/ESD), footprint WSON-6_L2.0-W2.0-P0.65-BL-EP | 1 | $1.54 | $1.36 (10+) | 0 | OUT |
 | UNI-ROYAL 0603WAF0000T5E | C21189 | Chip Resistor - Surface Mount, 0Ω ±1%, footprint R0603 | 2 | $0.0020 (from 100) | $0.0020 (100+) | 3,590,300 |  |
-| UNI-ROYAL 0603WAF1000T5E | C22775 | Chip Resistor - Surface Mount, 100Ω ±1%, footprint R0603 | 1 | $0.0017 (from 100) | $0.0017 (100+) | 5,312,400 |  |
+| UNI-ROYAL 0603WAF1000T5E | C22775 | Chip Resistor - Surface Mount, 100Ω ±1%, footprint R0603 (the second one, R23 in the thermistor lead, added 2026-12-05) | 2 | $0.0017 (from 100) | $0.0017 (100+) | 5,312,400 |  |
 | UNI-ROYAL 0603WAF1001T5E | C21190 | Chip Resistor - Surface Mount, 1kΩ ±1%, footprint R0603 | 14 | $0.0015 (from 100) | $0.0015 (100+) | 6,584,100 |  |
 | UNI-ROYAL 0603WAF1002T5E | C25804 | Chip Resistor - Surface Mount, 10kΩ ±1%, footprint R0603 | 14 | $0.0017 (from 100) | $0.0017 (100+) | 10,153,900 |  |
 | UNI-ROYAL 0603WAF1003T5E | C25803 | Chip Resistor - Surface Mount, 100kΩ ±1%, footprint R0603 | 21 | $0.0020 (from 100) | $0.0020 (100+) | 6,359,600 |  |
@@ -179,16 +179,16 @@ Named in `pcb/board/SPEC.md` ("Leads between the boards and to the pack", "The c
 
 ## Totals (LCSC parts only)
 
-The totals were brought up to date on 2026-12-03 for the fuse holders: three holders added on the main board; on the pack board the soldered 15 A fuse taken out, and the blade fuse and its holder added. Each fuse is counted once, without spares. On 2026-12-05 the pack board went back to the soldered 15 A fuse (Littelfuse 0451015.MRL, C44480, $0.2484): the Keystone holder (C3206081, $1.8511) and the blade fuse ($0.1095) were taken out, so the pack lines and totals fell by $1.71 (the all-board totals and the ten-robot figure were adjusted by that amount, not re-added line by line). Also on 2026-12-05 the pack board's fixed 10 kohm resistor R16 became an NTC thermistor (C22389963, looked up the same day): the pack lines and totals above were raised by that part's price less the resistor's (about $0.023), not looked up again.
+The totals were brought up to date on 2026-12-03 for the fuse holders: three holders added on the main board; on the pack board the soldered 15 A fuse taken out, and the blade fuse and its holder added. Each fuse is counted once, without spares. On 2026-12-05 the pack board went back to the soldered 15 A fuse (Littelfuse 0451015.MRL, C44480, $0.2484): the Keystone holder (C3206081, $1.8511) and the blade fuse ($0.1095) were taken out, so the pack lines and totals fell by $1.71 (the all-board totals and the ten-robot figure were adjusted by that amount, not re-added line by line). Also on 2026-12-05 the pack board's fixed 10 kohm resistor R16 became an NTC thermistor (C22389963, looked up the same day): the pack lines and totals above were raised by that part's price less the resistor's (about $0.023), not looked up again. On 2026-12-05 the main board's two parts of the review fixes (TPD1E10B06DPYR, C48260, at $0.0452, and a second 100 ohm, C22775, at $0.0017) were added to the rounded totals of 2026-12-03; nothing else was looked up again. Later on 2026-12-05 the main board's three fuse holders (C108518, 3 x $0.4729 at 1, 3 x $0.3241 at 30+) were taken out of the totals, since the fuses are soldered again; the three fuses (C48467) were counted already, now at $0.2394 (looked up again that day, 3 x $0.0003 more). The all-boards row was then summed again from the three board rows.
 
 Counted: LCSC parts that returned a price, quantity times unit price. Not counted: the six parts the server did not find (listed under Watch), the hand-made items, boards, assembly, shipping, duties and the off-board items. So these totals are lower than the true parts cost; the six missing parts include the supervisor-side gyro, the three motor drivers, the pack monitor and the CAN ESD diodes. Prices of parts at 0 stock are the listed prices and may not be obtainable.
 
 | Board | Components | LCSC lines priced | Cost for one robot (price at 1) | Cost per robot when buying for ten (price at 10 boards) |
 |---|---|---|---|---|
-| Main board (pcb/board) | 270 | 71 of 77 | $40.58 | $35.24 |
+| Main board (pcb/board) | 272 | 71 of 77 | $39.21 | $34.32 |
 | Pack board (pcb/pack) | 48 | 18 of 18 | $3.13 | $2.77 |
 | Camera board (pcb/camera) | 19 | 8 of 8 | $0.66 | $0.66 |
-| All three boards | 337 | 97 of 103 | **$44.37** | **$38.68** (total for ten robots: about $386.9) |
+| All three boards | 339 | 97 of 103 | **$43.00** | **$37.75** (total for ten robots: about $377.5) |
 
 The main board counts the XT30PW-M at C431092. Unpriced lines: main board 6 (C72043, C5267399, C5218849, C5736151, C2887910, C4212132); pack 0; camera 0.
 

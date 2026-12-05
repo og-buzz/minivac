@@ -1771,3 +1771,137 @@ Not verified, not done:
 - No electrical check of the moved bootstrap parts beyond the netlist. R109 is reached from pin 6 through 2.3 mm of track and one via;
   C80's V5_SW pad from pin 5 through 0.4 mm of track on top, the switch node's via and 1.0 mm underneath (TI's layout puts both on the
   IC's side at the pins).
+
+## Review fixes (2026-12-05): four circuit changes and five copper items
+
+A review of the routed board (stage 6) found four circuit points and five layout points. All were worked on the committed board, with
+local changes only: no part was moved, no autorouter pass was run, and every route below went into `layout_routed.json`,
+`layout_route.py`'s tables, `layout_escape.json` or `layout_preroute.json` (no hand edit of the board file). `check` at the end:
+**0 unconnected items, 0 errors, no dangling track or via.**
+
+### Circuit changes
+
+- **Motor current reference switched (C1).** The drivers' reference divider (R63 15 k on top, R62 10 k below, `motor_drive.ato`)
+  drew 132 µA from `+3V3_AON` all the time. Its top is now fed from supervisor pin 36, PA8 (`MOT_VREF_EN`): a plain FT_fcs pin, not
+  touched by the ROM bootloader; at reset it is an analog input or holds the UCPD dead-battery pull-down, which keeps VREF at 0 V and
+  the bridges without current (fail safe). PD6 was looked at first and had no free way out of the pin row then; PC15 cannot source
+  current.
+  Firmware: drive PA8 high about 10 ms before any motor runs, low when all three are off (`SPEC.md`).
+- **Switch faults wired (C2).** The open-drain FAULT outputs of the three TPS2553 were open. The sensor-rail switch (U17) and the left
+  encoder-supply switch (U8) go together to pin 5, PC15 (`SW_FAULT`, input with pull-up, EXTI15); the right encoder-supply switch (U16,
+  at the right edge) has pin 56, PD6, of its own (`ENC_R_FAULT`, EXTI6). One net for all three was routed first, but U16's way to PC15
+  ran 14.3 mm on In3 under the charger's SW1 pour, and a way round it displaced eleven or more routes; from PD6 it routes clear of the
+  pours and the holes (68.3 mm, seven vias, 0.1 mm; sixteen nets displaced and all routed again). PB13 would have displaced only two
+  routes, but the ROM bootloader sets it (a pull), and pins the bootloader touches were ruled out for these changes.
+- **Thermistor lead protected (C3).** The lead runs off the board to the pack; the charger's TS pin has a 6 V absolute maximum. Added
+  D3 (TI TPD1E10B06DPYR, X1SON-2, LCSC C48260: 5.5 V stand-off, 10 V clamp at 1 A, 100 nA leakage) at J2 pin 1 and R23 (100 Ω)
+  between the connector (`NTC_LEAD`) and the TS network (`NTC`); hot stop 45.6 °C instead of 45.0 °C (`charger.ato`). The ESD2CAN24
+  already on the list was considered first: 24 V stand-off for a 6 V pin, and its SOT-23 has no free place near J2. D3 and R23 are in
+  the free pocket underneath beside J2 pin 1 (`layout_main.py` HOLD, with nine parts whose placer target the new nets shifted, held
+  where they were).
+- **Documents (C4).** `REVIEW-power.md`: the discharge alert at 5 A or below (the BQ25798's battery switch is rated 6 A), and the two
+  always-on dividers missing from the idle-current table. `SPEC.md`, `REVIEW-control.md` (pin table, EXTI lines), `parts/README.md`,
+  `../BOM.md` follow the changes. The supervisor has 7 spare pins now (PA2, PB13, PB15, PD0, PD1, PD2, PD3).
+
+Pads joined by a net, summed over nets as pads less one: 641 before, 647 after (MOT_VREF_EN +1, SW_FAULT +2, ENC_R_FAULT +1, NTC_LEAD
++2, GND +1 for D3, +3V3_AON -1 for R63); KiCad's unconnected items 0 before and 0 after. 272 components, 174 nets (`netlist.md`).
+
+### Copper items
+
+1. **Charger pin 27 (PGND) had no via of its own.** Two 0.6/0.3 vias on the strip at the pin's end (167.7 and 168.45, 109.0), and
+   four for the capacitor islands that reached the pin only round the board (`layout_route.py`). Ground copper path from each capacitor's
+   ground pad to pin 27, before -> after (`gpath`, on the pad's layer with vias): C27 25.1 -> 5.2 mm, C13 16.5 -> 7.0, C19 28.8 -> 6.7,
+   C14 14.8 -> 10.6, C21 24.6 -> 8.5, C15 28.2 -> 8.0, C22 25.4 -> 10.7; C16 3.1, C24 3.0, C20 8.0 unchanged. Pin 27 to its nearest
+   ground via: 1.0 mm (before: the strip reached In1 only through the vias at 175.2, 115.2). Four of the new vias stand in capacitor
+   ground pads (C13.2, C20.2 centre in the pad; C19.2, C22.2 on the edge): 130 vias on pads now, 126 before. Each leaves a hole of
+   about 1 mm in the SW1 or SW2 pour on In2: SW1 151 mm2 (153 before), SW2 56 mm2 (58).
+2. **The 3.3 V regulator's ground pin (U1 pin 4) had no via.** A 0.15 mm track from the pin into the gap between the pin rows and a
+   0.45/0.2 via under the body between pins 1 and 8; nothing fits beside the pin (the sounder's pad underneath, four In3 tracks and
+   the SW copper). Nearest ground via by copper: 7.0 mm before, 1.86 mm after.
+3. **The seven dangling escape vias** (FLOW_CS, FAN_TLM, CHG_STAT, SWDIO, IMU_CS, VIS_RX, MOT_L_IN1 at U12) were taken out of
+   `layout_escape.json` with their stubs and keep-outs; so was MOT_VREF's escape at U7 pin 4, which the new route made unused.
+4. **Copper near the mounting holes** (non-ground top copper and vias within 3.5 mm of a hole's centre). Before: H1 ENC_L_SW track and
+   via; H2 MOT_R_IN2 via, CHG_STAT 7 tracks and 2 vias; H3 BARO_B_SCL via, +3V3_AON 0.8 mm track; H4 FLOW_CS track and via, CHG_STAT
+   via, VIS_EN via, CAM_LED_OUT track. Rerouted with the holes as keep-outs: CHG_STAT (130.8 -> 132.8 mm), ENC_L_SW, BARO_B_SCL,
+   FLOW_CS, VIS_EN, CAM_LED_OUT (lengths within 0.6 mm), displacing ENC_R_A_CN and ENC_R_A, both routed again. **Left:** H2's
+   MOT_R_IN2 via (its edge 3.09 mm from the centre; three ways out each displaced four or more routes and left some open) and H3's
+   +3V3_AON 0.8 mm rail (drawn by the tables; edge 1.98 mm from the centre).
+5. **In3 tracks under the In2 switch-node pours** (CHG_SW1, CHG_SW2). SPI_SCK moved out (12.1 mm under the pours -> 0; 89.2 -> 104.1 mm
+   long; MOT_R_IPROPI, MOT_R_IN1 and MOT_VREF displaced and routed again). **Left**, with the reason: CHG_STAT 13.8 mm (a way out exists,
+   154 mm, six routes displaced, but it took the only via spot of C45's ground island; with that spot kept free the search displaced
+   eight routes before it stopped); VIS_MOD_TX 14.0 mm (nine routes displaced); CHG_REGN 13.7 mm (no way found); MOT_R_IN2 10.2 mm
+   (four to nine displaced); +3V3_AON 6.0 mm (table rail, not moved). The new nets (MOT_VREF_EN, SW_FAULT, ENC_R_FAULT) have no copper under the pours and
+   none within 3.5 mm of a hole (measured).
+
+### The state committed (review fixes)
+
+`python3 layout_main.py check` (2026-12-05):
+
+- Placement: 0 overlaps, 0 outline or keep-out problems, 0 heights over the limits; 16 decoupling and power-stage capacitors over 3 mm
+  (as before); top 82 footprints, bottom 186; with the four holes 272.
+- Copper: 3622 track segments (F.Cu 835, In2.Cu 769, In3.Cu 566, B.Cu 1452; none on In1 or In4), 761 vias (264 of 0.45/0.2, 497 of
+  0.6/0.3), 50 zones; narrowest track 0.10 mm. 130 vias on pads (the four above added to the stage-6 list). 109 ground stitching vias,
+  1 island via, 18 ground ties; islands without room for a via: R114 pin 2 and C69/C70 pin 2 (U2 pin 27 is no longer one). The island
+  test in `layout_route.py` now counts an island as joined when one of its ground pads is also covered by another ground fill that
+  holds a via.
+- In4: the ground plane in one large piece (3487 mm2) and nine small ones. Eight are rings round ground vias; one, 3.5 mm2 at (158.5,
+  91.4), is closed in by other nets' vias (among them the new CC2_SNS and ENC_R_FAULT ones) and touches no ground via, yet KiCad's fill
+  keeps it (island removal is on; refilled three times, same result) and its DRC reports nothing: a small floating piece, left as it
+  is. Some fills of stage 6 showed a 1.76 mm2 piece too. Other nets' vias in the VMOT strip 29 (as before), in the VBUS strip 6 (7
+  before).
+- KiCad's DRC (`--severity-all`): **0 unconnected items, 0 errors.** Warnings: 97 silk overlap, 53 silk over copper, 2 silk to edge,
+  2 footprints that differ from their library copy (J1, J16). No dangling track or via.
+- `pictures`, `fab` and `readback.py` ran: `main-bom.csv` (59 lines, 209 parts: 49 top, 160 bottom), `main-cpl.csv` (209),
+  `hand-fitted.csv` (38), `rotation-check.txt` (40).
+
+How it was done: the stage-6 scratch search (outside the repository), one connection or one net at a time, with the holes (3.5 mm on
+top, vias) and the SW pours (In3) as keep-outs, accepting a result only if no other net was left open and few routes were displaced;
+then dangling ends cut back to the last junction and KiCad's DRC on the rebuilt board. Traps: a search that starts on a track's body
+leaves a T-junction whose free remnant dangles (cut back, not removed: removing the whole track broke the junctions it fed); a 0.2 mm
+route that starts on a 0.1 mm track can break clearance (narrowed to 0.1 mm); `layout_main.py finish` was not used.
+
+Not done: the review's remaining In3 tracks under the pours and the two items at H2 and H3 (above); the firmware for the three new pins.
+
+## Fuses soldered again (2026-12-05)
+
+The three 5 A fuses of the main board (charge input `chg_in.f1`, motors `mot.f1`, fan `vf.f1`) are soldered again, with no holders;
+they are machine-placed with the rest. Nets are unchanged. The pack board's blade fuse and its holder are not touched by this.
+
+- **Part:** Littelfuse 0451005.MRL, LCSC C48467, the fuse used before the holders (and pushed into them since 2026-12-03). Littelfuse
+  451/453 Series datasheet (revised July 13, 2010), 5.00 A row: 125 V, nominal cold resistance 0.0125 ohm, nominal melting I2t
+  5.566 A2s at 8 ms; body 6.10 x 2.69 x 2.69 mm. JLCPCB's listing (looked up 2026-12-05): 5 A, 125 V DC, interrupting rating 50 A,
+  I2t 5.566, 46,830 in stock, $0.2394 from 5. The design's reasoning in the three blocks is unchanged (3 A USB-C or fan current is
+  60 % of the rating, the motors' 1.95 A 39 %; 125 V against the pack's 12.6 V).
+- **Footprint:** stock KiCad `Fuse_Littelfuse-NANO2-451_453` (pads 1.96 x 3.15 mm, 2.95 mm gap, 6.86 mm overall), which is the
+  datasheet's "Recommended pad layout"; the supplier's footprint of the old part folder (pads 2.91 x 2.91 mm at +/-2.33 mm) is not.
+  The part folder is the one of 2026-12-03, hand-edited (`parts/README.md`).
+- **Designators:** F1 (charge input), F2 (motors), F3 (fan), for XF1, XF2, XF3. A plain build swapped the footprints in place and
+  kept the XF references, so the three footprints were taken off the board with pcbnew and the board built twice (offline); atopile then
+  gave them F1..F3 and `place` put them at the holders' centres and angles (its table is by address).
+- **Placement:** the smaller fuses moved the placer's targets of D1 and TP14 (placed by connection to the fuse pads) and freed room
+  that drew C21 and C22 1 mm closer to the charger, with six parts after them: ten HOLD entries keep all of them where they were
+  (`layout_main.py`). Every footprint other than the fuses is at the same place, side and angle as before (compared).
+- **Copper:** the fuse pads lie inside the holders' pads. `layout_route.py` keeps the holders' pad boxes as copper of the same nets
+  (`HOLDER_PAD`: in the VBUS_RAW, VBUS, VSYS and VMOT pours, and a new pour "VFAN at the fuse" under the fan track's start, which
+  stays where the holder's pad centre was), and the via searches still see those boxes as pads. Without the last, three groups of
+  vias placed by search (VMOT north of F2, VSYS by C23, VBUS south of F1) moved closer to their targets onto other nets' routed
+  copper, and the check showed 27 errors and 2 unconnected items; with it every via is where it was. Routed copper is unchanged.
+- **Copper at each fuse, measured on the filled boards** (`F.Cu`, the net's pours, pads and tracks; width of the copper across the
+  fuse's axis, through the axis, at distances from the fuse centre; same points before and after):
+
+  | Fuse | Pad | Before (holder) | After (soldered fuse) |
+  |---|---|---|---|
+  | F1 | 1 VBUS_RAW | 4.40 mm from 1.5 to 4.5 mm, 4.78 at 5.0, 5.22 at 5.5 | the same |
+  | F1 | 2 VBUS | 4.40 mm from 1.5 to 5.5 mm, 3.48 at 6.0 | the same |
+  | F2 | 1 VSYS | 5.18 at 1.5, 5.56 at 2.0, 7.56 to 15.22 from 2.5 to 5.0 | the same |
+  | F2 | 2 VMOT | 8.88 from 1.5 to 5.5, 9.10 at 6.0 | the same, except 8.84 at 1.5 (the pad's inner edge, under the fuse body) |
+  | F3 | 1 VSYS | 6.48 from 1.5 to 6.5, 4.50 at 7.0 | the same |
+  | F3 | 2 VFAN | 3.80 (the pad box) from 1.5 to 5.0; then the 2.0 mm track (1.98 measured) | the same |
+
+  The pads themselves: holder 4.24 x 3.81 mm, fuse 1.96 x 3.15 mm (the fuse's end caps are 2.69 mm wide). The drawn feeds the check
+  lists are unchanged: VSYS pour 6.0 mm, VFAN track 2.0 mm, VMOT 4.4 mm, VBUS_RAW band 1.5 mm.
+- **Check:** 0 unconnected items, 0 errors; silk overlap 96 (97), silk over copper 50 (53); top side 2220 mm2 of courtyards (48.5 %,
+  was 2325 mm2, 50.8 %); 272 components, 174 nets; the copper section of the check is as before but for the designators and one
+  more zone. `fab/main-bom.csv` has the fuse (C48467, F1..F3) where the holder (C108518) was; `hand-fitted.csv` is unchanged.
+- **Not done:** the render shows no body at F1..F3 (the stock footprint points at KiCad's 3D library, not installed here); a blown
+  fuse is now changed with a soldering iron or hot air (`docs/ROADMAP.md`, serviceability).

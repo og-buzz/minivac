@@ -157,7 +157,7 @@ FIXED = [
     # (stage 2) test pads of the power nets where their copper is: PACK+ in front of the XT30's PACK+ pin, VBUS on the rear-edge
     # VBUS strip, VSYS beside the top SYS capacitors
     ("tp_vbus", "F", 186.5, 114.7, 0),
-    ("vf.f1", "F", 150.6, 103.2, 180),              # fan fuse holder (VSYS -> VFAN), on top for a hand change; VSYS end (pad 1) toward the VSYS pour
+    ("vf.f1", "F", 150.6, 103.2, 180),              # fan fuse F3 (VSYS -> VFAN), on top (a holder until 2026-12-05); VSYS end (pad 1) toward the VSYS pour
     # leads through the left deck slot: brush motor (side entry, opening over the slot) with its bulk capacitor and driver beside it
     ("mot.j_brush", "F", 117.03, 102.55, 0),
     ("mot.ch_b.cbulk", "F", 125.02, 99.75, 0),
@@ -174,9 +174,9 @@ FIXED = [
     # front: forward distance sensor (lead under 8 cm) and camera lead, either side of the notch
     ("sns.j_tof", "F", 138.4, 76.6, 0),
     ("vf.j_cam", "F", 161.45, 77.35, 0),
-    # charge-input fuse holder beside the right slot, VBUS_RAW end (pad 1) up toward the receptacle
+    # charge-input fuse F1 beside the right slot, VBUS_RAW end (pad 1) up toward the receptacle
     ("chg_in.f1", "F", 190.8, 98.6, 270),
-    # motor fuse holder in the strip between the XT30 and H2; right drive motor's bulk capacitor beside it
+    # motor fuse F2 in the strip between the XT30 and H2; right drive motor's bulk capacitor beside it
     ("mot.f1", "F", 174.3, 101.75, 90),
     ("mot.ch_r.cbulk", "F", 181.9, 99.8, 0),
     # supervisor at the centre of the four bosses
@@ -270,6 +270,34 @@ HOLD = {
     # beside the place of the removed test pad TP17 (RESERVED): the reserved rectangle is not cell for cell the pad's box, and
     # without this line R116 moves 0.25 mm (and six parts placed after it by 0.001 to 0.003 mm)
     "sns.r_dis_pu": ("F", 115.429, 80.4, 270),      # R116
+    # (review fixes, 2026-12-05) the thermistor lead's ESD clamp D3 and 100 ohm R23 (charger.ato), in the free pocket under the board
+    # beside J2 pin 1 (the only free place within reach of the pin; found with the placer's own occupancy grid on the finished board)
+    "chg.d_ntc": ("B", 125.0, 111.5, 270),          # D3, pin 1 0.9 mm below J2 pin 1
+    "chg.r_ntc": ("B", 123.25, 113.5, 270),         # R23
+    # the same fixes changed the nets of R63 pin 1 (+3V3_AON -> MOT_VREF_EN), of U17 pin 4 (-> SW_FAULT) and of J2 pin 1 (NTC -> NTC_LEAD),
+    # which moves the placer's targets of these parts (and, through them, of the parts placed after them): each stays where it was
+    "sns.u1": ("B", 137.571, 94.787, 0),            # U17
+    "tp_ntc": ("F", 131.7, 106.258, 0),             # TP8
+    "mot.rvr_t": ("B", 134.093, 103.699, 90),       # R63
+    "r_scl_pu": ("B", 158.355, 81.721, 180),        # R38
+    "r_sda_pu": ("B", 143.966, 107.461, 0),         # R39
+    "sns.r_imu_cs": ("B", 144.081, 109.617, 0),     # R85
+    "sup.r_led": ("B", 140.466, 112.876, 180),      # R92
+    "sup.r_qon_pu": ("B", 136.557, 110.862, 0),     # R94
+    "vf.d_thr": ("B", 166.835, 72.835, 180),        # D20
+    # (fuses soldered again, 2026-12-05) the smaller fuse footprints at F1..F3 move the placer's targets of the parts placed by
+    # connection to them (the charge input's TVS D1, the VSYS test pad TP14), and the room they free would draw two SYS capacitors (C21,
+    # C22) 1 mm closer to the charger and, through those, six other parts: each stays where it was
+    "chg_in.d1": ("B", 192.05, 101.035, 270),               # D1
+    "tp_vsys": ("F", 178.8, 105.185, 0),                    # TP14
+    "chg.csys3": ("F", 171.45, 109.1, 0),                   # C21
+    "chg.csys4": ("F", 175.95, 110.6, 270),                 # C22
+    "mot.port_r.d_blk": ("B", 199.07, 108.7, 180),          # D14
+    "mot.port_r.rpd_enc": ("B", 189.5, 107.817, 90),        # R113
+    "mot.port_r.rpu_a": ("B", 190.685, 114.958, 0),         # R58
+    "mot.port_r.rpu_b": ("F", 189.754, 105.447, 0),         # R59
+    "mot.port_r.rs_a": ("B", 169.545, 92.74, 90),           # R60
+    "mot.port_r.rs_b": ("B", 169.564, 89.322, 90),          # R61
 }
 
 # ESCAPE: bands kept free round the pins of the fine-pitch ICs for their fan-out (address, side, grow, inner shrink or None,
@@ -1380,8 +1408,8 @@ def place():
     for fp in board.GetFootprints():
         if addr(fp) not in ("h1", "h2", "h3", "h4"):
             tidy_reference(fp)
-            # (stage 2) the silkscreen keeps the references of the parts a person handles or probes (ICs, connectors, fuse
-            # holders, inductors, transistors, switches, lights, test pads); the small resistors, capacitors and diodes, whose
+            # (stage 2) the silkscreen keeps the references of the parts a person handles or probes (ICs, connectors, fuses
+            # (holders until 2026-12-05), inductors, transistors, switches, lights, test pads); the small resistors, capacitors and diodes, whose
             # 1 mm text cannot sit beside them on this board, have it hidden (netlist.md and fab/main-cpl.csv give their places)
             ref = fp.GetReference()
             fp.Reference().SetVisible(not re.match(r"^(R|C|D)\d", ref))

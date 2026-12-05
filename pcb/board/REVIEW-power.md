@@ -322,6 +322,10 @@ permanently connected loads provide as soon as no charger holds GND down.
    and have the supervisor shed motor and fan load at once. The protector then trips only on a
    real short, where staying off until someone docks the robot is the safe outcome. Bench test: trip SCD on a
    full pack (12.6 V), plug a 5 V source, confirm recovery.
+   *Correction 2026-12-05 (board review):* 5 A or below, not about 6 A. All of the discharge
+   current flows through the BQ25798's battery switch, rated 6 A RMS continuous and 10 A for up
+   to 1 s (SLUSDV2C 6.3, IBAT); an alert at 6 A would let the load sit at that rating. `SPEC.md`
+   carries the new figure.
 2. *Self-restart without a charger.* No orderable BQ77915 variant has timer-only recovery. TI lists
    tCD_REC 250/500 ms options (8.5) but refers custom configurations to TI (10.2.2.1 step 4).
    TI BQ76905 (SLUSE97, 7.6.3) offers programmed-delay recovery with a retry limit ("Current
@@ -543,6 +547,20 @@ Assumptions:
 | **Total** | **≈ 1.35 mA** (≈ 0.31 mA without the supervisor) | **≈ 33…51 µA** | **≈ 23…40 µA** | |
 | **3.0 Ah lasts** | **≈ 3 months** (≈ 13 months without the supervisor) | **≈ 80…125 months (7…10 years)** | **≈ 100…180 months (8…15 years)** | |
 | **Biggest item** | supervisor; then INA228 supply | protector with its gate resistors (≈ 23 µA) | protector with its gate resistors | |
+
+*Correction 2026-12-05 (board review; the table above is left as it was written).* Two always-on
+dividers were missing from the "On, idle" column:
+
+- the motor drivers' current-reference divider (15 k + 10 k on `+3V3_AON`, `motor_drive.ato`):
+  132 µA at 3.3 V, about 46 µA from the pack (11.1 V, 85 %) all the time. **Now switched:** since
+  2026-12-05 its top is fed from supervisor pin PA8 (`MOT_VREF_EN`), so it draws only while a
+  motor may run; 0 when idle.
+- the battery-voltage divider `VSYS_SNS` (1.0 M + 270 k from VSYS, `main.ato`): 12.6 V / 1.27 M =
+  9.9 µA (8.7 µA at 11.1 V) straight from the pack whenever VSYS is up. **Remains.** It is 0 in
+  ship mode and shutdown (VSYS is then off).
+
+With the reference divider switched, the idle total grows by the 9.9 µA only: ≈ 1.36 mA (≈ 0.32 mA
+without the supervisor); the ship-mode and shutdown columns do not change.
 
 In ship mode and shutdown, the electronics drain less than a typical Li-ion cell's own
 self-discharge of a few percent per month [E, general knowledge]. In practice that sets the shelf

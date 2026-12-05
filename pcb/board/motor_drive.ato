@@ -6,7 +6,7 @@ import Electrical
 # Every part is a ready-made component from parts/ (made once with `ato create part`),
 # so a build needs neither the network nor the atopile sign-in.
 from "parts/Texas_Instruments_DRV8231ADDAR/Texas_Instruments_DRV8231ADDAR.ato" import Texas_Instruments_DRV8231ADDAR_package
-from "parts/Littelfuse_01550900M/Littelfuse_01550900M.ato" import Littelfuse_01550900M_package
+from "parts/Littelfuse_0451005_MRL/Littelfuse_0451005_MRL.ato" import Littelfuse_0451005_MRL_package
 from "parts/PANASONIC_EEHZA1E101XP/PANASONIC_EEHZA1E101XP.ato" import PANASONIC_EEHZA1E101XP_package
 from "parts/Samsung_Electro_Mechanics_CL31A106KAHNNNE/Samsung_Electro_Mechanics_CL31A106KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
 from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
@@ -189,7 +189,9 @@ module DriveMotorPort:
 
     Interface: power_aon (+3V3_AON, .lv = ground), sns_ref (+3V3_SNS, only the EN of the switch), motor_a, motor_b, enc_a, enc_b (after the series
     resistor, to the supervisor, clamped). Internal nodes for naming: enc_a_cn, enc_b_cn (at the connector, with the pull-up), enc_pwr (+3V3_ENC_x),
-    enc_sw (switch output, before the diode), fault_nc (the switch's open-drain FAULT, unused).
+    enc_sw (switch output, before the diode), fault (the switch's open-drain FAULT, active low; in main.ato the left port's goes with the
+    sensor-rail switch's on SW_FAULT to supervisor pin PC15, the right port's on ENC_R_FAULT to PD6, both pulled up inside the supervisor:
+    review fix 2026-12-05, it was left open).
     """
     power_aon = new ElectricPower
     sns_ref = new Electrical
@@ -201,7 +203,7 @@ module DriveMotorPort:
     enc_b_cn = new Electrical
     enc_pwr = new Electrical
     enc_sw = new Electrical
-    fault_nc = new Electrical
+    fault = new Electrical
 
     # J: JST SM06B-SRSS-TB(LF)(SN), LCSC C160405, 1 A per contact, 50 V, AWG 28 to 32 (supplier listing; JST eSH 1.0 A AC/DC (AWG 28) as read in REVIEW-control.md)
     j = new JST_SM06B_SRSS_TB_LF__SN_package
@@ -222,7 +224,7 @@ module DriveMotorPort:
     u_sw.EN ~ sns_ref
     u_sw.ILIM ~ power_aon.hv
     u_sw.OUT ~ enc_sw
-    u_sw._FAULT ~ fault_nc
+    u_sw._FAULT ~ fault              # open drain, active low (Table 5-1); VOL 180 mV at 1 mA, off leakage 1 uA max at 6.5 V (6.5 FAULT FLAG)
     # cin_sw: Samsung CL10B105KA8NNNC, 1 uF +/-10 %, 25 V, X7R, 0603
     cin_sw = new Samsung_Electro_Mechanics_CL10B105KA8NNNC_package
     power_aon.hv ~ cin_sw.1; cin_sw.2 ~ power_aon.lv
@@ -271,13 +273,14 @@ module MotorDrive:
     Interface:
       power_sys   VSYS (hv) and GND (lv): 9 to 12.6 V from the power path
       power_sns   +3V3_SNS: only enables the two encoder-supply switches (their EN pins), so the encoders are off with the sensor rail
-      power_3v3   +3V3_AON: current-regulation reference divider, input of the two encoder-supply switches, clamp rail of the encoder lines
+      power_3v3   +3V3_AON: input of the two encoder-supply switches, clamp rail of the encoder lines (and ground of the reference divider)
+      vref_en     top of the current-regulation reference divider: a supervisor output (PA8, MOT_VREF_EN), high only while a motor may run
       mot_l_in1, mot_l_in2, mot_r_in1, mot_r_in2, mot_b_in1, mot_b_in2   logic inputs (100 kohm pull-down each)
       mot_l_isns, mot_r_isns, mot_b_isns                                 analogue outputs, 2.25 V per ampere, 1.59 kHz low-pass
       enc_l_a, enc_l_b, enc_r_a, enc_r_b                                 encoder channels, 1 kohm in series, 10 kohm pull-up, BAT54S clamp
     Internal nets for naming from main.ato: vmot, vref, mot_l_a, mot_l_b, mot_r_a, mot_r_b, mot_b_a, mot_b_b,
       ch_l.ipropi, ch_r.ipropi, ch_b.ipropi, port_l.enc_a_cn, port_l.enc_b_cn, port_r.enc_a_cn, port_r.enc_b_cn,
-      port_l.enc_pwr, port_r.enc_pwr (+3V3_ENC_L / _R), port_l.enc_sw, port_r.enc_sw, port_l.fault_nc, port_r.fault_nc.
+      port_l.enc_pwr, port_r.enc_pwr (+3V3_ENC_L / _R), port_l.enc_sw, port_r.enc_sw, port_l.fault, port_r.fault.
     """
     power_sys = new ElectricPower
     power_sns = new ElectricPower
@@ -287,6 +290,7 @@ module MotorDrive:
 
     vmot = new Electrical
     vref = new Electrical
+    vref_en = new Electrical
     mot_l_a = new Electrical
     mot_l_b = new Electrical
     mot_r_a = new Electrical
@@ -308,20 +312,14 @@ module MotorDrive:
     enc_r_b = new Electrical
 
     # ---- Motor fuse, VSYS to VMOT, ahead of the bulk capacitors (so a shorted capacitor or driver opens it) ----
-    # Fuse (not soldered, in the holder XF1 below): Littelfuse 0451005.MRL, LCSC C48467, 2410 (6.1 x 2.6 mm), very fast acting, 5 A, 125 V.
+    # Fuse (soldered): Littelfuse 0451005.MRL, LCSC C48467, 2410 (6.1 x 2.6 mm), very fast acting, 5 A, 125 V.
     # FUSE DS: 12.5 mohm nominal cold resistance (at 0.5 A), 5.566 A2s, 100 % for 4 h minimum, 200 % within 5 s.
     # Worst case load: three motors in current regulation at the 0.65 A upper end of the limit = 1.95 A = 39 % of rating, drop 1.95 A x 12.5 mohm
     # = 24 mV (more when the fuse is warm); 39 % is under the 75 % of the 25 % continuous derating of FUSE DS.
-    # Added 2026-12-03: the fuse is no longer soldered. XF1 is the bare holder Littelfuse 01550900M (OMNI-BLOK 155900, LCSC C108518, 125 V, 10 A,
-    #   9.73 x 5.03 mm, 3.81 mm high with the fuse fitted; Littelfuse datasheet "154/154T/154L/154TL Series OMNI-BLOK Fuse and Holder Assembly",
-    #   rev. 09/16/20, p.1 note ** (holder rated 125 V, 10 A), p.2 Dimensions and Recommended Pad Layout). Footprint: stock KiCad
-    #   Fuse:Fuseholder_Littelfuse_Nano2_154x (pads 4.24 x 3.81 mm at +/-3.185 mm), which equals that drawing (the supplier's own footprint,
-    #   3.8 x 3 mm pads at +/-3.4 mm, did not). Pins 1 and 2 are the two contacts, polarity irrelevant. The FUSE is a separate part to buy and push in by
-    #   hand, NOT soldered: Littelfuse 0451005.MRL (5 A, LCSC C48467), or 0453005.MRL (same ratings, silver caps): the datasheet (p.1 note) says
-    #   a 451, 453 or 448 series fuse may be fitted. It is the same fuse as before, so the reasoning below stands; the holder adds a contact
-    #   resistance that the datasheet does not state (UNVERIFIED; the drop and heat of the holder's two contacts at 5 A are not known), and the holder's 10 A is
-    #   twice the fuse's 5 A, so the holder is never the weak link.
-    f1 = new Littelfuse_01550900M_package
+    # Soldered (changed 2026-12-05): from 2026-12-03 the fuse was pushed into a holder (Littelfuse 01550900M); now it is soldered to the
+    #   board again and placed by the assembler. Part folder parts/Littelfuse_0451005_MRL (stock KiCad footprint Fuse_Littelfuse-NANO2-451_453,
+    #   Littelfuse's recommended pad layout: pads 1.96 x 3.15 mm, 2.95 mm gap). Pins 1 and 2 are the end caps, no polarity.
+    f1 = new Littelfuse_0451005_MRL_package
     power_sys.hv ~ f1.1; f1.2 ~ vmot
 
     # ---- Reference for the current regulation, DS 7.4.2.2 Equation 3: ITRIP x AIPROPI = VVREF / RIPROPI ----
@@ -335,11 +333,19 @@ module MotorDrive:
     #   A positive error trips earlier. Result: 0.52 A minimum, 0.65 A maximum (0.586 A nominal). Wheel motors at normal running current
     #   (well below the 0.75 A stall) are unaffected; starting torque is limited to about 70 % of stall torque.
     # New reading: unchanged 2.25 V per ampere (RIPROPI is still 1.5 k), full scale at 3.3 V = 1.47 A; reading at the limit = 1.32 V.
-    # Divider current 3.3 V / 25 k = 132 uA from +3V3_AON. Source impedance 15 k || 10 k = 6 kohm, 100 nF at each VREF pin.
+    # Divider current 3.3 V / 25 k = 132 uA. Source impedance 15 k || 10 k = 6 kohm, 100 nF at each VREF pin.
+    # Review fix 2026-12-05: the divider's top is fed from supervisor pin PA8 (net MOT_VREF_EN, supervisor.ato), not from +3V3_AON, so its
+    #   132 uA flows only while firmware drives the pin high (motors in use); it was an always-on drain. PA8 is a plain I/O (FT_fcs, DS13560
+    #   Table 12 pin 36), not touched by the ROM bootloader (AN2606 Table 112). Pin low, floating (reset: analog input, Table 11 note) or
+    #   pulled down by its UCPD dead-battery resistor (Table 12 note 4): VREF = 0 V, ITRIP = 0 (Eq. 3), the bridges deliver no current,
+    #   so a motor cannot run without the pin: fail safe. FIRMWARE: drive PA8 high before driving a motor, wait 5 x 6 kohm x 100 nF x 3
+    #   (the three VREF capacitors) = about 9 ms for VREF to settle, and drive it low when all three motors are off.
+    #   Pin drop: VOH >= VDD - 0.4 V at 2 mA for FT_c pins (DS Table 57); at 0.13 mA that is at most about 26 mV (0.8 % of 3.3 V,
+    #   linear estimate), so ITRIP sits at most 0.8 % lower than computed above (0.516 A minimum).
     # rvr_t: UNI-ROYAL 0603WAF1502T5E, C22809, 15 kohm +/-1 %;  rvr_b: UNI-ROYAL 0603WAF1002T5E, C25804, 10 kohm +/-1 %
     rvr_t = new UNI_ROYAL_0603WAF1502T5E_package
     rvr_b = new UNI_ROYAL_0603WAF1002T5E_package
-    power_3v3.hv ~ rvr_t.1; rvr_t.2 ~ vref
+    vref_en ~ rvr_t.1; rvr_t.2 ~ vref
     vref ~ rvr_b.1; rvr_b.2 ~ power_3v3.lv
 
     # ---- The three drivers ----
