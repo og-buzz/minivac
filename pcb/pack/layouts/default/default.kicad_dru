@@ -1,13 +1,13 @@
 (version 1)
 # Custom design rules for the pack board, written by layout_pack.py (edit RULES / DRU_TEXT there, not here).
-# Source: JLCPCB "PCB Capabilities" page, 2-layer, 1 oz (see README "Design rules"); values with margin.
+# Source: PCBWay capabilities, 2-layer, 2 oz (see README "Design rules" and ../PCBWAY.md); values with margin.
 
 (rule "plated hole annular ring 0.2 mm"
     (constraint annular_width (min 0.2mm))
     (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'"))
 
-(rule "via annular ring 0.15 mm"
-    (constraint annular_width (min 0.15mm))
+(rule "via annular ring 0.25 mm"
+    (constraint annular_width (min 0.25mm))
     (condition "A.Type == 'Via'"))
 
 (rule "non-plated holes 0.5 mm or more"

@@ -41,11 +41,12 @@ X0, Y0 = 100.0, 100.0          # top-left corner of the outline (outline_rect.py
 W, H = 30.0, 26.0              # outline size (outline_rect.py)
 
 # ---------------------------------------------------------------------------------------------
-# Design rules: the pack board's (JLCPCB 2-layer, 1 oz, with margin; source in ../pack/README.md "Design rules")
+# Design rules: PCBWay 2-layer, 1 oz outer copper (their capabilities page, read 2026-12-05; ../PCBWAY.md): track 5 mil (0.127 mm), space 6 mil
+# (0.152 mm), annular ring 0.15 mm, drill 0.30 mm. The nets' own clearance (net classes below) stays 0.2 mm, so the DRC holds the layout to more than PCBWay asks.
 # ---------------------------------------------------------------------------------------------
 RULES = {
-    "min_clearance": 0.2,
-    "min_track_width": 0.2,
+    "min_clearance": 0.152,
+    "min_track_width": 0.127,
     "min_via_diameter": 0.6,
     "min_through_hole_diameter": 0.3,
     "min_via_annular_width": 0.15,
@@ -68,7 +69,7 @@ POWER_NETS = ["+5V_VIS", "XIAO_5V", "CAM_LED_A", "CAM_LED_K"]
 POWER_MIN_WIDTH = 0.5
 DRU_TEXT = """(version 1)
 # Custom design rules for the camera board, written by layout_camera.py (edit DRU_TEXT there, not here).
-# Source: JLCPCB "PCB Capabilities" page, 2-layer, 1 oz (see ../pack/README.md "Design rules"); values with margin.
+# Source: PCBWay capabilities, 2-layer, 1 oz (see ../PCBWAY.md): ring 0.15 mm, drill 0.30 mm; the net classes keep 0.2 mm clearance.
 
 (rule "plated hole annular ring 0.2 mm"
     (constraint annular_width (min 0.2mm))
@@ -198,6 +199,15 @@ HOLE_KEEPOUT_R = 3.2           # no copper within this radius of a hole centre (
 ANT_KEEPOUT_R = 5.0
 UFL_LOCAL = (4.039, -1.631)    # U.FL centre in the module footprint's own coordinates (gen_xiao_fp.py)
 
+# Fiducials (PCBWay assembly: 1.0 mm copper dot, 2.0 mm solder-mask opening, three per assembled side; both sides are fitted here).
+# Places found by a search for spots 1.3 mm clear of every pad, track and via, 1.1 mm of every part outline and silkscreen, the antenna
+# circle and the screw-head circles, and 1.5 mm of the edge (README "Fiducials"). They lie in the ground pour: a rule area keeps the pour
+# 1.05 mm from the centre, so the mask opening shows bare board round the dot. A fiducial is a footprint without a net, left out of the
+# BOM and the placement files. Top: only a strip 2 mm wide is free (lower right), so the three stand in a narrow triangle; bottom: an L.
+FIDUCIALS = {"FID1": ("F", 26.5, 17.0), "FID2": ("F", 28.0, 21.0), "FID3": ("F", 26.5, 24.5),
+             "FID4": ("B", 2.5, 18.0), "FID5": ("B", 2.5, 24.0), "FID6": ("B", 6.0, 24.0)}
+FID_DOT, FID_OPENING = 1.0, 2.0
+
 # Silkscreen: text put on the Value field of a footprint: reference -> (text, dx, dy, rotation)
 LABELS = {
     "TP1": ("5V", -1.5, 0.0, 90), "TP2": ("0V", -1.5, 0.0, 90),
@@ -254,7 +264,7 @@ def load():
     want = (X0, Y0, X0 + W, Y0 + H)
     if any(abs(a - b) > 0.06 for a, b in zip(got, want)):
         sys.exit(f"outline {got} is not the expected {want}: run outline_rect.py first (and keep its W, H equal to this script's)")
-    fps = {fp.GetReference(): fp for fp in board.GetFootprints()}
+    fps = {fp.GetReference(): fp for fp in board.GetFootprints() if not fp.GetReference().startswith("FID")}
     table = dict(FIXED)
     table.update({r: v[0] for r, v in PLACE.items()})
     missing, extra = set(table) - set(fps), set(fps) - set(table)
@@ -372,6 +382,46 @@ def circle_poly(cx, cy, r, n=48):
     return s
 
 
+def add_fiducials(board, fps):
+    """Remove any fiducial of an earlier run and add the ones in FIDUCIALS (each with its no-pour rule area)."""
+    for fp in list(board.GetFootprints()):
+        if fp.GetReference().startswith("FID"):
+            board.RemoveNative(fp)
+    for ref, (side, x, y) in FIDUCIALS.items():
+        fp = pcbnew.FOOTPRINT(board)
+        fp.SetReference(ref)
+        fp.SetValue("Fiducial")
+        fp.Reference().SetVisible(False)
+        fp.Value().SetVisible(False)
+        fp.SetAttributes(pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_POS_FILES | pcbnew.FP_EXCLUDE_FROM_BOM)
+        pad = pcbnew.PAD(fp)
+        pad.SetNumber("")
+        pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+        pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(FID_DOT), pcbnew.FromMM(FID_DOT)))
+        ls = pcbnew.LSET()
+        ls.AddLayer(pcbnew.F_Cu)
+        ls.AddLayer(pcbnew.F_Mask)
+        pad.SetLayerSet(ls)
+        pad.SetLocalSolderMaskMargin(pcbnew.FromMM((FID_OPENING - FID_DOT) / 2))
+        fp.Add(pad)
+        board.Add(fp)
+        fp.SetPosition(pt(x, y))
+        if side == "B":
+            fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+        k = pcbnew.ZONE(board)
+        k.SetIsRuleArea(True)
+        k.SetZoneName("no pour: " + ref)
+        k.SetLayer(pcbnew.F_Cu if side == "F" else pcbnew.B_Cu)
+        k.SetDoNotAllowCopperPour(True)
+        k.SetDoNotAllowTracks(True)
+        k.SetDoNotAllowVias(True)
+        k.SetDoNotAllowPads(False)
+        k.SetDoNotAllowFootprints(False)
+        k.Outline().Append(circle_poly(x, y, FID_OPENING / 2 + 0.05))
+        board.Add(k)
+
+
 def route():
     write_rules()                       # before loading, so that the zone filler uses these rules
     board, fps = load()
@@ -451,6 +501,7 @@ def route():
     ux, uy = ufl_xy(fps)
     rule_area("no pour: antenna connector", ux, uy, ANT_KEEPOUT_R, False)
 
+    add_fiducials(board, fps)
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     board.Save(BOARD_FILE)
     print(f"route: {nseg} track segments, {len(VIAS)} vias, {len(ZONES)} pours filled, 3 rule areas "
@@ -534,6 +585,93 @@ def silk_report(board):
         print(f"  silkscreen {side}: {len(cross)} other findings" + (":" if cross else ""))
         for c in cross:
             print("    " + c)
+
+
+def fiducial_check(board, x0, y0, fids, dot, opening, keep_circles=()):
+    """Measure every fiducial on the board file (not the table): per side the count; for each one the dot and opening size, that it is in the
+    placement-file exclusions, and the distance from its centre to the nearest copper (pad, track, via, pour) of anything else, to the nearest
+    part outline (courtyard, or the fab box) and silkscreen, to the board edge and to each circle in keep_circles (name, cx, cy, r: screw
+    heads, antenna). Returns (problems, lines)."""
+    lines, problems = [], 0
+    found = {fp.GetReference(): fp for fp in board.GetFootprints() if fp.GetReference().startswith("FID")}
+    if set(found) != set(fids):
+        return 1, [f"FAIL  fiducials on the board {sorted(found)} differ from the table {sorted(fids)}"]
+    outl = pcbnew.SHAPE_POLY_SET()
+    board.GetBoardPolygonOutlines(outl)
+
+    for ref in sorted(fids):
+        fp = found[ref]
+        side = "B" if fp.IsFlipped() else "F"
+        cu = pcbnew.B_Cu if side == "B" else pcbnew.F_Cu
+        sk = pcbnew.B_SilkS if side == "B" else pcbnew.F_SilkS
+        cy_l = pcbnew.B_CrtYd if side == "B" else pcbnew.F_CrtYd
+        c = fp.GetPosition()
+        pads = list(fp.Pads())
+        ok_attr = fp.IsExcludedFromBOM() and fp.IsExcludedFromPosFiles()
+        size = pcbnew.ToMM(pads[0].GetSize(cu).x)
+        mask = size + 2 * pcbnew.ToMM(pads[0].GetLocalSolderMaskMargin())
+        copper, other = pcbnew.SHAPE_POLY_SET(), pcbnew.SHAPE_POLY_SET()
+        for t in board.GetTracks():
+            if t.IsOnLayer(cu):
+                ps = pcbnew.SHAPE_POLY_SET()
+                t.TransformShapeToPolygon(ps, cu, 0, pcbnew.FromMM(0.02), pcbnew.ERROR_INSIDE)
+                copper.Append(ps)
+        for q in board.GetFootprints():
+            if q.GetReference() == ref:
+                continue
+            for p in q.Pads():
+                if p.IsOnLayer(cu) or p.HasHole():
+                    ps = pcbnew.SHAPE_POLY_SET()
+                    p.TransformShapeToPolygon(ps, cu, 0, pcbnew.FromMM(0.02), pcbnew.ERROR_INSIDE)
+                    copper.Append(ps)
+            cyd = q.GetCourtyard(cy_l)
+            if cyd.OutlineCount():
+                other.Append(cyd)
+            else:
+                bb = q.GetBoundingBox(False)
+                box = pcbnew.SHAPE_POLY_SET()
+                box.NewOutline()
+                for x, y in ((bb.GetLeft(), bb.GetTop()), (bb.GetRight(), bb.GetTop()), (bb.GetRight(), bb.GetBottom()), (bb.GetLeft(), bb.GetBottom())):
+                    box.Append(x, y)
+                if q.GetLayer() == cu:
+                    other.Append(box)
+            for g in q.GraphicalItems():
+                if g.GetLayer() == sk:
+                    ps = pcbnew.SHAPE_POLY_SET()
+                    g.TransformShapeToPolygon(ps, sk, 0, pcbnew.FromMM(0.02), pcbnew.ERROR_INSIDE)
+                    other.Append(ps)
+            for f in q.GetFields():
+                if f.IsVisible() and f.GetLayer() == sk:
+                    bb = f.GetBoundingBox()
+                    box = pcbnew.SHAPE_POLY_SET()
+                    box.NewOutline()
+                    for x, y in ((bb.GetLeft(), bb.GetTop()), (bb.GetRight(), bb.GetTop()), (bb.GetRight(), bb.GetBottom()), (bb.GetLeft(), bb.GetBottom())):
+                        box.Append(x, y)
+                    other.Append(box)
+        pour = pcbnew.SHAPE_POLY_SET()
+        for z in board.Zones():
+            if not z.GetIsRuleArea() and z.IsOnLayer(cu):
+                pour.Append(z.GetFilledPolysList(cu))
+
+        def d(ps):
+            if ps.OutlineCount() == 0:
+                return 99.0
+            return 0.0 if ps.Contains(c) else pcbnew.ToMM(math.sqrt(ps.SquaredDistance(c)))
+
+        dc, do, dp = d(copper), d(other), d(pour)
+        edge = pcbnew.ToMM(math.sqrt(min(outl.Outline(i).SquaredDistance(c, True) for i in range(outl.OutlineCount()))))
+        cx, cy = pcbnew.ToMM(c.x) - x0, pcbnew.ToMM(c.y) - y0
+        kc = [(n, math.hypot(cx - kx, cy - ky) - kr) for n, kx, ky, kr in keep_circles]
+        good = (abs(size - dot) < 1e-6 and abs(mask - opening) < 1e-6 and ok_attr and dc >= opening / 2 + 0.1 and do >= opening / 2 + 0.05
+                and dp >= opening / 2 and all(v >= 0 for _, v in kc))
+        problems += 0 if good else 1
+        lines.append(f"{'ok  ' if good else 'FAIL'}  {ref} {side} at ({cx:.2f}, {cy:.2f}): dot {size:g} mm, mask opening {mask:g} mm, out of BOM and placement file {ok_attr}; "
+                     f"nearest other copper {dc:.2f} mm, pour {dp:.2f} mm, part outline or silk {do:.2f} mm, edge {edge:.2f} mm"
+                     + "".join(f"; {n} {v:+.2f} mm outside" for n, v in kc))
+    for side in ("F", "B"):
+        n = sum(1 for fp in found.values() if fp.IsFlipped() == (side == "B"))
+        lines.append(f"      {n} fiducial(s) on the {'top' if side == 'F' else 'bottom'} side")
+    return problems, lines
 
 
 def check():
@@ -661,6 +799,14 @@ def check():
                 f = z.GetFilledPolysList(lay)
                 print(f"        pour {z.GetZoneName()!r}: {f.Area() / 1e12:.0f} mm2 in {f.OutlineCount()} piece(s)")
     silk_report(board)
+    print("Fiducials:")
+    ux, uy = ufl_xy(fps)
+    bad, lines = fiducial_check(board, X0, Y0, FIDUCIALS, FID_DOT, FID_OPENING,
+                                [("screw head " + r, rel(fps[r].GetPosition())[0], rel(fps[r].GetPosition())[1], HOLE_KEEPOUT_R) for r in ("H1", "H2")]
+                                + [("antenna circle", ux, uy, ANT_KEEPOUT_R)])
+    for ln in lines:
+        print("  " + ln)
+    result(bad == 0, "fiducials: 1.0 mm dot, 2.0 mm opening, out of the parts and placement files, clear of copper, parts, silk, screw heads and the antenna circle")
     print(f"check: {problems} problem(s)")
     return problems
 

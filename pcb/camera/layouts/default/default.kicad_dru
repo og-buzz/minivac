@@ -1,6 +1,6 @@
 (version 1)
 # Custom design rules for the camera board, written by layout_camera.py (edit DRU_TEXT there, not here).
-# Source: JLCPCB "PCB Capabilities" page, 2-layer, 1 oz (see ../pack/README.md "Design rules"); values with margin.
+# Source: PCBWay capabilities, 2-layer, 1 oz (see ../PCBWAY.md): ring 0.15 mm, drill 0.30 mm; the net classes keep 0.2 mm clearance.
 
 (rule "plated hole annular ring 0.2 mm"
     (constraint annular_width (min 0.2mm))

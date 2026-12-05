@@ -31,6 +31,10 @@ The pack board is laid out and has manufacturing files (`pack/fab/`, PCBWay set 
 - `PCBWAY.md`: PCBWay's published figures with their sources, the three boards measured against them (every mismatch with coordinates), and what could not be established.
 - `board/outline.svg`, `outline.png`: picture of the board (outline, markings, footprints).
 
+## Panels (pack and camera boards)
+
+Both small boards are under PCBWay's 50 x 100 mm minimum for machine assembly. The route chosen (2026-12-05): upload the single board and choose "Panel by PCBWay" on the order form, with a remark asking for tab routing and a panel drawing for approval; PCBWay's own pages say they panelise a single board for free and add two break-away rails to assembly orders. No panel Gerber set is written. Each board carries its own fiducials (pack: three on the top side; camera: three on each side), written by `pack/layout_pack.py` and `camera/layout_camera.py` and left out of the parts lists and placement files. The steps are in each board's README ("How to order"); the pages, the figures and what could not be confirmed are in `PCBWAY.md` ("Panels").
+
 ## Regenerate
 
     export PATH="$HOME/.local/bin:$PATH"
