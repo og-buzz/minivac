@@ -12,4 +12,4 @@ Trial split of the main board, placement stage: see `../SPLIT.md` (partition, ca
 - `layout_drives.py`: places every part (engine `../control/splitlib.py`), outline, holes, fiducials, the bottom ground plane
   outline, PCBWay rules, checks, DRC, picture `layout_drives.png`. Two copper layers.
 
-Build offline as in `../board/NOTES.md`, then `python3 layout_drives.py` after the CONTROL layout.
+Build offline as in `../board/NOTES.md`, then `python3 layout_drives.py`.
