@@ -14,11 +14,13 @@ there is no copper yet. `board/`, `pack/` and `camera/` are unchanged. Nothing w
 
 | Board | Size (mm) | Copper layers | Parts on | Footprints (from the old board + added) | Fill of the top side |
 |---|---|---|---|---|---|
-| POWER | 100 x 50 | 4 (In1 GND, In2 VSYS) | top only | 96 + 9 = 105 | 47 % of the board, 58 % of the usable area |
-| DRIVES | 100 x 50 | 2 (B.Cu GND) | top only | 49 + 20 = 69 | 38 % / 46 % |
-| CONTROL | 100 x 50 | 4 (In1 GND, In2 +3V3_AON) | top only | 123 + 9 = 132 | 60 % / 73 % |
+| POWER | 76 x 46 (was 100 x 50) | 4 (In1 GND, In2 VSYS) | top only | 96 + 9 = 105 | 62 % of the board, 70 % of the usable area |
+| DRIVES | 71 x 44 (was 100 x 50) | 2 (B.Cu GND) | top only | 49 + 20 = 69 | 60 % / 69 % |
+| CONTROL | 87 x 50 (was 100 x 50) | 4 (In1 GND, In2 +3V3_AON) | top only | 123 + 9 = 132 | 64 % / 71 % |
 
-"Usable area": inside the 3 mm edge margin, clear of the four holes (4086 mm2). Added on every board: its cable connectors,
+The outlines were 100 x 50 mm only because that is PCBWay's smallest board for assembly without a panel; since 2026-12-06 the
+boards are to be ordered "Panel by PCBWay" and each has the smallest outline that keeps every part, the holes and room to route
+(section 4). "Usable area": inside the 1.0 mm edge margin, clear of the four holes. Added on every board: its cable connectors,
 three fiducials, four mounting holes; on DRIVES also the side-brush channel (section 3, 11 parts). 96 + 49 + 123 = 268 = every
 footprint of the old board apart from its four mounting holes.
 
@@ -61,28 +63,34 @@ Choices made where the partition was open:
 ## 2. Cable joins
 
 Three cables, one per pair of boards, each a straight cable (wire k on pin k at both ends). The board-side connectors are
-right-angle through-hole headers on the FRONT edge (y = 0) of each board, their mating face 0.5 mm inside the edge, so that the
-plug and the cable lie beyond the edge and add no height over the board.
+right-angle through-hole headers on the FRONT edge (y = 0) of each board, their mating face 1.0 mm inside the edge (section 5), so
+that the plug and the cable lie beyond the edge and add no height over the board.
 
 | Seam | Boards | Board connectors | Family, why | Pins | Cable |
 |---|---|---|---|---|---|
 | A | POWER - DRIVES | J20 (POWER), J22 (DRIVES): Molex 43045-0400, LCSC C122413 | Micro-Fit 3.0, 3.0 mm, locking wire-to-board power connector: motor current, latch, polarised housing; 8.5 A per contact as listed (LCSC) against 1.15 A | 2 x 2 | 2 x 20 AWG, 60 to 150 mm |
 | B | DRIVES - CONTROL | J23 (DRIVES), J25 (CONTROL): Ckmtw B-3000R26P-0110, LCSC C146626 | Shrouded IDC box header, 2.54 mm, centre key: logic and readings at milliamps, one flat cable for 26 lines, sockets pressed in a vice | 2 x 13 | 26-way 1.27 mm flat cable, 28 AWG, 60 to 150 mm |
-| C | POWER - CONTROL | J21 (POWER), J26 (CONTROL): Ckmtw B-3000R20P-0110, LCSC C132444 | The same family as B, 20 pins (a different count from B) | 2 x 10 | 20-way 1.27 mm flat cable, 28 AWG, 60 to 150 mm |
+| C | POWER - CONTROL | J21 (POWER), J26 (CONTROL): Xunda XDJN200-2-10-W-5.7-G0, LCSC C22371480 | Box header like B's, but 2.00 mm pitch: a cable C socket cannot mate with B's 2.54 mm headers, nor B's with C's (below) | 2 x 10 | 20-way 1.0 mm flat cable, 30 AWG (assumed), 60 to 150 mm |
 
 Current per pin decided the family: only seam A carries motor current; the largest current on a flat-cable pin is 0.25 A
-(a ground pin of C, below), against 1 A per contact of the IDC sockets (LCSC listing) and 3 A of the headers.
+(a ground pin of C, below), against 1 A per contact of the IDC sockets (LCSC listings, both pitches) and 3 A (B) and 2 A (C) of
+the headers.
 
 The pin counts: B needs 21 lines that are not ground (18 signals and three static lines) and C 15. Of the larger sizes, Ckmtw's
-right-angle header and its socket are both in the parts database for 2 x 10, 12, 13, 17, 20; 2 x 15 has a header but no socket. Both
-headers must fit the 84 mm of CONTROL's front edge between the hole keep-outs: 2 x 13 + 2 x 10 take 77.6 mm, 2 x 17 + 2 x 10
-would take 86 mm. Hence 2 x 13 for B with 5 grounds; the static lines (`+3V3_SNS`, `MOT_VREF_EN`, `+3V3_AON`, low impedance
-at the CONTROL end) serve as further returns between groups.
+right-angle 2.54 mm header and its socket are both in the parts database for 2 x 10, 12, 13, 17, 20; 2 x 15 has a header but no
+socket. Both headers sit side by side on CONTROL's front edge, between the front holes' keep-outs, and so set that board's width:
+J25 (2 x 13, 2.54 mm) takes 41.7 mm and J26 (2 x 10, 2.00 mm) 28.4 mm of courtyard. Hence 2 x 13 for B with 5 grounds; the
+static lines (`+3V3_SNS`, `MOT_VREF_EN`, `+3V3_AON`, low impedance at the CONTROL end) serve as further returns between groups.
 
 **Not reversible, not swappable:** the Micro-Fit housing is polarised and latches; the box headers' shrouds take the IDC
-socket's key one way only. The power cable cannot meet a box header. Cables B and C use the same family with different pin
-counts; a 2 x 13 socket does not enter a 2 x 10 header, but a 2 x 10 socket can be pushed into the 2 x 13 header of J25 or
-J23 (open question 4). Silkscreen labels at the routing stage: "A PWR", "B DRV-CTL", "C PWR-CTL".
+socket's key one way only. The power cable cannot meet a box header. Cables B and C have different pitches (until 2026-12-06
+both were 2.54 mm, and a 2 x 10 socket could be pushed into the 2 x 13 header). Now: B's socket (2.54 mm, 2 x 13, about
+38 x 6 mm) is longer and wider than C's whole 2.00 mm header body (27.3 x 5.7 mm outside, maker's drawing), so it cannot enter
+that shroud. C's socket (2.00 mm, 2 x 10, 21.1 x 4.2 mm) is small enough to enter B's 2.54 mm shroud, but its contact holes
+stand on a 2.00 x 2.00 mm grid and the header's pins on 2.54 x 2.54 mm: along a row the offset grows by 0.54 mm a pin, so only
+one or two neighbouring columns can line up at a time and the other pins stand on the socket's face; it cannot be pushed on far
+enough for a contact to touch a pin. This is reasoned from the two makers' drawings; it was not tried with parts (open
+question 4). Silkscreen labels at the routing stage: "A PWR", "B DRV-CTL", "C PWR-CTL".
 
 **Fast edges and their returns:** every pair of fast lines lies beside a ground wire in the flat cable: the bridge inputs
 (PWM, 25 kHz, firmware sets the slowest GPIO speed), the encoder channels, and on C the I2C lines, each of which has a ground
@@ -147,30 +155,33 @@ peak (camera board's module, `camera/layout_camera.py`) = 0.2 A per pin; ground 
 ### Ground loop
 
 The three cables close a ground loop (POWER - DRIVES - CONTROL - POWER), so part of the motor return runs through the flat
-cables. Estimate, with assumed resistances (20 AWG 33 mohm/m; 28 AWG flat-cable wire 0.22 ohm/m; 10 mohm per Micro-Fit
-contact and 20 mohm per IDC contact, not taken from the makers' sheets) and 100 mm cables, at the worst motor current
-(2.3 A, every bridge at its limit) with CONTROL's own loads (0.68 A):
+cables. Estimate, with assumed resistances (20 AWG 33 mohm/m; flat-cable wire 0.22 ohm/m for B's 28 AWG and 0.34 ohm/m for C's
+30 AWG; 10 mohm per Micro-Fit contact and 20 mohm per IDC contact, not taken from the makers' sheets), at the worst motor
+current (2.3 A, every bridge at its limit) with CONTROL's own loads (0.68 A); recalculated on 2026-12-06 for cable C's 1.0 mm
+flat cable:
 
 | | 60 mm cables | 100 mm | 150 mm |
 |---|---|---|---|
-| Ground path resistance A / B / C (mohm) | 11.0 / 10.6 / 10.6 | 11.7 / 12.4 / 12.4 | 12.5 / 14.6 / 14.6 |
-| Ground current A / B / C (A) | 1.74 / 0.56 / 1.24 | 1.80 / 0.50 / 1.18 | 1.85 / 0.45 / 1.13 |
-| DRIVES above POWER / CONTROL above POWER / DRIVES above CONTROL (mV) | 19 / 13 / 6.0 | 21 / 15 / 6.3 | 23 / 17 / 6.6 |
+| Ground path resistance A / B / C (mohm) | 11.0 / 10.6 / 12.1 | 11.7 / 12.4 / 14.8 | 12.5 / 14.6 / 18.2 |
+| Ground current A / B / C (A) | 1.79 / 0.51 / 1.19 | 1.87 / 0.43 / 1.11 | 1.94 / 0.36 / 1.04 |
+| DRIVES above POWER / CONTROL above POWER / DRIVES above CONTROL (mV) | 20 / 14 / 5.4 | 22 / 16 / 5.3 | 24 / 19 / 5.3 |
 
-Effects: the current readings (made at DRIVES, converted at CONTROL) read 6.6 mV high at most: 2.9 mA on a wheel or the brush
-roll (2.25 V/A), 1.5 mA on the side brush (4.41 V/A); `VSYS_SNS` reads 17 mV low at most (0.14 % of 12 V); the CC readings
+Effects: the current readings (made at DRIVES, converted at CONTROL) read 5.4 mV high at most: 2.4 mA on a wheel or the brush
+roll (2.25 V/A), 1.2 mA on the side brush (4.41 V/A); `VSYS_SNS` reads 19 mV low at most (0.16 % of 12 V); the CC readings
 and the logic levels move by under 20 mV. None matters. In normal running (wheels well under their limit) the figures are a
-fraction of these. The flat-cable ground contacts carry 0.25 A at most against 1 A. Not done: a single ground path (one board
+fraction of these. The flat-cable ground contacts carry 0.24 A at most against 1 A. Not done: a single ground path (one board
 as the only link), because then every logic line between the other two would have its return through a third board.
 
 ### I2C across cable C
 
-The bus runs from POWER (charger, monitor) through J21, cable C and J26 to CONTROL. Straight-line lengths from the placement:
-SCL 44 mm on POWER and 95 mm on CONTROL (139 mm, the longer line), SDA 42 + 70 mm. With 1.3 times that routed at the 2 pF/cm
-of `board/main.ato` (36 pF), 2 pF per mated contact (assumed, 4 pF) and 9 pF for 150 mm of flat cable (60 pF/m between two
-ground wires, assumed, not from a maker's sheet), the bus sum of `board/main.ato` becomes 10 + 4 + 28 + 5 + 1 + 36 + 4 + 9 =
-97 pF: rise time 0.8473 x 3.3 k x 97 pF = 271 ns, under the 300 ns of fast mode and under the 107 pF the 3.3 k pull-ups allow.
-Less margin than on the single board (68 pF) and than the stack (88 pF); measure at bring-up; 2.2 k pull-ups restore it.
+The bus runs from POWER (charger, monitor) through J21, cable C and J26 to CONTROL. Straight-line lengths from the placement
+(minimum spanning tree over each net's pads, compact outlines, 2026-12-06): SCL 27 mm on POWER and 73 mm on CONTROL (100 mm,
+the longer line), SDA 26 + 64 mm. With 1.3 times that routed at the 2 pF/cm of `board/main.ato` (26 pF), 2 pF per mated contact
+(assumed, 4 pF) and 9 pF for 150 mm of flat cable (60 pF/m between two ground wires, assumed, not from a maker's sheet; the
+1.0 mm cable of C has about the same ratio of pitch to wire diameter as a 1.27 mm 28 AWG cable, about 3.3, so about the same
+capacitance per metre), the bus sum of `board/main.ato` becomes 10 + 4 + 28 + 5 + 1 + 26 + 4 + 9 = 87 pF: rise time
+0.8473 x 3.3 k x 87 pF = 243 ns, under the 300 ns of fast mode and under the 107 pF the 3.3 k pull-ups allow. Less margin than
+on the single board (68 pF), more than on the 100 x 50 mm boards (97 pF); measure at bring-up; 2.2 k pull-ups restore it.
 
 **When a cable is unplugged** (bench work), every line that commands something has its pull-down on the board that obeys it,
 as on the single board: motor inputs (R48 etc., DRIVES), VREF divider to ground through R62 (ITRIP 0 with MOT_VREF_EN open),
@@ -207,31 +218,49 @@ one has its own IPROPI resistor; the old channels keep every address):
 
 ## 4. Placement and what it asks of the body
 
-Each board is 100 x 50 mm with the same four M3 holes, (4, 4), (96, 4), (4, 46), (90, 46) (not a rectangle, so a board turned
-by 180 degrees does not fit its bosses). Cable headers, all at the front edge, mating face 0.5 mm inside it:
+**Outlines (2026-12-06).** The boards are ordered "Panel by PCBWay" (`PCBWAY.md` on main, "Panels": PCBWay panelises the
+single-board files and adds break-away rails), so each outline is now the smallest rectangle that holds every part at the
+placement rules with room to route. Each layout script takes a trial outline (`--trial --size WxH`, board file untouched); the
+sizes tried, with the placement checks' verdict and the fill of the usable area:
 
-| Board | Front edge, left to right (x, mm) |
-|---|---|
-| POWER | J20 power cable 8.1 .. 19.3; FID1 at 24.8; J21 cable C 30.0 .. 64.1, in front of the charger U2 (its I2C, QON and CE pins face it) |
-| DRIVES | J22 power cable 8.1 .. 19.3; FID1 at 24.2; J23 cable B 29.0 .. 70.7, the lines ordered left to right as the drivers sit |
-| CONTROL | J25 cable B 8.4 .. 50.1; J26 cable C 51.9 .. 86.0; the supervisor behind them |
+| Board | Tried | Chosen | Why this size |
+|---|---|---|---|
+| POWER | 72 x 45 (an earlier table): 8 test pads find no room; 74 x 46: places, 72 %; 76 x 44: 2 test pads no room, J2 in a hole's keep-out; 80 x 46: 66 % | 76 x 46, 70 %, 3496 mm2 (70 % of the old area) | The front edge holds J20 and J21 side by side, the left end the XT30 and the thermistor lead, the right end USB-C; 74 x 46 places too, but the charger's power stage and the motor, fan and pack paths want copper area on the top layer that the routing-demand figure does not count |
+| DRIVES | 70 x 40 to 70 x 44 (an earlier table, bulk capacitors beside the drivers): one or two bulk capacitors find no room; 71 x 42: places, 73 %, routing demand 95th percentile 0.37; 71 x 46: 66 % | 71 x 44, 69 %, 3124 mm2 (62 %) | Width: J22 and J23 side by side between the front holes' keep-outs (8.1 .. 61.6 mm) and the drive-motor leads at the ends; one signal layer, so the routing demand decides the height |
+| CONTROL | 87 x 47: 13 parts no room; 87 x 48: the two I2C test pads no room | 87 x 50, 71 %, 4350 mm2 (87 %) | Width: J25 (41.7 mm of courtyard) and J26 (28.4 mm) side by side between the front holes' keep-outs need 86.5 mm; the height is what the 125 parts then need |
 
-The header bodies take a strip 15.2 mm deep along each front edge. Moves this caused: on CONTROL the time-of-flight lead J15
-(top entry) to behind J25, the gyro U10 to the left of the supervisor (its old place in front of it is under the headers), the
-left drop-sensor lead J12 by 1.1 mm, the camera lead J4 by 0.2 mm (FID2 clearance), FID1 to the rear left; on POWER the motor
-fuse F2 behind J20 (placed by the search now) and FID1; on DRIVES FID1. Side brush on DRIVES: U18 right of the brush-roll
-driver, J27 at the rear edge beside J5.
+A rectangle suits all three: every board has cable headers along its front edge and leads at the ends and the rear, and the
+parts fill the corners up to the hole keep-outs; no other shape was found clearly better. Holes: four M3 per board, three 4 mm
+in from two edges, the fourth moved so that a board turned by 180 degrees does not fit its bosses: POWER (4, 4), (72, 4),
+(4, 42), (66, 42); CONTROL (4, 4), (83, 4), (4, 46), (77, 46); DRIVES (4, 4), (67, 10), (4, 40), (67, 40) (its front-right
+hole 10 mm back from the front edge instead of 10 mm in from the right edge, so that the rear row keeps its width for the four
+bulk capacitors). The holes moved with the outlines; the body's bosses are not drawn yet (open question 1).
+
+Connectors on the outlines (board-local mm, x from the left end, y from the front edge; courtyard extents; mating faces 1.0 mm
+inside the edge for the cable headers):
+
+| Board | Front edge (y = 0) | Left end (x = 0) | Right end | Rear edge |
+|---|---|---|---|---|
+| POWER 76 x 46 | J20 seam A x 8.1 .. 19.3; J21 seam C x 19.8 .. 48.2, centred in front of the charger U2 (its I2C, QON and CE pins face it) | J3 XT30 y 14.8 .. 29.2; J2 pack thermistor y 29.9 .. 36.1 | J1 USB-C y 14.6 .. 25.4 (front face on the edge, courtyard 0.5 mm past it); SW1 (QON, bench) y 27.3 .. 31.4 | J18 fan power x 17.4 .. 26.3 |
+| DRIVES 71 x 44 | J22 seam A x 8.1 .. 19.3; J23 seam B x 19.9 .. 61.6, the lines ordered left to right as the drivers sit | J6 left drive motor y 17.5 .. 26.6 | J7 right drive motor y 17.5 .. 26.6 | J5 brush roll x 25.4 .. 31.6; J27 side brush x 38.4 .. 44.6; the four bulk capacitors beside them |
+| CONTROL 87 x 50 | J25 seam B x 8.1 .. 49.8; J26 seam C x 50.1 .. 78.5; the supervisor behind them | J12, J11, J13 drop sensors y 8.0 .. 32.5 | buzzer y 12.3 .. 24.7; J4 camera y 25.6 .. 34.5 | J14 flow x 9.6 .. 19.4; J19 fan signal x 21.0 .. 32.0; J17 button x 32.8 .. 39.0; J8, J9, J10 barometer and bumps x 50.5 .. 71.7 |
+
+The headers' courtyards reach 15.7 mm (2.54 mm headers) and 11.2 mm (2.00 mm header) back from the front edge. Moves
+the compact outlines caused: on DRIVES the four 100 uF bulk capacitors from beside their drivers to a row along the rear edge
+(VMOT pad 11.6 to 15.9 mm from the driver's VM pin; the 0.1 and 10 uF stay at the pin); on CONTROL the sounder from the rear
+right to the right end in front of the camera lead; FID positions on all three (each kept 5 mm in from the edges and 4 mm from
+the holes). The time-of-flight lead J15 stays behind J25 (top entry), the gyro U10 left of the supervisor.
 
 Heights (tallest parts, mated): POWER J18 11.0 mm (fan power, VH), J20 10.0 mm (Micro-Fit, assumed, Molex drawing not read);
-DRIVES J22 10.0, J23 8.8, the bulk capacitors 7.7; CONTROL J19 9.8 (fan signal, XH vertical), J25, J26 8.8 (LCSC listing),
-the SH leads about 6. So each board needs about 11 mm above its top face plus 1.6 mm board and whatever its standoffs take,
+DRIVES J22 10.0, J23 8.8, the bulk capacitors 7.7; CONTROL J19 9.8 (fan signal, XH vertical), J25 8.8 (LCSC listing), J26 and
+POWER's J21 5.7 (the 2.00 mm header, maker's drawing), the SH leads about 6. So each board needs about 11 mm above its top face plus 1.6 mm board and whatever its standoffs take,
 against the present bay's 19.9 mm (deck Z 53.6 to the lid's underside Z 73.5 in `cad/layout.py`).
 
 Room beyond the edges for plugs and cables (estimates): about 20 mm in front of each front edge (IDC socket or Micro-Fit
 housing, then the bend of the flat cable or wires); about 12 mm beyond POWER's left end (XT30, pack thermistor), DRIVES' ends
 (drive-motor plugs J6, J7) and the rear edges (fan power on POWER, brush and side-brush plugs on DRIVES, button on CONTROL).
-Assumed arrangement for the cable lengths: POWER and CONTROL long edge to long edge (100 x 100 mm with a gap), DRIVES below them
-over the motors, 60 to 150 mm of cable between any two front edges. If POWER sits behind CONTROL, cable C runs from POWER's
+Assumed arrangement for the cable lengths: POWER and CONTROL long edge to long edge (about 87 x 96 mm with a gap), DRIVES below
+them over the motors, 60 to 150 mm of cable between any two front edges. If POWER sits behind CONTROL, cable C runs from POWER's
 front edge round CONTROL's end to its front edge; moving J26 to CONTROL's rear edge would shorten it, but that edge holds the
 sensor leads (open question 1).
 
@@ -245,15 +274,19 @@ sensor leads (open question 1).
 - CONTROL: 4 layers, In1 GND, In2 +3V3_AON plane, all parts on top.
 - Every board: four M3 holes with a copper keep-out of 3.5 mm radius (rule areas on every copper layer) and no part within
   4.0 mm of a hole centre (the holes are unplated); three fiducials (1 mm copper, 2 mm mask opening) on the top side, the dot's
-  edge 5.0 mm or more from every board edge and no part within 2 mm of a fiducial centre (checked by the layout scripts); parts
-  at least 3 mm from the edges except J1 and the cable headers, whose bodies end 0.5 mm inside the edge (PCBWay's 0.5 mm from
-  a part body to the edge, `PCBWAY.md` on main).
-- Outer-layer copper within 3.5 mm of an edge (PCBWay's assembly FAQ asks for rails when copper is closer than that): none on
-  the long edges: the cable headers' pads are 8.8 mm (Micro-Fit) and 10.4 mm (box headers) from the front edge, the Micro-Fit
-  peg hole is unplated; on the short edges only J1's shell (1.9 mm, POWER) and J6, J7's mounting tabs (3.31 mm, DRIVES). The
-  inner planes are drawn 0.5 mm from the edges; the routing stage keeps outer copper 3.5 mm from the long edges, or the planes
-  too if PCBWay counts inner copper. PCBWay rules written into each board's `.kicad_pro` and `.kicad_dru` by the layout scripts:
-  track 0.127 mm, clearance 0.152 mm, via 0.60 / 0.30 mm with 0.15 mm ring, via copper 0.152 mm from every pad, 1 oz.
+  edge 5.0 mm or more from every board edge, no part within 2 mm of a fiducial centre and no fiducial within 4.0 mm of a hole
+  centre (checked by the layout scripts).
+- Edges (since 2026-12-06, when the boards became "Panel by PCBWay"): every courtyard at least 1.0 mm inside the outline, except
+  J1 and the cable headers, whose mating faces (the body) are 1.0 mm inside the front edge (courtyard 0.45 mm). From PCBWay's
+  layout guide (`PCBWAY.md` on main, "Panels"): a part body at least 0.5 mm from a board edge and 0.5 to 1.0 mm from a V-cut, a
+  pad 0.3 mm from a V-cut, a track 0.5 mm from the edge; 1.0 mm keeps the boards fit for either V-cut or tab routing. The
+  headers were 0.5 mm inside the edge before, at the limit for an edge and inside the V-cut range only at its low end. Copper
+  to edge: 0.5 mm (`min_copper_edge_clearance` in each `.kicad_dru`; the inner planes are drawn 0.5 mm in). The 3.5 mm rule of
+  PCBWay's assembly FAQ (rails when copper comes within 3.5 mm of an edge) is met by the break-away rails PCBWay adds to the
+  panel; the boards no longer keep a 3 mm part margin of their own. J1 (USB-C) is the exception: its courtyard reaches 0.5 mm
+  past the right edge of POWER, so that edge must be tab-routed, not V-cut, with the panel gap clear of it (open question 2).
+- PCBWay rules written into each board's `.kicad_pro` and `.kicad_dru` by the layout scripts: track 0.127 mm, clearance
+  0.152 mm, via 0.60 / 0.30 mm with 0.15 mm ring, via copper 0.152 mm from every pad, copper 0.5 mm from the edge, 1 oz.
 - All three boards single-sided for assembly (no part on the bottom): SMD reflow on top, the through-hole parts (POWER: J1's
   shell pins, J2, J3, J18, J20, J21; DRIVES: J5, J22, J23, J27; CONTROL: J17, J19, J25, J26) wave, selective or hand soldered
   from underneath.
@@ -286,18 +319,19 @@ database on 2026-12-05 (part number, pin count, rating as listed there). The fla
 | A | Stranded wire, 20 AWG, red and black | any | | 2 x 60..150 mm |
 | B | IDC socket, 2 x 13, 2.54 mm, with strain relief | Ckmtw I-1010326P-B000 | C146595 | 2 |
 | B | Flat cable, 26-way, 1.27 mm pitch, 28 AWG | for example 3M 3365/26 (UNVERIFIED: not in a parts source available here) | | 60..150 mm |
-| C | IDC socket, 2 x 10, 2.54 mm | Ckmtw I-1010320P-B000 | C132443 | 2 |
-| C | Flat cable, 20-way, 1.27 mm pitch, 28 AWG | for example 3M 3365/20 (UNVERIFIED, as above) | | 60..150 mm |
+| C | IDC socket, 2 x 10, 2.00 mm | Ckmtw I-1012220P-B000 | C146591 | 2 |
+| C | Flat cable, 20-way, 1.0 mm pitch (for 2.00 mm IDC), 30 AWG assumed | UNVERIFIED: no 1.0 mm flat cable found in a parts source available here; the socket's maker names none | | 60..150 mm |
 
 Making them: cable A is crimped with a Micro-Fit hand crimp tool and the terminals pushed into the housings (pin k to pin k:
 a straight cable; the housings' latches on the same side). Cables B and C: the sockets are pressed onto the flat cable in a
 vice or an IDC press, both sockets on the same face of the cable with their keys the same way and the cable's marked wire on
-pin 1 at both ends (wire k on pin k). Ready-made 2 x 13 and 2 x 10 flat cables with 2.54 mm IDC sockets at both ends are sold
-in standard lengths and are the same thing.
+pin 1 at both ends (wire k on pin k). Ready-made 2 x 13 flat cables with 2.54 mm IDC sockets at both ends, and 2 x 10 with
+2.00 mm sockets, are sold in standard lengths and are the same thing; a 2 x 10 cable with 2.54 mm sockets does not fit cable C.
 
 On the boards (in each board's BOM): Molex 43045-0400 (C122413) on POWER and DRIVES; Ckmtw B-3000R26P-0110 (C146626) on
-DRIVES and CONTROL; Ckmtw B-3000R20P-0110 (C132444) on POWER and CONTROL. Stock in the database on 2026-12-05: 34 626, 95 and
-425 headers, 834 and 860 sockets: B-3000R26P-0110 is the thin one.
+DRIVES and CONTROL; Xunda XDJN200-2-10-W-5.7-G0 (C22371480) on POWER and CONTROL. Stock in the database: on 2026-12-05
+34 626 Micro-Fit headers, 95 of the 2 x 13 header and 834 of its socket; on 2026-12-06 (re-read) 635 of the 2.00 mm 2 x 10
+header and 870 of its socket, 834 of the 2 x 13 socket. B-3000R26P-0110 is the thin one.
 
 ## 8. Charger placement constraints (POWER)
 
@@ -325,20 +359,25 @@ From the layout scripts' checks (run them to reproduce) and `control/escape_tria
 | | POWER | DRIVES | CONTROL |
 |---|---|---|---|
 | Parts placed, overlaps | 98 + holes, fiducials; 0 | 62; 0 | 125; 0 |
-| Fill of the top side (courtyards) | 2364 mm2: 47 % of the board, 58 % of the usable area | 1889 mm2: 38 % / 46 % | 2998 mm2: 60 % / 73 % |
-| Ratsnest (planes left out) | GND, VSYS out: 123 connections, 1027 mm | GND out: 97 connections, 978 mm | GND, +3V3_AON out: 218 connections, 2867 mm |
-| Straight-line crossings (different nets) | 154 (127 pairs of nets) | 122; 108 without the VMOT pour (88 pairs of nets) | 817 (702 pairs of nets) |
-| Routing demand (RUDY) against the signal layers | peak 0.44, 95th percentile 0.14 (2 layers) | peak 0.55, 95th percentile 0.28 (1 layer) | peak 0.46 at the supervisor, 95th percentile 0.31 (2 layers) |
-| DRC, all but unconnected items | 5: silk of J1 at the edge (2), silk of J2 over its own pads (2), J1's footprint differs from its library copy (1) | 4: silk of J5 and J27 over their own pads | 3: silk of J17 over its pads (2), J16's library copy (1) |
+| Outline | 76 x 46 mm | 71 x 44 mm | 87 x 50 mm |
+| Fill of the top side (courtyards) | 2150 mm2: 62 % of the board, 70 % of the usable area | 1889 mm2: 60 % / 69 % | 2785 mm2: 64 % / 71 % |
+| Ratsnest (planes left out) | GND, VSYS out: 123 connections, 1240 mm | GND out: 97 connections, 853 mm | GND, +3V3_AON out: 218 connections, 2640 mm |
+| Straight-line crossings (different nets) | 210 (165 pairs of nets) | 140; 120 without the VMOT pour (101 pairs of nets) | 774 (685 pairs of nets) |
+| Routing demand (RUDY) against the signal layers | peak 0.39, 95th percentile 0.19 (2 layers) | peak 0.54, 95th percentile 0.35 (1 layer) | peak 0.49 at the supervisor's front left corner, 95th percentile 0.32 (2 layers) |
+| DRC, all but unconnected items | 5: silk of J1 at the edge (2), silk of J2 over its own pads (2), J1's footprint differs from its library copy (1) | 8: silk of J5 clipped by solder mask (4), silk of C41 over J23's silk (4) | 5: silk of J17 over its pads (2), J25's pin-1 silk clipped by its own mask opening (2), J16's library copy (1) |
 
-POWER's script gives one of two nearly equal results on successive runs (the other: 1025 mm, 173 crossings, RUDY peak 0.42);
-the cause was not traced; the committed board is the one in the table. The large cable headers raised the fill: CONTROL from
-54 to 73 % of the usable area (the two headers take 1150 mm2 against 356 for the stacking sockets), DRIVES from 31 to 46 %,
-POWER from 47 to 58 %. Every part still found a place with its clearances and CONTROL's fan-out rings are clear, but CONTROL
-is now the board to watch at routing; its routing demand did not rise (the headers' pins sit at the edge, away from the
-supervisor's fan-out): peak 0.46 against 0.54 in the stack. The stacked version's figures for comparison: POWER
-0.33 / 0.16, DRIVES 0.51 / 0.24, CONTROL 0.54 / 0.31 (peak / 95th percentile); for scale, the routed single board gives a peak
-of 0.52 against two layers.
+All DRC items left are silkscreen warnings and library-copy notes, as before; the silk is tidied at the routing stage. Each
+script, run twice in a row, gives the same place for every footprint (checked on 2026-12-06 with a dump of all positions; the
+cause of POWER's earlier alternation between two results is in `control/splitlib.py`'s docstring: float noise in footprint
+offsets read back from the board file, now rounded).
+
+The compact outlines (section 4) raised the fill to about 70 % of the usable area on all three boards, from 58 / 46 / 73 % on
+100 x 50 mm (POWER / DRIVES / CONTROL). The routing demand stayed close to the 100 x 50 mm figures: POWER peak 0.39 and 95th
+percentile 0.19 (was 0.44 / 0.14), DRIVES 0.54 / 0.35 (0.55 / 0.28), CONTROL 0.49 / 0.32 (0.46 / 0.31); the 2.00 mm header made
+seam C's courtyard 290 mm2 smaller on POWER and CONTROL. Every part found a place with its clearances and the fan-out rings of
+U12 and U10 are clear. DRIVES' one signal layer is now the tightest by the 95th percentile (0.35); CONTROL remains the board with
+the most connections. For comparison: the stacked version gave POWER 0.33 / 0.16, DRIVES 0.51 / 0.24, CONTROL 0.54 / 0.31
+(peak / 95th percentile); the routed single board gives a peak of 0.52 against two layers.
 
 **Pin escape under the PCBWay rules** (track 0.127, clearance 0.152, via 0.60 / 0.30, no via on a pad), unchanged from the
 stacked version:
@@ -355,13 +394,19 @@ stacked version:
 
 **Verdict:**
 
-- POWER: holds on 4 layers, one side; room is ample, demand low. The tight points are the charger's power stage (C1..C5) and
-  its single ground pin; both are placement-compatible.
-- DRIVES: 2 layers and one side are credible: 46 % fill with the side brush, the drivers' power paths short and on top, VMOT a
-  top pour. Open: the number of short jumps under the ground plane; above about 15 to 20, DRIVES goes to 4 layers.
-- CONTROL: 4 layers and one side hold for placement (73 % of the usable area, no overlap, the supervisor's and gyro's fan-out
-  rooms kept). Routing is the tightest of the three; if it does not route, In2 (+3V3_AON) becomes a third signal layer.
-- Assembly: all three single-sided, 100 x 50 mm (no panel), fiducials on the part side, every part with an LCSC number except
+- POWER: holds on 76 x 46 mm, 4 layers, one side; routing demand low. The 4 layers are for the solid ground under the
+  charger's switch nodes (C3) and the VSYS plane, not for routing room. The tight points are the charger's power stage (C1..C5)
+  and its single ground pin; both are placement-compatible.
+- DRIVES: 71 x 44 mm, 2 layers and one side are credible: 69 % fill with the side brush, routing demand on the one signal
+  layer at a peak of 0.54 and a 95th percentile of 0.35, no fine-pitch part (no fan-out vias), the drivers' outputs short and on
+  top, VMOT a top pour, the bottom a whole ground plane. Open: the number of short jumps under the ground plane; above about
+  15 to 20, DRIVES goes to 4 layers (or 2 mm taller: 71 x 46 gives a 95th percentile of 0.34).
+- CONTROL: 87 x 50 mm, 4 layers and one side hold for placement (71 % of the usable area, no overlap, the supervisor's and
+  gyro's fan-out rooms kept). 4 layers because the LQFP-64 and the gyro escape to vias on every pin in the worst case, the
+  218 connections need two signal layers (peak 0.49 against two), and the bus and sensor lines want a solid ground under them.
+  If it does not route, In2 (+3V3_AON) becomes a third signal layer.
+- Assembly: all three single-sided, ordered "Panel by PCBWay" (rails and panel by PCBWay; the smallest board they panelise is
+  not stated, open question 9), fiducials on each board's part side, every part with an LCSC number except
   holes, fiducials, test pads and the Tag-Connect pads J16; the 0.4 mm QFN (U2) is the finest pitch (open point in `PCBWAY.md`).
 - Mechanically: no stack; each board about 11 mm tall above its face; the body has to find two places (POWER and CONTROL side
   by side, DRIVES over the motors) and room in front of the three front edges for the plugs.
@@ -372,8 +417,9 @@ stacked version:
 new netlists through the cable pinouts (union of nets pin k to pin k at the two ends of each cable) and compares with the old
 board: parts by designator (address, maker part number, LCSC number, footprint and pad numbers equal), nets by name and by the
 set of designator.pad they join. Known changes are checked, not skipped: the three spare supervisor nets that now carry the side
-brush must hold the same pad under the new name, and the three nets between added parts only must touch nothing else. Result
-(2026-12-05):
+brush must hold the same pad under the new name, and the three nets between added parts only must touch nothing else. It also
+measures each seam connector's pin pitch on the boards and fails if two seams share a pitch (so that no cable's socket fits
+another seam's header). Result (2026-12-06, after seam C's change to the 2.00 mm header; the pinout is unchanged):
 
     old board: 268 footprints (holes aside), 174 nets
     parts: 268 of 268 old footprints found once each
@@ -381,10 +427,12 @@ brush must hold the same pad under the new name, and the three nets between adde
     connections: 171 of 174 old nets equal (same name, same designator.pad set) after joining
     known changes: 3 old spare-pin nets renamed, same pads: SUP_NC_PA2 -> MOT_S_ISNS (U12.19); SUP_NC_PB13 -> MOT_S_IN1 (U12.33); SUP_NC_PB15 -> MOT_S_IN2 (U12.35)
     added nets (only between added parts): MOT_S_A, MOT_S_B, MOT_S_IPROPI
+    seam connectors (pitch measured on the boards, all different): A Molex_Micro-Fit_3.0_43045-0400_2x02_P3.00mm_Horizontal 3.0 mm; B IDC-Header_2x13_P2.54mm_Horizontal 2.54 mm; C XDJN200-2-10-W_2x10_P2.00mm_Horizontal 2.0 mm
     RESULT: equal. The union of the three netlists, joined through the cable pinouts, is the old board's netlist: 171 old nets unchanged, 3 spare-pin nets renamed to the side-brush lines (same pads); the only additions are the cable connectors, fiducials, mounting holes and the side-brush channel listed in ADDITIONS, with the nets in ADDED_NETS.
 
 The script was also run on a copy of the DRIVES board with two pins of J23 swapped (15 and 16): it reported 8 differences and
-exited 1.
+exited 1. Run on the boards as they were before the seam C change (both flat-cable seams at 2.54 mm), it reports "seams B and C
+have the same pin pitch 2.54 mm" and exits 1.
 
 ## 11. How to rebuild
 
@@ -396,6 +444,7 @@ In each of `power/`, `drives/`, `control/` (offline, as in `board/NOTES.md`; twi
     python3 layout_drives.py       # in drives/
     python3 layout_power.py        # in power/
     python3 control/split_equiv.py
+    # a layout script with --trial --size WxH tries another outline; it writes build/trial.kicad_pcb and leaves the board alone
     python3 control/escape_trial.py   # about 10 minutes
 
 The board files were seeded from the old board (its footprints of each block, so the designators carry over). The cable
@@ -407,17 +456,24 @@ remove that footprint from the board file first (pcbnew `RemoveNative`) or the b
 
 1. The body: places of the two upper boards and of DRIVES, and so the cable lengths (60 to 150 mm assumed); whether cable C
    should leave CONTROL at its rear edge instead.
-2. USB-C: a board place with J1 at the shell, or a panel-mount extension.
-3. Box headers and Micro-Fit: footprints are KiCad's generic ones, not compared with the makers' drawings (Ckmtw's and Molex's
-   sheets were not read); the Micro-Fit height (10 mm) is assumed. Check before ordering.
-4. Mis-mating: a 2 x 10 socket can be pushed into a 2 x 13 header. Kept: the two flat cables come from different boards and
-   are labelled. Alternative: a different family for C (for example a 2.0 mm box header or a locking JST-type connector).
+2. USB-C: a board place with J1 at the shell, or a panel-mount extension. While J1 overhangs POWER's right edge by 0.5 mm,
+   that edge of the panel must be tab-routed with the gap clear of J1, not V-cut (section 5); a remark to PCBWay with the order.
+3. Box headers and Micro-Fit: the 2 x 13 and Micro-Fit footprints are KiCad's generic ones, not compared with the makers'
+   drawings (Ckmtw's and Molex's sheets were not read); the Micro-Fit height (10 mm) is assumed. The 2.00 mm 2 x 10 footprint
+   (seam C) was drawn from Xunda's drawing and not compared with a part in hand. Check all three before ordering.
+4. Mis-mating: settled on 2026-12-06 by moving seam C to a 2.00 mm box header (section 2). That a 2.00 mm socket cannot be
+   pushed onto the 2.54 mm pins far enough to make contact is reasoned from the drawings; try it with the parts before ordering.
+   The 20-way 1.0 mm flat cable for it was not found in a parts source available here (section 7).
 5. Side brush: on/off with the 0.30 A limit, software PWM, or the brush roll's PWM on PB15 (section 3). And the motor itself.
 6. Seam B has 5 grounds for 21 other lines (the stack had 7 for 17). Measure the readings with the motors running at bring-up;
    a 2 x 17 header (13 grounds) needs J26 off CONTROL's front edge.
 7. The I2C bus has less rise-time margin (section 2); 2.2 k pull-ups if the measured rise time is long.
 8. B-3000R26P-0110 stock was 95 on 2026-12-05; a builder may need another maker's 2 x 13 right-angle box header of the same
    footprint.
-9. PCBWay points still open in `PCBWAY.md`: whether a 0.4 mm QFN is in their assembly range, whether inner-layer copper counts
-   in the 3.5 mm edge rule, the fiducial mask opening (1.7 mm on their assembly page, 2.0 mm used here), their default 4-layer
-   stackup; and whether through-hole bodies 0.5 mm from a long (conveyor) edge need anything for their through-hole process.
+9. PCBWay points still open in `PCBWAY.md`: whether a 0.4 mm QFN is in their assembly range, the fiducial mask opening (1.7 mm
+   on their assembly page, 2.0 mm used here), their default 4-layer stackup. Panels: PCBWay's pages give a 50 x 50 mm minimum
+   assembly panel and "no size requirement" for tab-route or stamp-hole panels, but no minimum size for one board inside a
+   panel: the smallest board they will panelise for assembly is unverified (the three outlines, 71 to 87 mm by 44 to 50 mm, are
+   well over any figure seen). Also not stated: the rail width and the panel they would choose, whether they add rail fiducials
+   and tooling holes. The earlier questions on the 3.5 mm edge rule and on through-hole bodies near a conveyor edge fall away
+   with the rails of the panel.

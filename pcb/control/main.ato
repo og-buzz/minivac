@@ -6,7 +6,7 @@ from "parts/parts.ato" import MountHoleM3
 from "parts/parts.ato" import TestPointPad
 from "parts/parts.ato" import Fiducial1mm
 from "parts/cable_parts.ato" import Ckmtw_B_3000R26P_0110
-from "parts/cable_parts.ato" import Ckmtw_B_3000R20P_0110
+from "parts/cable_parts.ato" import Xunda_XDJN200_2_10_W_5_7_G0
 from "parts/UNI_ROYAL_0603WAF2703T5E/UNI_ROYAL_0603WAF2703T5E.ato" import UNI_ROYAL_0603WAF2703T5E_package
 from "parts/UNI_ROYAL_0603WAF3301T5E/UNI_ROYAL_0603WAF3301T5E.ato" import UNI_ROYAL_0603WAF3301T5E_package
 from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
@@ -230,8 +230,9 @@ module App:
     gnd ~ j_dc.23; n_enc_r_a_cn ~ j_dc.24
     n_enc_r_b_cn ~ j_dc.25; n_enc_r_fault ~ j_dc.26
 
-    # ---- seam C: flat cable to the POWER board (IDC box header 2 x 10, right angle, at the front edge). Pinout in pcb/SPLIT.md ----
-    j_pc = new Ckmtw_B_3000R20P_0110
+    # ---- seam C: flat cable to the POWER board (2.00 mm box header 2 x 10, right angle, at a board edge). Pinout in pcb/SPLIT.md ----
+    # 2.00 mm pitch, not seam B's 2.54 mm, so that the two flat cables cannot be swapped (pcb/SPLIT.md, "Cable joins").
+    j_pc = new Xunda_XDJN200_2_10_W_5_7_G0
     # Order = wire order of the flat cable (pin k is wire k): each I2C line between two ground wires; each supply pair beside a ground
     # wire; the slow status and enable lines together; the three readings (VSYS_SNS, CC1_SNS, CC2_SNS) between ground wires, away from
     # the I2C lines. 5 grounds, 2 x +3V3_AON, 2 x +5V_VIS, 11 signals.

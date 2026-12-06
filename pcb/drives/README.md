@@ -12,4 +12,5 @@ Trial split of the main board, placement stage: see `../SPLIT.md` (partition, ca
 - `layout_drives.py`: places every part (engine `../control/splitlib.py`), outline, holes, fiducials, the bottom ground plane
   outline, PCBWay rules, checks, DRC, picture `layout_drives.png`. Two copper layers.
 
-Build offline as in `../board/NOTES.md`, then `python3 layout_drives.py`.
+Build offline as in `../board/NOTES.md`, then `python3 layout_drives.py`. Outline 71 x 44 mm, to be ordered "Panel by PCBWay"
+(`../SPLIT.md`, section 4); `python3 layout_drives.py --trial --size 75x46` tries another outline and leaves the board file alone.

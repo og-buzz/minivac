@@ -7,8 +7,10 @@ import has_part_picked
 # Board-side connectors of the three cable joins between the POWER, DRIVES and CONTROL boards (pcb/SPLIT.md, "Cable joins").
 # The same file is in pcb/power/parts, pcb/drives/parts and pcb/control/parts; each board imports the ones it carries.
 # Hand-made components, written offline (no `ato create part`). supplier_partno is the LCSC number, checked in the JLCPCB/LCSC parts
-# database on 2026-12-05 (number, part number, pin count, mounting, current rating as listed there; the makers' drawings were not read).
-# Footprints: stock KiCad 9 library files, copied unchanged (licence: parts/README.md of pcb/board). Through hole, all on the top side.
+# database (2026-12-05 for seams A and B, 2026-12-06 for seam C: number, part number, pin count, mounting, current rating as listed there).
+# Footprints of seams A and B: stock KiCad 9 library files, copied unchanged (licence: parts/README.md of pcb/board); the makers' drawings
+# were not read. Seam C's footprint was drawn on 2026-12-06 from the maker's drawing (see its component). Through hole, all on the top side.
+# Seams B and C are of different pitches (2.54 and 2.00 mm) so that their cables cannot be swapped (pcb/SPLIT.md, "Cable joins").
 # Right-angle parts: the mating face points away from the pins; the layout script puts that face at a board edge.
 # The symbol R.kicad_sym is a stand-in that is never drawn.
 
@@ -63,14 +65,18 @@ component Ckmtw_B_3000R26P_0110:
     pin 25
     pin 26
 
-component Ckmtw_B_3000R20P_0110:
-    """Seam C (POWER - CONTROL). Shrouded IDC box header, 2 x 10, 2.54 mm pitch, right angle, through hole, gold, centre key slot.
-    Ckmtw B-3000R20P-0110, LCSC C132444: "2x10P, Right Angle, height above board 8.8 mm, 3 A, gold, brass". Mating cable side: IDC socket
-    Ckmtw I-1010320P-B000 (LCSC C132443, 2 x 10) on 20-way 1.27 mm flat cable. Footprint: stock KiCad
-    Connector_IDC:IDC-Header_2x10_P2.54mm_Horizontal (not compared with the maker's drawing: UNVERIFIED)."""
-    trait is_atomic_part<manufacturer="Ckmtw", partnumber="B-3000R20P-0110", footprint="IDC-Header_2x10_P2.54mm_Horizontal.kicad_mod", symbol="R.kicad_sym">
+component Xunda_XDJN200_2_10_W_5_7_G0:
+    """Seam C (POWER - CONTROL). Box header 2 x 10, 2.00 mm pitch and row spacing, right angle, through hole, gold, centre key slot in
+    the shroud. Shenzhen Xunda XDJN200-2-10-W-5.7-G0, LCSC C22371480: "2x10P, 2 mm, Right Angle, 2 A, gold, brass" (635 in stock
+    2026-12-06). A different pitch from seam B's 2.54 mm header on purpose: seam B's 2.54 mm 2 x 13 socket is too large to enter this
+    shroud, and this seam's 2.00 mm socket, which is small enough to enter seam B's 2.54 mm shroud, meets the 2.54 mm pin grid with its
+    2.00 mm contact grid and stops on the pin tips (reasoned from the drawings; not tried with parts). Mating cable side: 2.00 mm IDC socket
+    Ckmtw I-1012220P-B000 (LCSC C146591, 2 x 10, 1 A, body 21.1 x 4.2 mm, 870 in stock 2026-12-06) on 20-way 1.0 mm flat cable.
+    Footprint: hand-drawn from the maker's drawing (XDJN200 series sheet): holes 0.80 mm on a 2.00 x 2.00 mm grid, the far row 9.00 mm and
+    the near row 7.00 mm from the mating face, body 27.34 x 5.70 mm, 5.7 mm tall; pads 1.35 mm. Not compared with a part in hand."""
+    trait is_atomic_part<manufacturer="Xunda", partnumber="XDJN200-2-10-W-5.7-G0", footprint="XDJN200-2-10-W_2x10_P2.00mm_Horizontal.kicad_mod", symbol="R.kicad_sym">
     trait has_designator_prefix<prefix="J">
-    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C132444", manufacturer="Ckmtw", partno="B-3000R20P-0110">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C22371480", manufacturer="Xunda", partno="XDJN200-2-10-W-5.7-G0">
     pin 1
     pin 2
     pin 3

@@ -9,7 +9,9 @@ What it compares (everything is read from the KiCad board files that `ato build`
      the same atopile address, the same maker part number, LCSC number and footprint, and the same pad numbers. Every footprint of a new
      board that is not on the old board must be in ADDITIONS below.
   2. Seams: the two connectors of one cable join (SEAMS below) are joined pin k to pin k (a straight cable: wire k on pin k at both ends).
-     Every pin must carry a net of the same name at both ends, and the two connectors of a seam must have the same pin count.
+     Every pin must carry a net of the same name at both ends, and the two connectors of a seam must have the same pin count and the
+     same footprint. No two seams may have the same pin pitch (the smallest pad-to-pad distance, measured on the board), so that no
+     cable's socket fits another seam's header (pcb/SPLIT.md, "Not reversible, not swappable": seam B 2.54 mm, seam C 2.00 mm).
   3. Connections: the nets of the three boards are joined through the seam pins (union-find on (board, net)). Each joined net, with its
      pads on the seam connectors left out, must hold exactly the pads (designator.pad) of one net of the old board, and carry its name;
      every old net must be matched. A name used on two boards but not joined through a seam is reported as an error.
@@ -18,6 +20,7 @@ What it compares (everything is read from the KiCad board files that `ato build`
      (ADDED_NETS: every pad of such a net must be on an added part).
 """
 import collections
+import math
 import os
 import sys
 
@@ -59,12 +62,15 @@ def read(path):
     parts = {}
     for fp in b.GetFootprints():
         pads = collections.defaultdict(set)
+        at = []
         for p in fp.Pads():
             if p.GetNumber():
                 pads[p.GetNumber()].add(p.GetNetname())
+                at.append((p.GetPosition().x / 1e6, p.GetPosition().y / 1e6))
+        pitch = min((math.hypot(a[0] - c[0], a[1] - c[1]) for i, a in enumerate(at) for c in at[i + 1:]), default=0.0)
         parts[fp.GetReference()] = {
             "addr": field(fp, "atopile_address"), "mpn": field(fp, "Partnumber"), "lcsc": field(fp, "LCSC"),
-            "fpid": str(fp.GetFPID().GetLibItemName()), "pads": dict(pads)}
+            "fpid": str(fp.GetFPID().GetLibItemName()), "pads": dict(pads), "pitch": round(pitch, 2)}
     return parts
 
 
@@ -115,6 +121,16 @@ def main():
         parent[find(a)] = find(c)
 
     seam_refs = {(b, r) for col in SEAMS.values() for b, r in col}
+    seam_fp = {}
+    for col, members in SEAMS.items():
+        fps = {(new[b][r]["fpid"], new[b][r]["pitch"]) for b, r in members}
+        if len(fps) != 1:
+            errors.append(f"seam {col}: the two ends have different footprints {sorted(fps)}")
+        seam_fp[col] = sorted(fps)[0]
+    for pitch in {p for _, p in seam_fp.values()}:
+        cols = [c for c, (_, p) in seam_fp.items() if p == pitch]
+        if len(cols) > 1:
+            errors.append(f"seams {cols} have the same pin pitch {pitch} mm: one cable's socket could fit the other's header")
     seam_table = {}
     for col, members in SEAMS.items():
         pins = [set(new[b][r]["pads"]) for b, r in members]
@@ -200,6 +216,8 @@ def main():
     print(f"parts: {sum(counts.values())} of {len(old) - len(OLD_SKIP)} old footprints found once each")
     for col, rows in seam_table.items():
         print(f"seam {col}: " + "  ".join(f"{k}:{nm}" for k, nm in rows))
+    print("seam connectors (pitch measured on the boards, all different): "
+          + "; ".join(f"{c.split()[0]} {f} {p} mm" for c, (f, p) in seam_fp.items()))
     crossing = {nm: len(keys) for nm, keys in by_name.items()}
     multi = collections.Counter()
     for key, names in comp_names.items():

@@ -5,9 +5,11 @@ The boards are script-owned in the way of pcb/camera/layout_camera.py: a build (
 layout script then sets the outline, the holes, the fiducials and every part's side, place and rotation, writes the design rules,
 checks the result and draws the pictures. Nothing here routes: this is the placement stage.
 
-Coordinates: board-local millimetres, x along the 100 mm side (left to right as KiCad shows the top), y along the 50 mm side,
-y = 0 at the FRONT edge (toward the bumper), y = 50 at the REAR edge (toward the fan). The outline's top-left corner is at KiCad
-(X0, Y0) = (100, 100). Rotations are KiCad's (degrees, counter-clockwise as seen from the top). All parts are on the top side.
+Coordinates: board-local millimetres, x along the long side (left to right as KiCad shows the top), y along the short side,
+y = 0 at the FRONT edge (the cable headers' edge), y = H at the REAR edge. Each board has its own rectangular outline W x H (the
+board table's "size"); the boards are ordered panelised by PCBWay ("Panel by PCBWay", pcb/PCBWAY.md on main), so the outline is
+no longer held at the 100 x 50 mm minimum for assembly without a panel. The outline's top-left corner is at KiCad (X0, Y0) =
+(100, 100). Rotations are KiCad's (degrees, counter-clockwise as seen from the top). All parts are on the top side.
 
 How a part gets its place:
   1. FIXED (per board): connectors, ICs, inductors, fuses, large capacitors: (address -> x, y, rotation of the footprint origin).
@@ -15,7 +17,10 @@ How a part gets its place:
      point is the nearest already-placed pad on each of its nets (ground and plane nets left out, or an explicit anchor part), the
      search walks outward from it on a 0.25 mm grid over the four rotations and keeps the place with the shortest connections that
      keeps GAP between courtyards, stays EDGE from the outline, clears the mounting holes and any keep-out of the board's table.
-  Running the script twice gives the same board (POWER: one of two nearly equal results, see pcb/SPLIT.md section 9).
+  Running the script twice gives the same board. (Before 2026-12-06 the POWER script alternated between two results: each footprint's
+  box and pad offsets were read back from the board file the previous run had written, after KiCad had turned the part back to 0
+  degrees, and carried float noise of about 1e-14 mm that depended on the part's previous place and rotation; equal-cost ties in the
+  search then broke differently. The offsets are now rounded to 0.1 um when read, and the costs compared rounded.)
 
 Checks (`check`): footprints inside the outline and EDGE from it (exceptions listed per board: the cable connectors and the USB-C
 receptacle, whose mating faces are at an edge), no two courtyards overlapping, holes and fiducials clear, part-side fill, ratsnest
@@ -23,7 +28,7 @@ length (minimum spanning tree per net), ratsnest crossings, a RUDY routing-deman
 layers, the tallest parts, and KiCad's DRC (all but "unconnected items", since nothing is routed).
 
 Cable version (pcb/SPLIT.md): the boards are no longer stacked. The cable connectors are right-angle headers in each board's FIXED
-table with their mating face 0.5 mm inside the FRONT edge (y = 0), so that the plug and its cable lie beyond the edge.
+table with their mating face FACE_IN inside the FRONT edge (y = 0), so that the plug and its cable lie beyond the edge.
 """
 import collections
 import json
@@ -36,30 +41,42 @@ import sys
 import numpy as np
 import pcbnew
 
-W, H = 100.0, 50.0                 # outline (mm): at PCBWay's 50 x 100 mm minimum for machine assembly, so no panel
 X0, Y0 = 100.0, 100.0              # KiCad position of the outline's top-left corner
-EDGE = 3.0                         # parts (courtyards) at least 3 mm from the outline
+# Edge margins (pcb/PCBWAY.md on main, "Panels"): PCBWay's layout guide asks for a component body at least 0.5 mm from the board edge,
+# 0.5 to 1.0 mm from a V-cut, a pad 0.3 mm from a V-cut and a track 0.5 mm from the edge; panelised boards get break-away rails from
+# PCBWay, which also meets their rule of rails where copper comes within 3.5 mm of an edge. So: courtyards 1.0 mm from the outline
+# (bodies then 1.0 mm or more, the upper end of the V-cut range), copper 0.5 mm.
+EDGE = 1.0                         # parts (courtyards) at least 1.0 mm from the outline
 GAP = 0.3                          # courtyard to courtyard for the automatic placement (fixed parts are checked for overlap only)
-# M3 mounting holes, the same on all three boards. Not a rectangle: the rear-right hole sits 6 mm in from the corner, so a board
-# turned by 180 degrees does not fit its mounting bosses.
-HOLES = {"h1": (4.0, 4.0), "h2": (96.0, 4.0), "h3": (4.0, 46.0), "h4": (90.0, 46.0)}
+# M3 mounting holes: centres 4 mm in from both edges at three corners, the fourth (rear right) 10 mm in from the right edge, so that a
+# board turned by 180 degrees does not fit its mounting bosses. A board table may give its own ("holes").
+HOLE_IN, HOLE_KEY_IN = 4.0, 10.0
 HOLE_COPPER_R = 3.5                # no copper within 3.5 mm of a hole centre (rule area on every copper layer)
 HOLE_PART_R = 4.0                  # no courtyard within 4.0 mm (M3 standoff, 5.5 mm across flats: 3.2 mm to its corners, plus margin)
-FIDS = {"fid1": (5.5, 12.0), "fid2": (94.5, 12.0), "fid3": (5.5, 38.0)}   # default places (board tables override); dot edge 5 mm from the edges
 FID_CLEAR_R = 2.0                  # no other part within 2 mm of a fiducial centre (the 2 mm mask opening plus 1 mm)
+FID_EDGE = 5.5                     # fiducial centre at least 5.5 mm from every edge: the dot's edge 5 mm in (PCBWay design page)
 
-# Cable connectors (pcb/SPLIT.md, "Cable joins"): right-angle through-hole headers at the front edge. FACE_IN: their mating face
-# (the F.Fab outline's front line) this far inside the edge, PCBWay's 0.5 mm from a part body to the board edge (PCBWAY.md on main).
-FACE_IN = 0.5
+
+def default_holes(w, h):
+    return {"h1": (HOLE_IN, HOLE_IN), "h2": (w - HOLE_IN, HOLE_IN), "h3": (HOLE_IN, h - HOLE_IN), "h4": (w - HOLE_KEY_IN, h - HOLE_IN)}
+
+
+# Cable connectors (pcb/SPLIT.md, "Cable joins"): right-angle through-hole headers at a board edge. FACE_IN: their mating face (the
+# F.Fab outline's front line) this far inside the edge: 1.0 mm, the upper end of PCBWay's 0.5 to 1.0 mm from a component to a V-cut
+# (until 2026-12-06 it was 0.5 mm, PCBWay's least body-to-edge distance, which leaves nothing for a panel's V-cut). Their courtyards
+# reach 0.40 to 0.53 mm beyond the face (line width included), so they stay 0.45 mm or more from the edge (the board tables' edge_ok).
+FACE_IN = 1.0
+HEADER_EDGE = 0.45                 # edge_ok for the cable headers' courtyards (their bodies: FACE_IN)
 IDC_FACE = 13.33                   # IDC-Header_2xNN_P2.54mm_Horizontal: F.Fab front line 13.33 mm from pin 1 (footprint +x)
+IDC200_FACE = 9.0                  # XDJN200-2-10-W_2x10_P2.00mm_Horizontal (seam C): mating face 9.00 mm from pin 1 (footprint +x)
 MICROFIT_FACE = 9.07               # Molex_Micro-Fit_3.0_43045-0400 Horizontal: F.Fab front line 9.07 mm from pin 1 (footprint -y)
 
 
-def idc_front(pin1_x):
-    """Fixed-table entry (x, y, rotation) of a right-angle IDC box header at the front edge, pin 1 at board x = pin1_x. Rotation 90
-    turns the footprint's +x (toward the mating face) to the front (-y); the odd pins then run toward +x, each even pin 2.54 mm in
-    front of its odd pin."""
-    return (pin1_x, FACE_IN + IDC_FACE, 90)
+def idc_front(pin1_x, face=IDC_FACE):
+    """Fixed-table entry (x, y, rotation) of a right-angle box header at the front edge, pin 1 at board x = pin1_x. Rotation 90 turns
+    the footprint's +x (toward the mating face) to the front (-y); the odd pins then run toward +x, each even pin one row pitch in front
+    of its odd pin. face: the mating face's distance from pin 1 (IDC_FACE for the 2.54 mm headers, IDC200_FACE for seam C's 2.00 mm)."""
+    return (pin1_x, FACE_IN + face, 90)
 
 
 def microfit_front(pin1_x):
@@ -75,7 +92,7 @@ RULES = {
     "min_via_diameter": 0.6,
     "min_through_hole_diameter": 0.3,
     "min_via_annular_width": 0.15,
-    "min_copper_edge_clearance": 0.3,
+    "min_copper_edge_clearance": 0.5,      # PCBWay layout guide: track to board edge 0.5 mm
     "min_hole_clearance": 0.25,
     "min_hole_to_hole": 0.5,
     "min_silk_clearance": 0.0,
@@ -113,7 +130,8 @@ HEIGHT_BY_FPID = {
     "CAP-SMD_BD6.3-L6.6-W6.6-FD": 7.7, "IND-SMD_L7.1-W6.5-P5.60": 3.2,
     "IND-SMD_L7.7-W6.6_APS0650": 5.0, "IND-SMD_L7.7-W6.6_AAPS0650M": 5.0,     # 5.0: assumed from the series name, not measured
     "BUZ-SMD_2P-L12.0-W12.0-L_PKLCS1212E400": 3.0, "KEY-SMD_2P-L6.0-W3.8-LS7.30-L": 2.8,
-    "IDC-Header_2x13_P2.54mm_Horizontal": 8.8, "IDC-Header_2x10_P2.54mm_Horizontal": 8.8,   # LCSC listing "height above board 8.8 mm"
+    "IDC-Header_2x13_P2.54mm_Horizontal": 8.8,   # LCSC listing "height above board 8.8 mm"
+    "XDJN200-2-10-W_2x10_P2.00mm_Horizontal": 5.7,   # maker's drawing: plastic height 5.7 mm (the socket sits inside the shroud)
     "Molex_Micro-Fit_3.0_43045-0400_2x02_P3.00mm_Horizontal": 10.0,   # assumed (Molex drawing not read: UNVERIFIED)
 }
 HEIGHT_SH_TOP = 6.0                # JST SH top-entry header with its plug (4.25 body from the model, plug estimated)
@@ -188,6 +206,10 @@ class Part:
             self.pads.append((p.GetNumber(), p.GetNetname(), px - ox, py - oy, p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH))
         grow = 0.0 if crt else 0.25          # no courtyard: pads, body and silk grown by 0.25 mm
         self.box0 = (min(xs) - grow, min(ys) - grow, max(xs) + grow, max(ys) + grow) if xs else (-0.5, -0.5, 0.5, 0.5)
+        # Offsets read back from a board file after KiCad turned the part to 0 degrees carry float noise (about 1e-14 mm) that depends on
+        # where the previous run had put the part; rounded to 0.1 um so that equal-cost ties break the same way on every run.
+        self.box0 = tuple(round(v, 4) for v in self.box0)
+        self.pads = [(n, net, round(x, 4), round(y, 4), th) for n, net, x, y, th in self.pads]
         self.has_courtyard = bool(crt)
         self.x = self.y = None
         self.rot = 0
@@ -224,10 +246,13 @@ class Part:
 
 
 class Layout:
-    """One board's placement. cfg keys: name, here, layers, fixed, order, anchors, global_nets, keepouts, edge_ok, fids, planes."""
+    """One board's placement. cfg keys: name, here, size (W, H), layers, fixed, order, anchors, global_nets, keepouts, edge_ok, fids,
+    planes, holes (optional: default_holes)."""
 
     def __init__(self, cfg):
         self.cfg = cfg
+        self.W, self.H = cfg["size"]
+        self.holes = dict(cfg.get("holes") or default_holes(self.W, self.H))
         self.here = cfg["here"]
         self.dir = os.path.join(self.here, "layouts", "default")
         self.board_file = os.path.join(self.dir, "default.kicad_pcb")
@@ -243,6 +268,7 @@ class Layout:
                 sys.exit(f"two footprints with the address {p.addr}")
             self.parts[p.addr] = p
         self.placed = []
+        self.failed = []
 
     # ------------------------------------------------------------------------------------------- placement
     def put(self, addr, x, y, rot, how):
@@ -250,7 +276,7 @@ class Layout:
         p.x, p.y, p.rot, p.how = x, y, rot, how
         self.placed.append(p)
 
-    # occupancy grid (RES mm cells): the 3 mm margin, the holes, the fiducials, the keep-outs and every placed courtyard grown by
+    # occupancy grid (RES mm cells): the EDGE margin, the holes, the fiducials, the keep-outs and every placed courtyard grown by
     # GAP (and by the part's halo) are taken; a candidate courtyard may not touch a taken cell.
     RES = 0.05
 
@@ -268,16 +294,21 @@ class Layout:
         ys, xs = np.mgrid[0:self.occ.shape[0], 0:self.occ.shape[1]]
         self.occ |= np.hypot((xs + 0.5) * r - cx, (ys + 0.5) * r - cy) < rad + r
 
-    def build_occupancy(self):
+    def base_occupancy(self):
+        """The cells no part may take whatever is placed: the EDGE margin and the hole keep-outs."""
         r = self.RES
-        self.occ = np.zeros((int(round(H / r)), int(round(W / r))), dtype=bool)
+        self.occ = np.zeros((int(round(self.H / r)), int(round(self.W / r))), dtype=bool)
         e = int(round(EDGE / r))
         self.occ[:e, :] = True
         self.occ[-e:, :] = True
         self.occ[:, :e] = True
         self.occ[:, -e:] = True
-        for hx, hy in HOLES.values():
+        for hx, hy in self.holes.values():
             self._take_circle(hx, hy, HOLE_PART_R)
+        return self.occ
+
+    def build_occupancy(self):
+        self.occ = self.base_occupancy()
         for fx, fy in self.fid_xy.values():
             self._take_circle(fx, fy, FID_CLEAR_R)
         for k in self.cfg.get("keepouts", []):
@@ -324,7 +355,7 @@ class Layout:
         if not targets:
             mod = p.addr.rsplit(".", 1)[0]
             pts = [((q.box()[0] + q.box()[2]) / 2, (q.box()[1] + q.box()[3]) / 2) for q in self.placed if q.addr.startswith(mod + ".")]
-            targets = {"_centre": pts or [(W / 2, H / 2)]}
+            targets = {"_centre": pts or [(self.W / 2, self.H / 2)]}
         def cost(x, y, rot):
             c = 0.0
             for n, nn, px, py, _ in p.pad_xy(None, x, y, rot):
@@ -338,12 +369,12 @@ class Layout:
         # start point: of the target points and their mean, the one where the part (any rotation, room ignored) costs least
         allp = [pp for v in targets.values() for pp in v]
         starts = allp + [(sum(x for x, _ in allp) / len(allp), sum(y for _, y in allp) / len(allp))]
-        sx, sy = min(starts, key=lambda s: (min(cost(s[0], s[1], r) for r in (0, 90, 180, 270)), s))
+        sx, sy = min(starts, key=lambda s: (round(min(cost(s[0], s[1], r) for r in (0, 90, 180, 270)), 6), s))
 
         step = 0.25
         best = None
         found_ring = None
-        for ring in range(0, 400):
+        for ring in range(0, int(max(self.W, self.H) / step) + 2):      # beyond that every candidate lies off the board
             if found_ring is not None and ring > found_ring + 8:
                 break
             cands = []
@@ -366,18 +397,44 @@ class Layout:
                     if found_ring is None:
                         found_ring = ring
         if best is None:
-            sys.exit(f"no room for {p.ref} ({p.addr})")
+            self.failed.append(p.ref)            # reported by place_all; the board is not written
+            return
         self.put(p.addr, best[1], best[2], best[3], "auto")
         self._take_box(p.box(), GAP + self.cfg.get("halo", {}).get(p.addr, 0.0))
 
+    def resolve(self, addr, spec):
+        """A fixed-table entry: (x, y, rotation) of the footprint origin, or a dict that places the part by its courtyard: "rot", one of
+        "x0" (left edge of the courtyard), "x1" (right edge), "cx" (centre) or "x" (origin), and one of "y0", "y1", "cy", "y"."""
+        if not isinstance(spec, dict):
+            return spec
+        rot = spec.get("rot", 0)
+        b = rot_box(self.parts[addr].box0, rot)
+        def one(lo, hi, k0, k1, kc, ko):
+            if k0 in spec:
+                return spec[k0] - lo
+            if k1 in spec:
+                return spec[k1] - hi
+            if kc in spec:
+                return spec[kc] - (lo + hi) / 2
+            return spec[ko]
+        x = one(b[0], b[2], "x0", "x1", "cx", "x")
+        y = one(b[1], b[3], "y0", "y1", "cy", "y")
+        return (round(x, 4), round(y, 4), rot)
+
     def place_all(self):
-        self.fid_xy = dict(self.cfg.get("fids", FIDS))
-        for a, (x, y) in HOLES.items():
+        self.fid_xy = dict(self.cfg["fids"])
+        for a, (x, y) in self.fid_xy.items():
+            if min(x, y, self.W - x, self.H - y) < FID_EDGE - 1e-6:
+                sys.exit(f"fiducial {a} at ({x}, {y}) is closer than {FID_EDGE} mm to an edge")
+            for h, (hx, hy) in self.holes.items():
+                if math.hypot(x - hx, y - hy) < HOLE_PART_R - 1e-6:      # the dot (copper) outside the hole's copper keep-out
+                    sys.exit(f"fiducial {a} at ({x}, {y}) is within {HOLE_PART_R} mm of hole {h}")
+        for a, (x, y) in self.holes.items():
             self.put(a, x, y, 0, "hole")
         for a, (x, y) in self.fid_xy.items():
             self.put(a, x, y, 0, "fiducial")
-        for addr, (x, y, rot) in self.cfg["fixed"].items():
-            self.put(addr, x, y, rot, "fixed")
+        for addr, spec in self.cfg["fixed"].items():
+            self.put(addr, *self.resolve(addr, spec), "fixed")
         self.build_occupancy()
         done = {p.addr for p in self.placed}
         order = []
@@ -399,9 +456,11 @@ class Layout:
             self.auto_place(self.parts[a], anc)
         for a in order + rest:
             place(a)
+        if self.failed:
+            print(f"NO ROOM for {len(self.failed)} parts: {', '.join(self.failed)}")
         missing = set(self.parts) - {p.addr for p in self.placed}
-        if missing:
-            sys.exit(f"not placed: {sorted(missing)}")
+        if missing and not self.cfg.get("trial"):
+            sys.exit(f"not placed: {sorted(self.parts[a].ref for a in missing)}")
 
     # ------------------------------------------------------------------------------------------- board file
     def write_rules(self):
@@ -427,7 +486,9 @@ class Layout:
         with open(self.dru_file, "w") as f:
             f.write(DRU_TEXT)
 
-    def apply(self):
+    def apply(self, save=True):
+        """Outline, part places, hole keep-outs and plane outlines into the loaded board; with save, the rules and the board file are
+        written (save=False: a trial, nothing on disk changes)."""
         b = self.board
         for d in list(b.GetDrawings()):
             b.RemoveNative(d)
@@ -437,7 +498,7 @@ class Layout:
             b.RemoveNative(t)
         rect = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_RECTANGLE)
         rect.SetStart(pt(0, 0))
-        rect.SetEnd(pt(W, H))
+        rect.SetEnd(pt(self.W, self.H))
         rect.SetLayer(pcbnew.Edge_Cuts)
         rect.SetWidth(pcbnew.FromMM(0.1))
         b.Add(rect)
@@ -463,7 +524,7 @@ class Layout:
         lset = pcbnew.LSET()
         for layer in self.copper_layers():
             lset.AddLayer(layer)
-        for a, (hx, hy) in HOLES.items():
+        for a, (hx, hy) in self.holes.items():
             z = pcbnew.ZONE(b)
             z.SetIsRuleArea(True)
             z.SetLayerSet(lset)
@@ -495,14 +556,20 @@ class Layout:
             ol = z.Outline()
             ol.NewOutline()
             m = 0.5
-            for x, y in ((m, m), (W - m, m), (W - m, H - m), (m, H - m)):
+            for x, y in ((m, m), (self.W - m, m), (self.W - m, self.H - m), (m, self.H - m)):
                 ol.Append(pcbnew.FromMM(X0 + x), pcbnew.FromMM(Y0 + y))
             b.Add(z)
         ds = b.GetDesignSettings()
-        ds.SetAuxOrigin(pt(0, H))
+        ds.SetAuxOrigin(pt(0, self.H))
         ds.SetGridOrigin(pt(0, 0))
-        self.write_rules()
-        b.Save(self.board_file)
+        if save:
+            self.write_rules()
+            b.Save(self.board_file)
+            self.saved = self.board_file
+        else:
+            os.makedirs(os.path.join(self.here, "build"), exist_ok=True)
+            self.saved = os.path.join(self.here, "build", "trial.kicad_pcb")
+            b.Save(self.saved)
 
     def copper_layers(self):
         n = self.board.GetCopperLayerCount()
@@ -515,6 +582,7 @@ class Layout:
         problems = 0
         parts = [p for p in self.placed]
         real = [p for p in parts if p.how not in ("hole", "fiducial")]
+        W, H = self.W, self.H
         # outline and edge
         edge_ok = self.cfg.get("edge_ok", {})
         for p in real:
@@ -524,7 +592,7 @@ class Layout:
                 problems += 1
                 out.append(f"  EDGE: {p.ref} ({p.addr}) box {tuple(round(v, 2) for v in b)} is closer than {lim} mm to the outline")
         for p in real:
-            for hx, hy in HOLES.values():
+            for hx, hy in self.holes.values():
                 if box_circle_dist(p.box(), hx, hy) < HOLE_PART_R - 1e-6:
                     problems += 1
                     out.append(f"  HOLE: {p.ref} within {HOLE_PART_R} mm of the hole at ({hx}, {hy})")
@@ -540,18 +608,24 @@ class Layout:
                     out.append(f"  OVERLAP: {p.ref} and {q.ref}")
         problems += n_ov
         exceptions = [f"{self.parts[a].ref} {lim} mm" for a, lim in edge_ok.items()]
+        if self.failed:
+            problems += len(self.failed)
+            out.append(f"  NOT PLACED (no room): {', '.join(self.failed)}")
         # fill
         area = sum(p.area() for p in real)
-        usable = (W - 2 * EDGE) * (H - 2 * EDGE) - len(HOLES) * math.pi * HOLE_PART_R ** 2 / 4   # quarter discs inside the margin, roughly
-        stats = {"parts": len(real), "fill_board": area / (W * H), "fill_usable": area / usable, "area": area}
-        out.append(f"placement: {len(real)} parts + {len(HOLES)} holes + {len(self.fid_xy)} fiducials, all on top; "
-                   f"{n_ov} courtyard overlaps; edge exceptions: {', '.join(exceptions) or 'none'}")
+        # usable area: the board inside the EDGE margin, less the hole keep-outs (counted on the occupancy grid)
+        occ = self.occ
+        usable = float((~self.base_occupancy()).sum()) * self.RES ** 2
+        self.occ = occ
+        stats = {"parts": len(real), "fill_board": area / (W * H), "fill_usable": area / usable, "area": area, "usable": usable}
+        out.append(f"outline {W:g} x {H:g} mm ({W * H:.0f} mm2); placement: {len(real)} parts + {len(self.holes)} holes + "
+                   f"{len(self.fid_xy)} fiducials, all on top; {n_ov} courtyard overlaps; edge exceptions: {', '.join(exceptions) or 'none'}")
         out.append(f"fill: courtyards {area:.0f} mm2 = {100 * area / (W * H):.0f} % of the board, "
-                   f"{100 * area / usable:.0f} % of the area inside the 3 mm margin and clear of the holes ({usable:.0f} mm2)")
+                   f"{100 * area / usable:.0f} % of the area inside the {EDGE:g} mm margin and clear of the holes ({usable:.0f} mm2)")
         rs = ratsnest(self.placed, self.cfg.get("plane_nets", {"GND"}), set(self.cfg.get("pour_nets", ())))
         stats.update(rs["stats"])
         out += rs["lines"]
-        congestion = rudy(rs["edges"], self.cfg["signal_layers"])
+        congestion = rudy(rs["edges"], self.cfg["signal_layers"], W, H)
         stats.update(congestion["stats"])
         out += congestion["lines"]
         # room for the fan-out of the fine-pitch parts: parts whose courtyard enters the ring that escape_trial.py's worst case
@@ -605,7 +679,7 @@ class Layout:
         tmp = os.path.join(self.here, "build")
         os.makedirs(tmp, exist_ok=True)
         # a copy with the ratsnest drawn as lines on User.Drawings (kicad-cli does not draw the ratsnest)
-        b = pcbnew.LoadBoard(self.board_file)
+        b = pcbnew.LoadBoard(self.saved)
         for (net, (x1, y1), (x2, y2)) in self.rs["edges"]:
             s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_SEGMENT)
             s.SetStart(pt(x1, y1))
@@ -626,7 +700,7 @@ class Layout:
         svg = os.path.join(tmp, name + ".svg")
         run(["kicad-cli", "pcb", "export", "svg", "--layers", "Edge.Cuts,F.Cu,F.Courtyard,F.Fab,User.Drawings", "--mode-single",
              "--page-size-mode", "2", "--exclude-drawing-sheet", "-o", svg, scratch])
-        run(["inkscape", svg, "-o", os.path.join(self.here, name + ".png"), "-w", "2000", "-b", "white"])
+        run(["inkscape", svg, "-o", os.path.join(self.here, name + ".png"), "-w", str(int(round(20 * self.W))), "-b", "white"])
         return os.path.join(self.here, name + ".png")
 
 
@@ -706,7 +780,7 @@ def ratsnest(placed, plane_nets, pour_nets=frozenset()):
                                                        "crossings": crossings, "sig_crossings": sig_crossings, "net_pairs": len(pairs)}}
 
 
-def rudy(edges, signal_layers, cell=2.5):
+def rudy(edges, signal_layers, W, H, cell=2.5):
     """RUDY routing-demand estimate: each connection spreads its Manhattan length evenly over its bounding box (at least one cell
     wide). Demand is wire length per area (mm/mm2); supply is signal layers / (track + clearance). The ratio per cell is a
     congestion estimate: below about 0.5 everywhere is usually routable by hand, near 1 is full."""
@@ -733,3 +807,38 @@ def rudy(edges, signal_layers, cell=2.5):
     lines = [f"routing demand (RUDY, {cell} mm cells, supply {signal_layers} signal layers at {SIGNAL_PITCH:.3f} mm pitch): "
              f"peak {peak:.2f} of the supply at ({hot[1]:.1f}, {hot[2]:.1f}), 95th percentile {p95:.2f}, cells over 0.5: {over} of {len(ratios)}"]
     return {"grid": grid, "lines": lines, "stats": {"rudy_peak": peak, "rudy_p95": p95, "rudy_over_half": over}}
+
+
+def run_board(make_cfg, size, picture):
+    """Command line of the three layout scripts:
+        python3 layout_<board>.py                 place, write the board and its rules, check, DRC, picture
+        python3 layout_<board>.py --no-pictures
+        python3 layout_<board>.py --trial [--size WxH]    place and check only; the board file is not touched (a copy goes to
+                                                          build/trial.kicad_pcb, the picture to build/<picture>_trial.png)
+    Exit status 1 if a placement check fails."""
+    args = sys.argv[1:]
+    if "--size" in args:
+        size = tuple(float(v) for v in args[args.index("--size") + 1].lower().split("x"))
+    trial = "--trial" in args
+    cfg = make_cfg(*size)
+    cfg["trial"] = trial
+    lay = Layout(cfg)
+    lay.place_all()
+    lay.apply(save=not trial)
+    stats, _ = lay.check()
+    if not trial:
+        kinds, unconnected, _ = lay.run_drc()
+        other = {k: v for k, v in kinds.items() if k[1] not in ("unconnected_items",)}
+        print(f"DRC: {sum(other.values())} violations other than unconnected items: "
+              + (", ".join(f"{t} {n}" for (sev, t), n in sorted(other.items())) or "none") + f"; {unconnected} unconnected (nothing routed)")
+    if "--no-pictures" not in args:
+        name = picture + ("_trial" if trial else "")
+        png = lay.pictures(name)
+        if trial:
+            os.replace(png, os.path.join(lay.here, "build", name + ".png"))
+            png = os.path.join(lay.here, "build", name + ".png")
+        print("picture:", os.path.relpath(png, lay.here))
+    print(f"placement checks: {stats['problems']} problems")
+    if stats["problems"]:
+        sys.exit(1)
+    return lay
