@@ -189,6 +189,24 @@ The builder owns these, so none is on the buy list. The rows show how each is us
 | 3-cell pack with protection (was TalentCell YB1203000, price not seen) | Not bought. The bench supply stands in for the pack in this step |
 | Manometer, by a U-tube of clear hose | The builder did not say they own one, and none is bought. A U-tube of clear hose with water and a ruler reads it: 0.6 kPa is 61 mm of water, and 1 mm of water is 9.8 Pa. The product candidates stay as options only: Dwyer 1222 Flex-Tube U-tube (Alpha Controls page: "series starts at $76.10", no model price seen; listings $84 to $119) and Dwyer 475-1-FM digital (page gave 403; listings $394.75 and $492.99) |
 
+### Dust-bin filter samples (added 2026-12-05)
+
+For the rig's comparison of the cyclone against a plain bin with a pleated filter, and so that a
+bin can be drawn round a filter that anyone can buy. No size below is verified: each is a
+seller's figure from a search listing, so the samples are measured before anything is drawn.
+Not counted in the step total.
+
+| Item | Why | Qty | Page | Price | Notes |
+|---|---|---|---|---|---|
+| Filter for Roomba e, i and j series (not the Combo j7+ or j9+), genuine iRobot 3-pack | First choice: the only common robot-vacuum filter near the space (about 75 × 45 mm). Listings give 65 × 51 × 21 mm without saying which figure is the thickness | 1 pack | https://www.irobot.com/en_US/high-efficiency-filter%2C-3-pack-for-roomba-e%2C-i%2C-and-j-series/4639161.html | $36.99 for 3 (seen) | Sold as "high-efficiency", no filter class stated; not sold as washable |
+| The same filter from another maker, any multi-pack | Copies may differ in size from the genuine part, and the copy is what most builders will buy | 1 pack | none chosen: packs of 9 to 12 appeared in search listings | not seen | Buy from any seller; note the seller with the measurements |
+
+To measure on both: length, width and thickness of the frame and of the pleats; which way the
+air passes; pleat height and count; the seal (foam or rubber, where, how far it compresses);
+whether the frame is stiff enough to push into a pocket by hand; and the pressure drop on the rig
+at 5 to 8 L/s. Too long for the space, by their listings, and not bought: the Eufy 11S family
+(about 146 × 56 × 22 mm) and the Roborock S5/S6 family (about 165 × 52 × 13 mm, washable).
+
 ### Step 1 total (seen prices only)
 
 | Line | Amount |
