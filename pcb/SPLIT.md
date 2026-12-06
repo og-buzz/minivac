@@ -241,15 +241,15 @@ inside the edge for the cable headers):
 
 | Board | Front edge (y = 0) | Left end (x = 0) | Right end | Rear edge |
 |---|---|---|---|---|
-| POWER 76 x 46 | J20 seam A x 8.1 .. 19.3; J21 seam C x 19.8 .. 48.2, centred in front of the charger U2 (its I2C, QON and CE pins face it) | J3 XT30 y 14.8 .. 29.2; J2 pack thermistor y 29.9 .. 36.1 | J1 USB-C y 14.6 .. 25.4 (front face on the edge, courtyard 0.5 mm past it); SW1 (QON, bench) y 27.3 .. 31.4 | J18 fan power x 17.4 .. 26.3 |
-| DRIVES 71 x 44 | J22 seam A x 8.1 .. 19.3; J23 seam B x 19.9 .. 61.6, the lines ordered left to right as the drivers sit | J6 left drive motor y 17.5 .. 26.6 | J7 right drive motor y 17.5 .. 26.6 | J5 brush roll x 25.4 .. 31.6; J27 side brush x 38.4 .. 44.6; the four bulk capacitors beside them |
-| CONTROL 87 x 50 | J25 seam B x 8.1 .. 49.8; J26 seam C x 50.1 .. 78.5; the supervisor behind them | J12, J11, J13 drop sensors y 8.0 .. 32.5 | buzzer y 12.3 .. 24.7; J4 camera y 25.6 .. 34.5 | J14 flow x 9.6 .. 19.4; J19 fan signal x 21.0 .. 32.0; J17 button x 32.8 .. 39.0; J8, J9, J10 barometer and bumps x 50.5 .. 71.7 |
+| POWER 76 x 46 | J20 seam A x 8.1 .. 19.3; J21 seam C x 19.8 .. 48.2, centred in front of the charger U2 (its I2C, QON and CE pins face it) | J3 XT30 y 14.8 .. 29.2; J2 pack thermistor y 29.9 .. 36.1 | J1 USB-C y 14.7 .. 25.3 (front face on the edge, courtyard 0.5 mm past it); J18 fan power y 28.1 .. 37.1 (mating face toward +x) | none (no plug leaves the rear edge) |
+| DRIVES 71 x 44 | J22 seam A x 8.1 .. 19.3; J23 seam B x 19.9 .. 61.6, the lines ordered left to right as the drivers sit | J6 left drive motor y 17.2 .. 26.8; J5 brush roll y 28.2 .. 35.0 (behind J6, mating face toward -x) | J7 right drive motor y 17.2 .. 26.8; J27 side brush y 28.2 .. 35.0 (behind J7, mating face toward +x) | none (no plug leaves the rear edge); the four bulk capacitors in a row along it |
+| CONTROL 87 x 50 | J25 seam B x 8.1 .. 49.8; J26 seam C x 50.1 .. 78.5; the supervisor behind them | J12, J11, J13 drop sensors y 8.0 .. 32.5 | buzzer y 12.3 .. 24.7; J4 camera y 25.6 .. 34.5 | J14 flow x 9.6 .. 19.4; J19 fan signal x 21.0 .. 32.0; J17 button x 32.8 .. 39.0 (the one plug left on a rear edge; the packaging study allows it to stay); J8, J9, J10 barometer and bumps x 50.5 .. 71.7 |
 
 The headers' courtyards reach 15.7 mm (2.54 mm headers) and 11.2 mm (2.00 mm header) back from the front edge. Moves
-the compact outlines caused: on DRIVES the four 100 uF bulk capacitors from beside their drivers to a row along the rear edge
-(VMOT pad 11.6 to 15.9 mm from the driver's VM pin; the 0.1 and 10 uF stay at the pin); on CONTROL the sounder from the rear
+the compact outlines caused: on DRIVES the four 100 uF bulk capacitors from beside their drivers to a row along the rear edge, all lying flat
+(x 8.0 .. 17.3, 17.9 .. 27.2, 43.9 .. 53.2, 53.6 .. 62.9, so the brush and side-brush plugs at the ends clear them; the 0.1 and 10 uF stay at the pin); on CONTROL the sounder from the rear
 right to the right end in front of the camera lead; FID positions on all three (each kept 5 mm in from the edges and 4 mm from
-the holes). The time-of-flight lead J15 stays behind J25 (top entry), the gyro U10 left of the supervisor.
+the holes). Rear edge clear of plugs (2026-12-06, body packaging study): POWER's fan power J18 moved from the rear edge to the right end behind USB-C, DRIVES' J5 and J27 to the left and right ends behind J6 and J7, without a change of outline; POWER's regulator inductor L3 moved 4.4 mm left to make room for J18, and the bench button SW1 (QON) moved from the right end to the front-centre of the board (it is bench use only), DRIVES' fiducial FID2 from (65.5, 30.5) to (65.5, 15.0). The time-of-flight lead J15 stays behind J25 (top entry), the gyro U10 left of the supervisor.
 
 Heights (tallest parts, mated): POWER J18 11.0 mm (fan power, VH), J20 10.0 mm (Micro-Fit, assumed, Molex drawing not read);
 DRIVES J22 10.0, J23 8.8, the bulk capacitors 7.7; CONTROL J19 9.8 (fan signal, XH vertical), J25 8.8 (LCSC listing), J26 and
@@ -257,8 +257,8 @@ POWER's J21 5.7 (the 2.00 mm header, maker's drawing), the SH leads about 6. So 
 against the present bay's 19.9 mm (deck Z 53.6 to the lid's underside Z 73.5 in `cad/layout.py`).
 
 Room beyond the edges for plugs and cables (estimates): about 20 mm in front of each front edge (IDC socket or Micro-Fit
-housing, then the bend of the flat cable or wires); about 12 mm beyond POWER's left end (XT30, pack thermistor), DRIVES' ends
-(drive-motor plugs J6, J7) and the rear edges (fan power on POWER, brush and side-brush plugs on DRIVES, button on CONTROL).
+housing, then the bend of the flat cable or wires); about 12 mm beyond POWER's left end (XT30, pack thermistor) and right end (fan power J18, behind USB-C), DRIVES' ends
+(drive-motor plugs J6, J7 and, behind them, brush J5 and side brush J27) and CONTROL's rear edge (button J17).
 Assumed arrangement for the cable lengths: POWER and CONTROL long edge to long edge (about 87 x 96 mm with a gap), DRIVES below
 them over the motors, 60 to 150 mm of cable between any two front edges. If POWER sits behind CONTROL, cable C runs from POWER's
 front edge round CONTROL's end to its front edge; moving J26 to CONTROL's rear edge would shorten it, but that edge holds the
@@ -297,11 +297,11 @@ sensor leads (open question 1).
 |---|---|---|
 | Pack (XT30, J3) and pack thermistor (PH, J2) | main board | POWER, left end, both mating toward -x |
 | USB-C (J1) | front edge, 2.6 mm inside the shell | POWER, right end, front face on the board edge; reaching the shell needs either a board place at the shell or a USB-C panel-mount extension (open question 2) |
-| Fan power (VH side entry, J18) | main board rear edge | POWER, rear edge |
+| Fan power (VH side entry, J18) | main board rear edge | POWER, right end behind USB-C, mating face toward +x |
 | Fan signal (XH vertical, J19) | main board | CONTROL, rear left |
 | Drive motors (SH side entry, J6, J7) | main board | DRIVES, left and right ends |
-| Brush roll (PH side entry, J5) | main board | DRIVES, rear edge, middle |
-| Side brush (PH side entry, J27) | none | DRIVES, rear edge, right of J5 |
+| Brush roll (PH side entry, J5) | main board | DRIVES, left end behind J6, mating face toward -x |
+| Side brush (PH side entry, J27) | none | DRIVES, right end behind J7, mating face toward +x |
 | Sensors (SH top entry, J8..J15) | grouped at the deck slots | CONTROL: drop sensors left end (J12, J11, J13), time-of-flight behind J25 at the left (J15; its lead must stay under 8 cm, `docs/ROADMAP.md`), flow sensor rear left (J14), barometer and bump switches rear right (J8, J9, J10); the places are assumptions for the body revision |
 | Camera (SH 5-pin, J4) | main board | CONTROL, right end |
 | Second button (PH, J17) | main board rear edge | CONTROL, rear edge |

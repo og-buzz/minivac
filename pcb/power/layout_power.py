@@ -65,7 +65,7 @@ def make_cfg(W, H):
             "pk.cn_pwr": {"rot": 90, "x0": 1.0, "y0": 14.8},    # XT30 pack input, left end, mating face toward -x
             "chg.j_ntc": {"rot": 90, "x0": 1.0, "y0": 29.6},    # pack thermistor lead (PH side entry), left end below the XT30
             "chg_in.j1": {"rot": 90, "x": W - 3.7, "cy": 20.0},  # USB-C, right end, mouth toward +x, front face on the edge
-            "vf.j_fanpwr": {"rot": 0, "x0": 17.4, "y1": H - 1.0},   # fan power (VH side entry), rear edge, mating face toward +y
+            "vf.j_fanpwr": {"rot": 90, "x1": W - 1.0, "cy": 32.6},   # fan power (VH side entry), right end behind USB-C and SW1, mating face toward +x
             # pack path: XT30 -> shunt -> BATFET -> charger
             "mon.rs": {"rot": 0, "x0": 17.4, "cy": 24.5},       # 1206 shunt between PACK+ (left, from J3 pin 2) and BAT (right)
             "mon.u1": {"rot": 0, "x0": 17.4, "y1": 22.6},       # pack monitor, Kelvin lines from the shunt's inner pad edges
@@ -76,15 +76,14 @@ def make_cfg(W, H):
             # regulators, rear right
             "aon.l1": {"rot": 0, "x0": 40.0, "y1": H - 1.0},
             "aon.u1": {"rot": 0, "cx": 42.5, "cy": H - 13.0},
-            "vis5.l1": {"rot": 0, "x0": 52.0, "y0": 26.5},
+            "vis5.l1": {"rot": 0, "x0": 47.6, "y0": 26.5},
             "vis5.u1": {"rot": 0, "cx": 56.0, "cy": 36.0},
-            "chg.s_qon": {"rot": 0, "x1": W - 1.0, "y0": 27.0},  # charger QON button: bench use (J17 on CONTROL is the button in use)
         },
         "order": [
             "chg.cpmid_hf", "chg.csys_hf", "chg.cbtst1", "chg.cbtst2", "chg.creg", "chg.cpmid1", "chg.cpmid2", "chg.cpmid3",
             "chg.csys1", "chg.csys2", "chg.csys3", "chg.csys4", "chg.csys5", "chg.cvbus_hf", "chg.cvbus1", "chg.cvbus2", "chg.csnub",
             "chg.rsnub", "chg.cbat1", "chg.cbat2", "chg.cbatp", "chg.rbatp", "chg", "chg_in", "mot.f1", "vf.f1", "mon", "aon.cin_hf",
-            "aon", "vis5.cin_hf", "vis5", "vf", "r_vs_t", "tp_.*"],
+            "aon", "vis5.cin_hf", "vis5", "vf", "chg.s_qon", "r_vs_t", "tp_.*"],
         "anchors": {
             "chg.csys_hf": "chg.u1", "chg.csys1": "chg.u1", "chg.csys2": "chg.u1", "chg.csys3": "chg.u1", "chg.csys4": "chg.u1",
             "chg.csys5": "chg.u1", "chg.cvbus_hf": "chg.u1", "chg.cvbus1": "chg.u1", "chg.cvbus2": "chg.u1", "chg.csnub": "chg.u1",

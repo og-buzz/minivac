@@ -15,8 +15,7 @@ Placement intent:
     from POWER) at the left, J23 (seam B, 2 x 13 flat cable to CONTROL) in the middle;
   - each DRV8231A sits between its inputs and its motor lead: the left and right drivers turned so that their outputs (pins 5..8)
     face the drive-motor connector at their end of the board and their inputs face the middle; the brush-roll driver in the middle
-    and the side-brush driver (U18, may be left unfitted) right of it, both with their outputs toward their leads (J5, J27) at the
-    rear edge;
+    and the side-brush driver (U18, may be left unfitted) right of it, both with their outputs toward their leads (J5 at the left end, J27 at the right end, behind J6 and J7);
   - each driver's 0.1 and 10 uF at its VM pin, the IPROPI resistor and the 10 k / 10 nF filter at pin 1; the four 100 uF bulk
     capacitors (cans 6.6 mm across, 7.7 mm tall) in a row along the rear edge beside the brush and side-brush leads, each with its
     VMOT pad toward its own driver (on the compact outline there is no room for the cans beside the drivers);
@@ -49,7 +48,7 @@ def make_cfg(W, H):
         "pour_nets": ["VMOT"],                # VMOT: a top-layer pour from J22 to the drivers (routing stage)
         "power_nets": ["VMOT", "MOT_L_A", "MOT_L_B", "MOT_R_A", "MOT_R_B", "MOT_B_A", "MOT_B_B", "MOT_S_A", "MOT_S_B"],
         "global_nets": {"GND", "VMOT", "+3V3_AON", "+3V3_SNS", "MOT_VREF"},
-        "fids": {"fid1": (5.5, 12.0), "fid2": (W - 5.5, 30.5), "fid3": (35.0, H - 5.5)},   # dots 5 mm or more from the edges
+        "fids": {"fid1": (5.5, 12.0), "fid2": (65.5, 15.0), "fid3": (35.0, H - 5.5)},   # dots 5 mm or more from the edges
         # M3 holes: the front-right one 10 mm back from the front edge (not a rectangle: a board turned by 180 degrees does not fit
         # its bosses), so that the rear row keeps its width for the bulk capacitors
         "holes": {"h1": (4.0, 4.0), "h2": (W - 4.0, 10.0), "h3": (4.0, H - 4.0), "h4": (W - 4.0, H - 4.0)},
@@ -61,16 +60,16 @@ def make_cfg(W, H):
             "mot.port_l.j": {"rot": 270, "x0": 1.0, "cy": yc},    # left drive motor (SH side entry), left end, mating face toward -x
             "mot.port_r.j": {"rot": 90, "x1": W - 1.0, "cy": yc}, # right drive motor, right end, mating face toward +x
             "mot.ch_l.u": {"rot": 90, "cx": 16.5, "cy": yc},      # outputs toward J6, inputs toward the middle
-            "mot.ch_b.u": {"rot": 180, "cx": 28.5, "cy": yc + 1.0},   # inputs toward the front, outputs toward J5 at the rear
+            "mot.ch_b.u": {"rot": 180, "cx": 28.5, "cy": yc + 1.0},   # inputs toward the front, outputs toward J5 (left end)
             "mot.ch_s.u": {"rot": 180, "cx": 41.5, "cy": yc + 1.0},   # side brush: inputs toward the front, outputs toward J27
             "mot.ch_r.u": {"rot": 270, "cx": W - 16.5, "cy": yc}, # outputs toward J7
-            "mot.j_brush": {"rot": 180, "cx": 28.5, "y1": H - 1.0},   # brush motor (PH side entry), rear edge, mating face toward +y
-            "mot.j_side": {"rot": 180, "cx": 41.5, "y1": H - 1.0},    # side-brush motor (PH side entry), rear edge
+            "mot.j_brush": {"rot": 270, "x0": 1.0, "cy": 31.6},   # brush motor (PH side entry), left end behind J6, mating face toward -x
+            "mot.j_side": {"rot": 90, "x1": W - 1.0, "cy": 31.6},     # side-brush motor (PH side entry), right end behind J7, mating face toward +x
             # the rear row: the four 100 uF bulk capacitors beside the two leads, each VMOT pad toward its driver's VM pin
-            "mot.ch_l.cbulk": {"rot": 270, "x0": 8.0, "y1": H - 1.0},
-            "mot.ch_b.cbulk": {"rot": 180, "x1": 24.9, "y1": H - 1.0},
-            "mot.ch_s.cbulk": {"rot": 0, "x0": 45.1, "y1": H - 1.0},
-            "mot.ch_r.cbulk": {"rot": 270, "x0": 54.6, "y1": H - 1.0},
+            "mot.ch_l.cbulk": {"rot": 180, "x0": 8.0, "y1": H - 1.0},
+            "mot.ch_b.cbulk": {"rot": 180, "x1": 27.2, "y1": H - 1.0},
+            "mot.ch_s.cbulk": {"rot": 0, "x1": 53.2, "y1": H - 1.0},
+            "mot.ch_r.cbulk": {"rot": 0, "x1": 62.9, "y1": H - 1.0},
         },
         "order": [
             "mot.ch_l.cvm1", "mot.ch_r.cvm1", "mot.ch_b.cvm1", "mot.ch_s.cvm1", "mot.ch_l.cbulk", "mot.ch_r.cbulk", "mot.ch_b.cbulk",
