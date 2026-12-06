@@ -333,6 +333,14 @@
       {
         "netclass": "Power",
         "pattern": "MOT_B_B"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "MOT_S_A"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "MOT_S_B"
       }
     ]
   },

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Placement of the POWER board (bottom of the three-board stack, pcb/SPLIT.md). Script-owned, like pcb/camera/layout_camera.py.
+"""Placement of the POWER board (three-board split, cable version, pcb/SPLIT.md). Script-owned, like pcb/camera/layout_camera.py.
 
     ato build                      # (offline, see pcb/board/NOTES.md) adds and names the footprints
     python3 layout_power.py        # outline, holes, fiducials, every part placed, rules, checks, DRC, picture layout_power.png
@@ -30,13 +30,12 @@ sys.path.insert(0, os.path.join(HERE, "..", "control"))
 import splitlib as S  # noqa: E402
 
 KEEP_SW = (43.6, 24.6, 50.4, 29.6)        # C3: switch-node corridor between U2's rear pins and L2, no parts
-KEEP_SIG = (44.0, 12.0, 50.5, 19.2)       # C5: in front of U2, kept for the I2C, QON and CE lines to J21 (no capacitor there)
+KEEP_SIG = (44.0, 15.5, 50.5, 19.2)       # C5: in front of U2, kept for the I2C, QON and CE lines to J21 (no capacitor there)
 
 CFG = {
     "name": "POWER",
     "here": HERE,
     "layers": 4,
-    "above": "drives",
     "signal_layers": 2,                   # F.Cu and B.Cu (In1 GND, In2 VSYS)
     "planes": [("In1.Cu", "GND"), ("In2.Cu", "VSYS")],
     "plane_nets": {"GND", "VSYS"},
@@ -44,19 +43,22 @@ CFG = {
                    "+5V_VIS", "+3V3_AON", "V5_SW", "AON_SW"],
     "global_nets": {"GND", "VSYS", "+3V3_AON"},
     "fanout": {"chg.u1": 2.3},           # clear ring beyond the pad ends that the worst-case fan-out needs (escape_trial.py)
-    "columns": {"A": "j_pd", "C": "j_pc"},
-    "fids": {"fid1": (19.5, 5.5), "fid2": (91.0, 11.0), "fid3": (14.5, 44.5)},   # dot edge 5 mm or more from the board edges
+    "fids": {"fid1": (24.8, 5.5), "fid2": (91.0, 11.0), "fid3": (14.5, 44.5)},   # dot edge 5 mm or more from the board edges
     "keepouts": [KEEP_SW, KEEP_SIG],
-    "edge_ok": {"chg_in.j1": -0.5},       # USB-C: its front face on the right edge (the receptacle must meet the shell's opening)
+    "edge_ok": {"chg_in.j1": -0.5,        # USB-C: its front face on the right edge (the receptacle must meet the shell's opening)
+                "j_pd": 0.0, "j_pc": 0.0},  # the cable headers: mating face 0.5 mm inside the front edge
     "halo": {"chg.u1": 0.5},              # room round the 0.4 mm QFN for its fan-out (pcb/control/escape_trial.py)
     "height_ok": (),
     "fixed": {
+        # cable headers at the front edge (right angle)
+        "j_pd": S.microfit_front(12.2),   # seam A, power cable to DRIVES: x 8.1 .. 19.3, VMOT pins (1, 2) in the row nearer the edge
+        "j_pc": S.idc_front(35.6),        # seam C, 2 x 10 to CONTROL: x 30.0 .. 64.1, in front of U2 (its I2C, QON, CE pins face it)
         # leads at the edges
         "pk.cn_pwr": (16.7, 24.0, 90),    # XT30 pack input, left end, mating face toward -x (3.5 mm in from the edge)
         "chg.j_ntc": (9.6, 38.5, 90),     # pack thermistor lead (PH side entry), left end below the XT30, mating face toward -x
         "chg_in.j1": (96.3, 20.0, 90),    # USB-C, right end, mouth toward +x, front face on the edge
-        "vf.j_fanpwr": (31.0, 33.0, 0),   # fan power (VH side entry), rear edge, mating face toward +y (the fan is behind the stack)
-        "chg.s_qon": (93.0, 30.0, 90),    # charger QON button: bench use only (covered by the DRIVES board in the stack)
+        "vf.j_fanpwr": (31.0, 33.0, 0),   # fan power (VH side entry), rear edge, mating face toward +y (toward the fan)
+        "chg.s_qon": (93.0, 30.0, 90),    # charger QON button: bench use (J17 on CONTROL is the button in use)
         # pack path: XT30 -> shunt -> BATFET -> charger
         "mon.rs": (22.5, 29.0, 0),        # 1206 shunt between PACK+ (left, from J3 pin 2) and BAT (right)
         "mon.u1": (24.0, 37.0, 0),        # pack monitor, Kelvin lines from the shunt's inner pad edges
@@ -65,7 +67,6 @@ CFG = {
         "chg.u1": (47.0, 22.0, 180),
         "chg.l1": (47.0, 33.5, 180),
         # feeds that leave the board
-        "mot.f1": (14.0, 13.5, 180),      # VSYS -> VMOT, VMOT pad under J20's rear (VMOT) row
         "vf.f1": (40.2, 39.5, 90),        # VSYS -> VFAN, beside J18
         # regulators, rear right
         "aon.u1": (62.0, 35.0, 0),
@@ -76,7 +77,7 @@ CFG = {
     "order": [
         "chg.cpmid_hf", "chg.csys_hf", "chg.cbtst1", "chg.cbtst2", "chg.creg", "chg.cpmid1", "chg.cpmid2", "chg.cpmid3",
         "chg.csys1", "chg.csys2", "chg.csys3", "chg.csys4", "chg.csys5", "chg.cvbus_hf", "chg.cvbus1", "chg.cvbus2", "chg.csnub",
-        "chg.rsnub", "chg.cbat1", "chg.cbat2", "chg.cbatp", "chg.rbatp", "chg", "chg_in", "mon", "aon.cin_hf", "aon", "vis5.cin_hf",
+        "chg.rsnub", "chg.cbat1", "chg.cbat2", "chg.cbatp", "chg.rbatp", "chg", "chg_in", "mot.f1", "mon", "aon.cin_hf", "aon", "vis5.cin_hf",
         "vis5", "vf", "r_vs_t", "tp_.*"],
     "anchors": {
         "chg.csys_hf": "chg.u1", "chg.csys1": "chg.u1", "chg.csys2": "chg.u1", "chg.csys3": "chg.u1", "chg.csys4": "chg.u1",

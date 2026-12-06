@@ -15,12 +15,15 @@ How a part gets its place:
      point is the nearest already-placed pad on each of its nets (ground and plane nets left out, or an explicit anchor part), the
      search walks outward from it on a 0.25 mm grid over the four rotations and keeps the place with the shortest connections that
      keeps GAP between courtyards, stays EDGE from the outline, clears the mounting holes and any keep-out of the board's table.
-  Running the script twice gives the same board.
+  Running the script twice gives the same board (POWER: one of two nearly equal results, see pcb/SPLIT.md section 9).
 
-Checks (`check`): footprints inside the outline and EDGE from it (exceptions listed per board), no two courtyards overlapping, holes
-clear, part-side fill, ratsnest length (minimum spanning tree per net), ratsnest crossings, a RUDY routing-demand map against the
-routing supply of the board's signal layers, heights against the room under the board above, and KiCad's DRC (all but
-"unconnected items", since nothing is routed).
+Checks (`check`): footprints inside the outline and EDGE from it (exceptions listed per board: the cable connectors and the USB-C
+receptacle, whose mating faces are at an edge), no two courtyards overlapping, holes and fiducials clear, part-side fill, ratsnest
+length (minimum spanning tree per net), ratsnest crossings, a RUDY routing-demand map against the routing supply of the board's signal
+layers, the tallest parts, and KiCad's DRC (all but "unconnected items", since nothing is routed).
+
+Cable version (pcb/SPLIT.md): the boards are no longer stacked. The cable connectors are right-angle headers in each board's FIXED
+table with their mating face 0.5 mm inside the FRONT edge (y = 0), so that the plug and its cable lie beyond the edge.
 """
 import collections
 import json
@@ -37,23 +40,33 @@ W, H = 100.0, 50.0                 # outline (mm): at PCBWay's 50 x 100 mm minim
 X0, Y0 = 100.0, 100.0              # KiCad position of the outline's top-left corner
 EDGE = 3.0                         # parts (courtyards) at least 3 mm from the outline
 GAP = 0.3                          # courtyard to courtyard for the automatic placement (fixed parts are checked for overlap only)
-# M3 mounting holes, the same on all three boards (the stack's standoffs pass through them). Not a rectangle: the rear-right hole
-# sits 6 mm in from the corner, so a board turned by 180 degrees does not fit the standoffs (keying, with the seam columns).
+# M3 mounting holes, the same on all three boards. Not a rectangle: the rear-right hole sits 6 mm in from the corner, so a board
+# turned by 180 degrees does not fit its mounting bosses.
 HOLES = {"h1": (4.0, 4.0), "h2": (96.0, 4.0), "h3": (4.0, 46.0), "h4": (90.0, 46.0)}
 HOLE_COPPER_R = 3.5                # no copper within 3.5 mm of a hole centre (rule area on every copper layer)
 HOLE_PART_R = 4.0                  # no courtyard within 4.0 mm (M3 standoff, 5.5 mm across flats: 3.2 mm to its corners, plus margin)
 FIDS = {"fid1": (5.5, 12.0), "fid2": (94.5, 12.0), "fid3": (5.5, 38.0)}   # default places (board tables override); dot edge 5 mm from the edges
 FID_CLEAR_R = 2.0                  # no other part within 2 mm of a fiducial centre (the 2 mm mask opening plus 1 mm)
 
-# Seam columns (pcb/SPLIT.md, "Seams"): pin 1 position and rotation of the 2-row socket footprint, the same on every board that
-# carries the column, so pin k of one board sits over pin k of the board below. Rotation 90 puts the odd pins in the front row
-# (y = PIN1_Y) running toward +x and the even pins 2.54 mm behind them.
-PIN1_Y = 5.0
-COLUMNS = {
-    "A": {"pin1": (10.00, PIN1_Y), "rot": 90, "pins": 6},    # POWER - DRIVES: J20 / J22 (left)
-    "B": {"pin1": (22.00, PIN1_Y), "rot": 90, "pins": 24},   # DRIVES - CONTROL: J23 / J25 (left of the middle)
-    "C": {"pin1": (59.84, PIN1_Y), "rot": 90, "pins": 20},   # POWER - CONTROL through DRIVES: J21 / J24 / J26 (right)
-}
+# Cable connectors (pcb/SPLIT.md, "Cable joins"): right-angle through-hole headers at the front edge. FACE_IN: their mating face
+# (the F.Fab outline's front line) this far inside the edge, PCBWay's 0.5 mm from a part body to the board edge (PCBWAY.md on main).
+FACE_IN = 0.5
+IDC_FACE = 13.33                   # IDC-Header_2xNN_P2.54mm_Horizontal: F.Fab front line 13.33 mm from pin 1 (footprint +x)
+MICROFIT_FACE = 9.07               # Molex_Micro-Fit_3.0_43045-0400 Horizontal: F.Fab front line 9.07 mm from pin 1 (footprint -y)
+
+
+def idc_front(pin1_x):
+    """Fixed-table entry (x, y, rotation) of a right-angle IDC box header at the front edge, pin 1 at board x = pin1_x. Rotation 90
+    turns the footprint's +x (toward the mating face) to the front (-y); the odd pins then run toward +x, each even pin 2.54 mm in
+    front of its odd pin."""
+    return (pin1_x, FACE_IN + IDC_FACE, 90)
+
+
+def microfit_front(pin1_x):
+    """Fixed-table entry of the right-angle Micro-Fit header at the front edge (rotation 0: its mating face is the footprint's -y).
+    Pins 1, 2 in the row nearer the face, pins 3, 4 3.0 mm behind them."""
+    return (pin1_x, FACE_IN + MICROFIT_FACE, 0)
+
 
 # PCBWay standard process, 1 oz copper (pcb/PCBWAY.md): track 0.127 mm, clearance 0.152 mm, via 0.60 / 0.30 mm (ring 0.15 mm)
 RULES = {
@@ -100,12 +113,10 @@ HEIGHT_BY_FPID = {
     "CAP-SMD_BD6.3-L6.6-W6.6-FD": 7.7, "IND-SMD_L7.1-W6.5-P5.60": 3.2,
     "IND-SMD_L7.7-W6.6_APS0650": 5.0, "IND-SMD_L7.7-W6.6_AAPS0650M": 5.0,     # 5.0: assumed from the series name, not measured
     "BUZ-SMD_2P-L12.0-W12.0-L_PKLCS1212E400": 3.0, "KEY-SMD_2P-L6.0-W3.8-LS7.30-L": 2.8,
-    "PinSocket_2x03_P2.54mm_Vertical": 11.05, "PinSocket_2x10_P2.54mm_Vertical": 11.05, "PinSocket_2x12_P2.54mm_Vertical": 11.05,
+    "IDC-Header_2x13_P2.54mm_Horizontal": 8.8, "IDC-Header_2x10_P2.54mm_Horizontal": 8.8,   # LCSC listing "height above board 8.8 mm"
+    "Molex_Micro-Fit_3.0_43045-0400_2x02_P3.00mm_Horizontal": 10.0,   # assumed (Molex drawing not read: UNVERIFIED)
 }
 HEIGHT_SH_TOP = 6.0                # JST SH top-entry header with its plug (4.25 body from the model, plug estimated)
-BOARD_PITCH = 15.24                # top of one board to top of the next (PC/104 spacing of the ESQ-1xx-14 stackthrough sockets)
-BOARD_T = 1.6
-TAIL_BELOW = 3.0                   # room taken under a board by the tails of its own through-hole parts (assumed, solder side)
 SIGNAL_PITCH = 0.127 + 0.152       # one track and one clearance
 
 
@@ -365,9 +376,6 @@ class Layout:
             self.put(a, x, y, 0, "hole")
         for a, (x, y) in self.fid_xy.items():
             self.put(a, x, y, 0, "fiducial")
-        for col, addr in self.cfg.get("columns", {}).items():
-            c = COLUMNS[col]
-            self.put(addr, c["pin1"][0], c["pin1"][1], c["rot"], "seam")
         for addr, (x, y, rot) in self.cfg["fixed"].items():
             self.put(addr, x, y, rot, "fixed")
         self.build_occupancy()
@@ -439,7 +447,7 @@ class Layout:
             fp.SetOrientationDegrees(p.rot)
             fp.SetPosition(pt(p.x, p.y))
             fp.Reference().SetVisible(False)
-            if p.how in ("hole", "fiducial", "seam", "fixed"):
+            if p.how in ("hole", "fiducial", "fixed"):
                 fp.SetLocked(True)
         # self-check: the engine's pad positions equal pcbnew's
         worst = 0.0
@@ -520,6 +528,10 @@ class Layout:
                 if box_circle_dist(p.box(), hx, hy) < HOLE_PART_R - 1e-6:
                     problems += 1
                     out.append(f"  HOLE: {p.ref} within {HOLE_PART_R} mm of the hole at ({hx}, {hy})")
+            for fx, fy in self.fid_xy.values():
+                if box_circle_dist(p.box(), fx, fy) < FID_CLEAR_R - 1e-6:
+                    problems += 1
+                    out.append(f"  FIDUCIAL: {p.ref} within {FID_CLEAR_R} mm of the fiducial at ({fx}, {fy})")
         n_ov = 0
         for i, p in enumerate(real):
             for q in real[i + 1:]:
@@ -570,39 +582,11 @@ class Layout:
         return stats, out
 
     def height_report(self):
-        """Room between this board's top and the board above (cfg "above": that board's folder name). A part has the full gap
-        (BOARD_PITCH - BOARD_T) unless a through-hole pad of the board above lies within 1 mm of its box, where the tails under the
-        board above take TAIL_BELOW. The seam sockets mate with the board above and are not counted. The top board: tallest only."""
+        """The tallest parts (mm above the board, mated where a plug goes in). The boards are not stacked (cable version): the room
+        above each board is the body's (pcb/SPLIT.md)."""
         tall = sorted(((p.height(), p) for p in self.placed if p.how not in ("hole", "fiducial")), key=lambda t: -t[0])
         top = [f"{p.ref} {h:.1f}" for h, p in tall[:6]]
-        above = self.cfg.get("above")
-        if not above:
-            return [f"heights: tallest {', '.join(top)} mm (top of the stack: the room above is the body's, see pcb/SPLIT.md)"]
-        path = os.path.join(self.here, "..", above, "layouts", "default", "default.kicad_pcb")
-        ub = pcbnew.LoadBoard(path)
-        outl = pcbnew.SHAPE_POLY_SET()
-        ub.GetBoardPolygonOutlines(outl)
-        bb = outl.BBox()
-        if abs(mm(bb.GetLeft()) - X0) > 0.05 or abs(mm(bb.GetWidth()) - W) > 0.05:
-            return [f"heights: tallest {', '.join(top)} mm; the {above.upper()} board is not placed yet: run its layout script first"]
-        tht = [rel(pd.GetPosition()) for fp in ub.GetFootprints() for pd in fp.Pads()
-               if pd.GetAttribute() == pcbnew.PAD_ATTRIB_PTH and fp.GetFieldByName("atopile_address").GetText() not in ("j_pd", "j_pc", "j_dc")]
-        gap = BOARD_PITCH - BOARD_T
-        over, worst = [], None
-        for h, p in tall:
-            if p.how == "seam" or h <= 1.6:
-                continue
-            b = p.box()
-            under = any(b[0] - 1 <= x <= b[2] + 1 and b[1] - 1 <= y <= b[3] + 1 for x, y in tht)
-            room = gap - (TAIL_BELOW if under else 0.0)
-            margin = room - h
-            if worst is None or margin < worst[0]:
-                worst = (margin, p.ref, h, room)
-            if margin < 0:
-                over.append(f"{p.ref} {h:.1f} > {room:.2f}")
-        return [f"heights: tallest {', '.join(top)} mm (seam sockets mate with the board above); gap to the {above.upper()} board "
-                f"{gap:.2f} mm, {gap - TAIL_BELOW:.2f} under its through-hole tails; least margin {worst[0]:.2f} mm ({worst[1]} "
-                f"{worst[2]:.1f} in {worst[3]:.2f})" + (f"; OVER: {', '.join(over)}" if over else "; none over")]
+        return [f"heights: tallest {', '.join(top)} mm (no board above; the room is the body's, see pcb/SPLIT.md)"]
 
     # ------------------------------------------------------------------------------------------- DRC and pictures
     def run_drc(self):
