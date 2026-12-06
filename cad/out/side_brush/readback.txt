@@ -1,0 +1,367 @@
+
+== side_brush_d54
+  bodies: 1   names: ['side_brush_d54']   closed: True   faces: {'cone': 11, 'cylinder': 21, 'plane': 52}
+  bounding box: X -26.986..26.004  Y -26.871..26.428  Z -0.000..15.000
+  expected:     X -26.986..26.004  Y -26.871..26.428  Z 0.000..15.000   largest difference 0.0000 mm  ok 
+  volume: 2521.62 mm3, worked out 2521.62 mm3 (-0.000 %)  ok 
+  tip circle 54 mm, arms 1.2 wide, 2.0..1.2 tall, tips 16.9 deg behind their roots (sweep 25.0 deg at the root)
+  arms counted round r 18.00 at Z 0.3: 9 (design 9)  ok 
+  arm 0: width square to it at r 18.00: 1.2 mm (design 1.2)  ok 
+    height at r 9.50: Z -0.000..1.98 (design 0..1.978)  ok 
+    height at r 26.50: Z -0.000..1.22 (design 0..1.222)  ok 
+  arm 4: width square to it at r 18.00: 1.2 mm (design 1.2)  ok 
+    height at r 9.50: Z -0.000..1.98 (design 0..1.978)  ok 
+    height at r 26.50: Z -0.000..1.22 (design 0..1.222)  ok 
+  STEP: the arms' end faces lie on a cylinder of radius 27.0 about the axis: yes; cylinder radii beyond the hub: [27.0]  ok 
+  bore across flats at Z 5.00: [7.0, 7.0, 7.0] (design 7.00)  ok 
+  bead land across flats at Z 10.75: [6.4, 6.4, 6.4] (design 6.40)  ok 
+  bore above the bead across flats at Z 11.70: [7.0, 7.0, 7.0] (design 7.00)  ok 
+    ok  hub rim r 9 at Z 1                                   (8.95, 0.3, 1.0) expected inside, got inside
+    ok  outside the hub rim between two arms                 (8.56, 3.13, 1.0) expected outside, got outside
+    ok  cone at Z 11.9: r 6.85 inside                        (6.85, 0.0, 11.9) expected inside, got inside
+    ok  skirt: r 6.3, Z 14.9                                 (6.3, 0.0, 14.9) expected inside, got inside
+    ok  inside the skirt: r 5.6, Z 13                        (5.6, 0.0, 13.0) expected outside, got outside
+    ok  outside the skirt: r 7.0, Z 13                       (7.0, 0.0, 13.0) expected outside, got outside
+    ok  above the skirt: Z 15.1                              (6.3, 0.0, 15.1) expected outside, got outside
+    ok  web under the bore: r 2.5, Z 1.9                     (2.5, 0.0, 1.9) expected inside, got inside
+    ok  screw clearance hole r 1.65, Z 1.6                   (1.65, 0.0, 1.6) expected outside, got outside
+    ok  countersink: r 2.9 at Z 0.05                         (2.9, 0.0, 0.05) expected outside, got outside
+    ok  countersink: r 1.8 at Z 1.25 is plastic              (1.85, 0.0, 1.25) expected inside, got inside
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    plus 34 patches under 0.5 mm2 each (largest 0.19 mm2)
+  lowest vertex in the 3MF: Z -0.0000
+
+== side_brush_d59
+  bodies: 1   names: ['side_brush_d59']   closed: True   faces: {'cone': 11, 'cylinder': 21, 'plane': 52}
+  bounding box: X -29.493..28.298  Y -29.315..28.935  Z -0.000..15.000
+  expected:     X -29.493..28.298  Y -29.315..28.935  Z 0.000..15.000   largest difference 0.0000 mm  ok 
+  volume: 2565.33 mm3, worked out 2565.33 mm3 (-0.000 %)  ok 
+  tip circle 59 mm, arms 1.2 wide, 2.0..1.2 tall, tips 17.6 deg behind their roots (sweep 25.0 deg at the root)
+  arms counted round r 19.25 at Z 0.3: 9 (design 9)  ok 
+  arm 0: width square to it at r 19.25: 1.2 mm (design 1.2)  ok 
+    height at r 9.50: Z -0.000..1.98 (design 0..1.980)  ok 
+    height at r 29.00: Z -0.000..1.22 (design 0..1.220)  ok 
+  arm 4: width square to it at r 19.25: 1.2 mm (design 1.2)  ok 
+    height at r 9.50: Z -0.000..1.98 (design 0..1.980)  ok 
+    height at r 29.00: Z -0.000..1.22 (design 0..1.220)  ok 
+  STEP: the arms' end faces lie on a cylinder of radius 29.5 about the axis: yes; cylinder radii beyond the hub: [29.5]  ok 
+  bore across flats at Z 5.00: [7.0, 7.0, 7.0] (design 7.00)  ok 
+  bead land across flats at Z 10.75: [6.4, 6.4, 6.4] (design 6.40)  ok 
+  bore above the bead across flats at Z 11.70: [7.0, 7.0, 7.0] (design 7.00)  ok 
+    ok  hub rim r 9 at Z 1                                   (8.95, 0.3, 1.0) expected inside, got inside
+    ok  outside the hub rim between two arms                 (8.56, 3.13, 1.0) expected outside, got outside
+    ok  cone at Z 11.9: r 6.85 inside                        (6.85, 0.0, 11.9) expected inside, got inside
+    ok  skirt: r 6.3, Z 14.9                                 (6.3, 0.0, 14.9) expected inside, got inside
+    ok  inside the skirt: r 5.6, Z 13                        (5.6, 0.0, 13.0) expected outside, got outside
+    ok  outside the skirt: r 7.0, Z 13                       (7.0, 0.0, 13.0) expected outside, got outside
+    ok  above the skirt: Z 15.1                              (6.3, 0.0, 15.1) expected outside, got outside
+    ok  web under the bore: r 2.5, Z 1.9                     (2.5, 0.0, 1.9) expected inside, got inside
+    ok  screw clearance hole r 1.65, Z 1.6                   (1.65, 0.0, 1.6) expected outside, got outside
+    ok  countersink: r 2.9 at Z 0.05                         (2.9, 0.0, 0.05) expected outside, got outside
+    ok  countersink: r 1.8 at Z 1.25 is plastic              (1.85, 0.0, 1.25) expected inside, got inside
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    plus 23 patches under 0.5 mm2 each (largest 0.16 mm2)
+  lowest vertex in the 3MF: Z -0.0000
+
+== side_brush_d66
+  bodies: 1   names: ['side_brush_d66']   closed: True   faces: {'cone': 11, 'cylinder': 21, 'plane': 52}
+  bounding box: X -32.998..31.502  Y -32.730..32.440  Z -0.000..15.000
+  expected:     X -32.998..31.502  Y -32.730..32.440  Z 0.000..15.000   largest difference 0.0000 mm  ok 
+  volume: 2626.40 mm3, worked out 2626.40 mm3 (-0.000 %)  ok 
+  tip circle 66 mm, arms 1.2 wide, 2.0..1.2 tall, tips 18.4 deg behind their roots (sweep 25.0 deg at the root)
+  arms counted round r 21.00 at Z 0.3: 9 (design 9)  ok 
+  arm 0: width square to it at r 21.00: 1.2 mm (design 1.2)  ok 
+    height at r 9.50: Z -0.000..1.985 (design 0..1.983)  ok 
+    height at r 32.50: Z -0.000..1.215 (design 0..1.217)  ok 
+  arm 4: width square to it at r 21.00: 1.2 mm (design 1.2)  ok 
+    height at r 9.50: Z -0.000..1.985 (design 0..1.983)  ok 
+    height at r 32.50: Z -0.000..1.215 (design 0..1.217)  ok 
+  STEP: the arms' end faces lie on a cylinder of radius 33.0 about the axis: yes; cylinder radii beyond the hub: [33.0]  ok 
+  bore across flats at Z 5.00: [7.0, 7.0, 7.0] (design 7.00)  ok 
+  bead land across flats at Z 10.75: [6.4, 6.4, 6.4] (design 6.40)  ok 
+  bore above the bead across flats at Z 11.70: [7.0, 7.0, 7.0] (design 7.00)  ok 
+    ok  hub rim r 9 at Z 1                                   (8.95, 0.3, 1.0) expected inside, got inside
+    ok  outside the hub rim between two arms                 (8.56, 3.13, 1.0) expected outside, got outside
+    ok  cone at Z 11.9: r 6.85 inside                        (6.85, 0.0, 11.9) expected inside, got inside
+    ok  skirt: r 6.3, Z 14.9                                 (6.3, 0.0, 14.9) expected inside, got inside
+    ok  inside the skirt: r 5.6, Z 13                        (5.6, 0.0, 13.0) expected outside, got outside
+    ok  outside the skirt: r 7.0, Z 13                       (7.0, 0.0, 13.0) expected outside, got outside
+    ok  above the skirt: Z 15.1                              (6.3, 0.0, 15.1) expected outside, got outside
+    ok  web under the bore: r 2.5, Z 1.9                     (2.5, 0.0, 1.9) expected inside, got inside
+    ok  screw clearance hole r 1.65, Z 1.6                   (1.65, 0.0, 1.6) expected outside, got outside
+    ok  countersink: r 2.9 at Z 0.05                         (2.9, 0.0, 0.05) expected outside, got outside
+    ok  countersink: r 1.8 at Z 1.25 is plastic              (1.85, 0.0, 1.25) expected inside, got inside
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    plus 30 patches under 0.5 mm2 each (largest 0.49 mm2)
+  lowest vertex in the 3MF: Z -0.0000
+
+== side_brush_d59_w16
+  bodies: 1   names: ['side_brush_d59_w16']   closed: True   faces: {'cone': 11, 'cylinder': 21, 'plane': 52}
+  bounding box: X -29.497..28.354  Y -29.337..28.973  Z -0.000..15.000
+  expected:     X -29.497..28.354  Y -29.337..28.973  Z 0.000..15.000   largest difference 0.0000 mm  ok 
+  volume: 2687.37 mm3, worked out 2687.37 mm3 (-0.000 %)  ok 
+  tip circle 59 mm, arms 1.6 wide, 2.0..1.2 tall, tips 17.6 deg behind their roots (sweep 25.0 deg at the root)
+  arms counted round r 19.25 at Z 0.3: 9 (design 9)  ok 
+  arm 0: width square to it at r 19.25: 1.6 mm (design 1.6)  ok 
+    height at r 9.50: Z -0.000..1.98 (design 0..1.980)  ok 
+    height at r 29.00: Z -0.000..1.22 (design 0..1.220)  ok 
+  arm 4: width square to it at r 19.25: 1.6 mm (design 1.6)  ok 
+    height at r 9.50: Z -0.000..1.98 (design 0..1.980)  ok 
+    height at r 29.00: Z -0.000..1.22 (design 0..1.220)  ok 
+  STEP: the arms' end faces lie on a cylinder of radius 29.5 about the axis: yes; cylinder radii beyond the hub: [29.5]  ok 
+  bore across flats at Z 5.00: [7.0, 7.0, 7.0] (design 7.00)  ok 
+  bead land across flats at Z 10.75: [6.4, 6.4, 6.4] (design 6.40)  ok 
+  bore above the bead across flats at Z 11.70: [7.0, 7.0, 7.0] (design 7.00)  ok 
+    ok  hub rim r 9 at Z 1                                   (8.95, 0.3, 1.0) expected inside, got inside
+    ok  outside the hub rim between two arms                 (8.56, 3.13, 1.0) expected outside, got outside
+    ok  cone at Z 11.9: r 6.85 inside                        (6.85, 0.0, 11.9) expected inside, got inside
+    ok  skirt: r 6.3, Z 14.9                                 (6.3, 0.0, 14.9) expected inside, got inside
+    ok  inside the skirt: r 5.6, Z 13                        (5.6, 0.0, 13.0) expected outside, got outside
+    ok  outside the skirt: r 7.0, Z 13                       (7.0, 0.0, 13.0) expected outside, got outside
+    ok  above the skirt: Z 15.1                              (6.3, 0.0, 15.1) expected outside, got outside
+    ok  web under the bore: r 2.5, Z 1.9                     (2.5, 0.0, 1.9) expected inside, got inside
+    ok  screw clearance hole r 1.65, Z 1.6                   (1.65, 0.0, 1.6) expected outside, got outside
+    ok  countersink: r 2.9 at Z 0.05                         (2.9, 0.0, 0.05) expected outside, got outside
+    ok  countersink: r 1.8 at Z 1.25 is plastic              (1.85, 0.0, 1.25) expected inside, got inside
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    plus 27 patches under 0.5 mm2 each (largest 0.14 mm2)
+  lowest vertex in the 3MF: Z -0.0000
+
+== side_brush_adapter
+  bodies: 1   names: ['side_brush_adapter']   closed: True   faces: {'cylinder': 3, 'plane': 47}
+  bounding box: X -4.041..4.041  Y -3.500..3.500  Z 0.000..17.700
+  expected:     X -4.041..4.041  Y -3.500..3.500  Z 0.000..17.700   largest difference 0.0000 mm  ok 
+  volume: 549.81 mm3, worked out 549.81 mm3 (+0.000 %)  ok 
+  hexagon across flats at Z 5.00 (in use): [7.0, 7.0, 7.0] (design 7.00)  ok 
+  groove land across flats at Z 10.75 (in use): [6.2, 6.2, 6.2] (design 6.20)  ok 
+  D bore at Z 15.0 (in use): across 2.9 (design 2.9); flat 0.95 from the axis (design 0.95), round side 1.45 (design 1.45)  ok 
+  insert hole at Z 5 (in use): 4.2 across (design 4.2)  ok 
+    ok  insert hole reaches Z 9.9                            (0, 0, 9.8) expected outside, got outside
+    ok  plug at Z 10.1                                       (0, 0, 9.6) expected inside, got inside
+    ok  plug at Z 11.4                                       (0, 0, 8.3) expected inside, got inside
+    ok  D bore from Z 11.6                                   (0, 0, 8.1) expected outside, got outside
+    ok  neck wall r 3.4 at Z 18                              (3.4, 0, 1.7) expected inside, got inside
+    ok  outside the neck r 3.6 at Z 18                       (3.6, 0, 1.7) expected outside, got outside
+    ok  lead-in chamfer: corner at Z 2.1 cut                 (4.0, 0, 17.6) expected outside, got outside
+    ok  corner at Z 3 whole                                  (4.0, 0, 16.7) expected inside, got inside
+  STEP cylinder diameters: [2.9, 4.2, 7.0] (D bore 2.9, insert 4.2, neck 7.0)
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    at Z 7.7: area 3.97 mm2, extent 8.08 x 7.00 mm (614 facets)
+    at Z 8.2: area 5.83 mm2, extent 2.90 x 2.40 mm (141 facets)
+  lowest vertex in the 3MF: Z -0.0000
+
+== side_brush_sled_d54
+  bodies: 1   names: ['side_brush_sled_d54']   closed: True   faces: {'cylinder': 6, 'plane': 46}
+  bounding box: X -42.790..39.802  Y -65.171..23.581  Z 0.000..38.593
+  volume: 32037.15 mm3, worked out 32045.73 mm3 (-0.027 %)  ok 
+  (print pose: upside down on the plate's top, which is square to the motor axis; the sizes in use are checked on the assembly below)
+  assembled with its brush, the adapter and an N20 on the sled, in use:
+  sled frame: motor axis through (0, 0, 1.697), leaning 6.8 deg towards -45.0 deg
+  sled in use: X -40.024..40.024  Y -23.905..62.405  Z 0.000..39.035; worked out X -40.024..40.024  Y -23.905..62.405  Z 0.000..39.035 (largest difference 0.0000)  ok 
+  preload: the swept circle's lowest point Z -1.500 (design -1.50)  ok 
+  reach: the tips pass the wall line (Y -23.905, where the pads touch) by 3.100 mm (design 3.0 at the arms' underside; the top edge of a tilted tip reaches a little further)  ok 
+  pads: the sled's outermost face at Y -23.905 = the wall line; the fence face 2.0 inboard at Y -21.905  ok 
+  intake line: Y 36.405, 9.500 mm inboard of the swept circle's inner edge (Y 26.905; design 9.5)  ok 
+  sled features in use (points in the sled frame):
+    ok  pocket: 0.05 inside its 12.2 side                    (8.12, -2.07, 26.01) expected outside, got outside
+    ok  pocket wall beyond it                                (8.22, -2.07, 26.01) expected inside, got inside
+    ok  pocket: 0.05 inside its 10.3 side                    (2.11, 2.99, 26.95) expected outside, got outside
+    ok  pocket wall beyond it                                (2.11, 3.09, 26.96) expected inside, got inside
+    ok  ledge under the gearbox face                         (5.28, -1.78, 22.7) expected inside, got inside
+    ok  ledge's shaft hole, r 2.45                           (4.19, -1.74, 22.24) expected outside, got outside
+    ok  ledge beyond the hole, r 2.55                        (4.29, -1.74, 22.24) expected inside, got inside
+    ok  adapter's hole r 3.95 at Z 18                        (5.44, -1.49, 19.24) expected outside, got outside
+    ok  block wall r 4.05 at Z 18                            (5.54, -1.49, 19.23) expected inside, got inside
+    ok  groove's inner wall r 5.15 at Z 14                   (6.3, -1.15, 15.17) expected inside, got inside
+    ok  groove r 5.25 at Z 14                                (6.4, -1.15, 15.16) expected outside, got outside
+    ok  groove r 7.35 at Z 14                                (8.5, -1.15, 14.98) expected outside, got outside
+    ok  groove's outer wall r 7.45                           (8.6, -1.15, 14.97) expected inside, got inside
+    ok  groove top: Z 15.45                                  (7.57, -1.27, 16.51) expected outside, got outside
+    ok  above the groove: Z 15.55                            (7.58, -1.28, 16.61) expected inside, got inside
+    ok  block underside: Z 12.45                             (9.51, -1.01, 13.35) expected outside, got outside
+    ok  block: Z 12.55                                       (9.52, -1.02, 13.45) expected inside, got inside
+    ok  fence face                                           (0.0, -21.86, 20.0) expected inside, got inside
+    ok  outside the fence face                               (0.0, -21.96, 20.0) expected outside, got outside
+    ok  fence bottom: Z 6.05                                 (0.0, -21.11, 6.05) expected inside, got inside
+    ok  under the fence: Z 5.95                              (0.0, -21.11, 5.95) expected outside, got outside
+    ok  front right leg's skid at Z 0.05                     (33.02, -18.91, 0.05) expected inside, got inside
+    ok  rear left leg's inner face, LEFT_LEG_IN inboard of the line (-33.02, 56.46, 5.0) expected inside, got inside
+    ok  just outboard of it                                  (-33.02, 56.36, 5.0) expected outside, got outside
+    ok  nothing on the floor on the intake line at the rear  (-33.02, 36.41, 0.5) expected outside, got outside
+    ok  front notch on the intake line                       (39.52, 36.41, 28.64) expected outside, got outside
+    ok  plate beside the notch                               (39.52, 38.91, 28.85) expected inside, got inside
+    ok  rear notch on the intake line                        (-39.52, 36.41, 35.3) expected outside, got outside
+    ok  string hole                                          (35.02, -9.91, 25.11) expected outside, got outside
+    ok  plate beside the string hole                         (37.52, -9.91, 24.9) expected inside, got inside
+    ok  front pad face, 0.05 inside                          (32.02, -23.86, 20.0) expected inside, got inside
+    ok  beyond the pad                                       (32.02, -23.96, 20.0) expected outside, got outside
+  clash check: 5 overlapping pairs; 7 bodies checked; unchecked 0
+    ok  Ref_SB_Sweep               Ref_SB_Floor                 249.358 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  Ref_SB_Sweep               Ref_SB_Wall                   40.993 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  side_brush_d54             Ref_SB_Floor                  18.534 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  side_brush_d54             Ref_SB_Wall                    3.854 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  side_brush_adapter         Ref_SB_Motor                   3.681 mm3  expected: the shaft in the D bore, a press fit
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    at Z 7.0: area 106.15 mm2, extent 12.20 x 10.30 mm (153 facets)
+  lowest vertex in the 3MF: Z 0.0000
+
+== side_brush_sled_d59
+  bodies: 1   names: ['side_brush_sled_d59']   closed: True   faces: {'cylinder': 6, 'plane': 46}
+  bounding box: X -44.176..41.186  Y -67.676..26.093  Z -0.000..39.211
+  volume: 34144.07 mm3, worked out 34121.14 mm3 (+0.067 %)  ok 
+  (print pose: upside down on the plate's top, which is square to the motor axis; the sizes in use are checked on the assembly below)
+  assembled with its brush, the adapter and an N20 on the sled, in use:
+  sled frame: motor axis through (0, 0, 1.993), leaning 6.8 deg towards -45.0 deg
+  sled in use: X -41.397..41.397  Y -26.396..64.896  Z 0.000..39.657; worked out X -41.397..41.397  Y -26.396..64.896  Z 0.000..39.657 (largest difference 0.0000)  ok 
+  preload: the swept circle's lowest point Z -1.500 (design -1.50)  ok 
+  reach: the tips pass the wall line (Y -26.396, where the pads touch) by 3.100 mm (design 3.0 at the arms' underside; the top edge of a tilted tip reaches a little further)  ok 
+  pads: the sled's outermost face at Y -26.396 = the wall line; the fence face 2.0 inboard at Y -24.396  ok 
+  intake line: Y 38.896, 9.500 mm inboard of the swept circle's inner edge (Y 29.396; design 9.5)  ok 
+  sled features in use (points in the sled frame):
+    ok  pocket: 0.05 inside its 12.2 side                    (8.12, -2.07, 26.31) expected outside, got outside
+    ok  pocket wall beyond it                                (8.22, -2.07, 26.3) expected inside, got inside
+    ok  pocket: 0.05 inside its 10.3 side                    (2.11, 2.99, 27.24) expected outside, got outside
+    ok  pocket wall beyond it                                (2.11, 3.09, 27.25) expected inside, got inside
+    ok  ledge under the gearbox face                         (5.28, -1.78, 23.0) expected inside, got inside
+    ok  ledge's shaft hole, r 2.45                           (4.19, -1.74, 22.54) expected outside, got outside
+    ok  ledge beyond the hole, r 2.55                        (4.29, -1.74, 22.53) expected inside, got inside
+    ok  adapter's hole r 3.95 at Z 18                        (5.44, -1.49, 19.54) expected outside, got outside
+    ok  block wall r 4.05 at Z 18                            (5.54, -1.49, 19.53) expected inside, got inside
+    ok  groove's inner wall r 5.15 at Z 14                   (6.3, -1.15, 15.46) expected inside, got inside
+    ok  groove r 5.25 at Z 14                                (6.4, -1.15, 15.45) expected outside, got outside
+    ok  groove r 7.35 at Z 14                                (8.5, -1.15, 15.28) expected outside, got outside
+    ok  groove's outer wall r 7.45                           (8.6, -1.15, 15.27) expected inside, got inside
+    ok  groove top: Z 15.45                                  (7.57, -1.27, 16.81) expected outside, got outside
+    ok  above the groove: Z 15.55                            (7.58, -1.28, 16.91) expected inside, got inside
+    ok  block underside: Z 12.45                             (9.51, -1.01, 13.64) expected outside, got outside
+    ok  block: Z 12.55                                       (9.52, -1.02, 13.74) expected inside, got inside
+    ok  fence face                                           (0.0, -24.35, 20.0) expected inside, got inside
+    ok  outside the fence face                               (0.0, -24.45, 20.0) expected outside, got outside
+    ok  fence bottom: Z 6.05                                 (0.0, -23.6, 6.05) expected inside, got inside
+    ok  under the fence: Z 5.95                              (0.0, -23.6, 5.95) expected outside, got outside
+    ok  front right leg's skid at Z 0.05                     (34.4, -21.4, 0.05) expected inside, got inside
+    ok  rear left leg's inner face, LEFT_LEG_IN inboard of the line (-34.4, 58.95, 5.0) expected inside, got inside
+    ok  just outboard of it                                  (-34.4, 58.85, 5.0) expected outside, got outside
+    ok  nothing on the floor on the intake line at the rear  (-34.4, 38.9, 0.5) expected outside, got outside
+    ok  front notch on the intake line                       (40.9, 38.9, 29.03) expected outside, got outside
+    ok  plate beside the notch                               (40.9, 41.4, 29.24) expected inside, got inside
+    ok  rear notch on the intake line                        (-40.9, 38.9, 35.92) expected outside, got outside
+    ok  string hole                                          (36.4, -12.4, 25.08) expected outside, got outside
+    ok  plate beside the string hole                         (38.9, -12.4, 24.87) expected inside, got inside
+    ok  front pad face, 0.05 inside                          (33.4, -26.35, 20.0) expected inside, got inside
+    ok  beyond the pad                                       (33.4, -26.45, 20.0) expected outside, got outside
+  clash check: 5 overlapping pairs; 7 bodies checked; unchecked 0
+    ok  Ref_SB_Sweep               Ref_SB_Floor                 261.786 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  Ref_SB_Sweep               Ref_SB_Wall                   45.635 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  side_brush_d59             Ref_SB_Floor                  17.528 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  side_brush_d59             Ref_SB_Wall                    4.215 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  side_brush_adapter         Ref_SB_Motor                   3.681 mm3  expected: the shaft in the D bore, a press fit
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    at Z 7.0: area 106.15 mm2, extent 12.20 x 10.30 mm (153 facets)
+  lowest vertex in the 3MF: Z -0.0000
+
+== side_brush_sled_d66
+  bodies: 1   names: ['side_brush_sled_d66']   closed: True   faces: {'cylinder': 6, 'plane': 46}
+  bounding box: X -46.010..43.017  Y -71.182..29.609  Z -0.000..40.066
+  volume: 37164.98 mm3, worked out 37140.48 mm3 (+0.066 %)  ok 
+  (print pose: upside down on the plate's top, which is square to the motor axis; the sizes in use are checked on the assembly below)
+  assembled with its brush, the adapter and an N20 on the sled, in use:
+  sled frame: motor axis through (0, 0, 2.407), leaning 6.8 deg towards -45.0 deg
+  sled in use: X -43.212..43.212  Y -29.884..68.384  Z 0.000..40.519; worked out X -43.212..43.212  Y -29.884..68.384  Z 0.000..40.519 (largest difference 0.0000)  ok 
+  preload: the swept circle's lowest point Z -1.500 (design -1.50)  ok 
+  reach: the tips pass the wall line (Y -29.884, where the pads touch) by 3.100 mm (design 3.0 at the arms' underside; the top edge of a tilted tip reaches a little further)  ok 
+  pads: the sled's outermost face at Y -29.884 = the wall line; the fence face 2.0 inboard at Y -27.884  ok 
+  intake line: Y 42.384, 9.500 mm inboard of the swept circle's inner edge (Y 32.884; design 9.5)  ok 
+  sled features in use (points in the sled frame):
+    ok  pocket: 0.05 inside its 12.2 side                    (8.12, -2.07, 26.72) expected outside, got outside
+    ok  pocket wall beyond it                                (8.22, -2.07, 26.72) expected inside, got inside
+    ok  pocket: 0.05 inside its 10.3 side                    (2.11, 2.99, 27.66) expected outside, got outside
+    ok  pocket wall beyond it                                (2.11, 3.09, 27.67) expected inside, got inside
+    ok  ledge under the gearbox face                         (5.28, -1.78, 23.41) expected inside, got inside
+    ok  ledge's shaft hole, r 2.45                           (4.19, -1.74, 22.96) expected outside, got outside
+    ok  ledge beyond the hole, r 2.55                        (4.29, -1.74, 22.95) expected inside, got inside
+    ok  adapter's hole r 3.95 at Z 18                        (5.44, -1.49, 19.95) expected outside, got outside
+    ok  block wall r 4.05 at Z 18                            (5.54, -1.49, 19.94) expected inside, got inside
+    ok  groove's inner wall r 5.15 at Z 14                   (6.3, -1.15, 15.88) expected inside, got inside
+    ok  groove r 5.25 at Z 14                                (6.4, -1.15, 15.87) expected outside, got outside
+    ok  groove r 7.35 at Z 14                                (8.5, -1.15, 15.69) expected outside, got outside
+    ok  groove's outer wall r 7.45                           (8.6, -1.15, 15.69) expected inside, got inside
+    ok  groove top: Z 15.45                                  (7.57, -1.27, 17.22) expected outside, got outside
+    ok  above the groove: Z 15.55                            (7.58, -1.28, 17.32) expected inside, got inside
+    ok  block underside: Z 12.45                             (9.51, -1.01, 14.06) expected outside, got outside
+    ok  block: Z 12.55                                       (9.52, -1.02, 14.16) expected inside, got inside
+    ok  fence face                                           (0.0, -27.83, 20.0) expected inside, got inside
+    ok  outside the fence face                               (0.0, -27.93, 20.0) expected outside, got outside
+    ok  fence bottom: Z 6.05                                 (0.0, -27.08, 6.05) expected inside, got inside
+    ok  under the fence: Z 5.95                              (0.0, -27.08, 5.95) expected outside, got outside
+    ok  front right leg's skid at Z 0.05                     (36.21, -24.88, 0.05) expected inside, got inside
+    ok  rear left leg's inner face, LEFT_LEG_IN inboard of the line (-36.21, 62.43, 5.0) expected inside, got inside
+    ok  just outboard of it                                  (-36.21, 62.33, 5.0) expected outside, got outside
+    ok  nothing on the floor on the intake line at the rear  (-36.21, 42.38, 0.5) expected outside, got outside
+    ok  front notch on the intake line                       (42.71, 42.38, 29.58) expected outside, got outside
+    ok  plate beside the notch                               (42.71, 44.88, 29.79) expected inside, got inside
+    ok  rear notch on the intake line                        (-42.71, 42.38, 36.78) expected outside, got outside
+    ok  string hole                                          (38.21, -15.88, 25.05) expected outside, got outside
+    ok  plate beside the string hole                         (40.71, -15.88, 24.84) expected inside, got inside
+    ok  front pad face, 0.05 inside                          (35.21, -29.83, 20.0) expected inside, got inside
+    ok  beyond the pad                                       (35.21, -29.93, 20.0) expected outside, got outside
+  clash check: 5 overlapping pairs; 7 bodies checked; unchecked 0
+    ok  Ref_SB_Sweep               Ref_SB_Floor                 278.251 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  Ref_SB_Sweep               Ref_SB_Wall                   52.019 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  side_brush_d66             Ref_SB_Floor                  16.781 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  side_brush_d66             Ref_SB_Wall                    4.220 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  side_brush_adapter         Ref_SB_Motor                   3.681 mm3  expected: the shaft in the D bore, a press fit
+  facets facing down steeper than 45 degrees above the bed (3MF):
+    at Z 7.0: area 106.15 mm2, extent 12.20 x 10.30 mm (153 facets)
+  lowest vertex in the 3MF: Z -0.0000
+
+== side_brush_sled_d59_tilt0 (TILT 0: a check of the parameter; not written to prints/)
+  with no lean the brush's floor face sits on the floor (z_c 0.00): preload 0.00
+  bodies: 1   names: ['side_brush_sled_d59_tilt0']   closed: True   faces: {'cylinder': 6, 'plane': 46}
+  bounding box: X -41.327..41.327  Y -65.000..26.500  Z -0.000..28.500
+  volume: 33053.50 mm3, worked out 33010.30 mm3 (+0.131 %)  ok 
+  sled frame: motor axis through (0, 0, 0.000), leaning 0.0 deg towards -45.0 deg
+  sled in use: X -41.327..41.327  Y -26.500..65.000  Z 0.000..28.500; worked out X -41.327..41.327  Y -26.500..65.000  Z 0.000..28.500 (largest difference 0.0000)  ok 
+  preload: the swept circle's lowest point Z -0.000 (design -0.00)  ok 
+  reach: the tips pass the wall line (Y -26.500, where the pads touch) by 3.000 mm (design 3.0 at the arms' underside; the top edge of a tilted tip reaches a little further)  ok 
+  pads: the sled's outermost face at Y -26.500 = the wall line; the fence face 2.0 inboard at Y -24.500  ok 
+  intake line: Y 39.000, 9.500 mm inboard of the swept circle's inner edge (Y 29.500; design 9.5)  ok 
+  sled features in use (points in the sled frame):
+    ok  pocket: 0.05 inside its 12.2 side                    (6.05, 0.0, 25.0) expected outside, got outside
+    ok  pocket wall beyond it                                (6.15, 0.0, 25.0) expected inside, got inside
+    ok  pocket: 0.05 inside its 10.3 side                    (0.0, 5.1, 25.0) expected outside, got outside
+    ok  pocket wall beyond it                                (0.0, 5.2, 25.0) expected inside, got inside
+    ok  ledge under the gearbox face                         (3.5, 0.0, 21.45) expected inside, got inside
+    ok  ledge's shaft hole, r 2.45                           (2.45, 0.0, 20.9) expected outside, got outside
+    ok  ledge beyond the hole, r 2.55                        (2.55, 0.0, 20.9) expected inside, got inside
+    ok  adapter's hole r 3.95 at Z 18                        (3.95, 0.0, 18.0) expected outside, got outside
+    ok  block wall r 4.05 at Z 18                            (4.05, 0.0, 18.0) expected inside, got inside
+    ok  groove's inner wall r 5.15 at Z 14                   (5.15, 0.0, 14.0) expected inside, got inside
+    ok  groove r 5.25 at Z 14                                (5.25, 0.0, 14.0) expected outside, got outside
+    ok  groove r 7.35 at Z 14                                (7.35, 0.0, 14.0) expected outside, got outside
+    ok  groove's outer wall r 7.45                           (7.45, 0.0, 14.0) expected inside, got inside
+    ok  groove top: Z 15.45                                  (6.3, 0.0, 15.45) expected outside, got outside
+    ok  above the groove: Z 15.55                            (6.3, 0.0, 15.55) expected inside, got inside
+    ok  block underside: Z 12.45                             (8.5, 0.0, 12.45) expected outside, got outside
+    ok  block: Z 12.55                                       (8.5, 0.0, 12.55) expected inside, got inside
+    ok  fence face                                           (0.0, -24.45, 20.0) expected inside, got inside
+    ok  outside the fence face                               (0.0, -24.55, 20.0) expected outside, got outside
+    ok  fence bottom: Z 6.05                                 (0.0, -23.7, 6.05) expected inside, got inside
+    ok  under the fence: Z 5.95                              (0.0, -23.7, 5.95) expected outside, got outside
+    ok  front right leg's skid at Z 0.05                     (34.33, -21.5, 0.05) expected inside, got inside
+    ok  rear left leg's inner face, LEFT_LEG_IN inboard of the line (-34.33, 59.05, 5.0) expected inside, got inside
+    ok  just outboard of it                                  (-34.33, 58.95, 5.0) expected outside, got outside
+    ok  nothing on the floor on the intake line at the rear  (-34.33, 39.0, 0.5) expected outside, got outside
+    ok  front notch on the intake line                       (40.83, 39.0, 27.0) expected outside, got outside
+    ok  plate beside the notch                               (40.83, 41.5, 27.0) expected inside, got inside
+    ok  rear notch on the intake line                        (-40.83, 39.0, 27.0) expected outside, got outside
+    ok  string hole                                          (36.33, -12.5, 27.0) expected outside, got outside
+    ok  plate beside the string hole                         (38.83, -12.5, 27.0) expected inside, got inside
+    ok  front pad face, 0.05 inside                          (33.33, -26.45, 20.0) expected inside, got inside
+    ok  beyond the pad                                       (33.33, -26.55, 20.0) expected outside, got outside
+  clash check: 3 overlapping pairs; 7 bodies checked; unchecked 0
+    ok  Ref_SB_Sweep               Ref_SB_Wall                   65.304 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  side_brush_d59             Ref_SB_Wall                    4.271 mm3  expected: the tips' preload on the floor or their reach past the wall line
+    ok  side_brush_adapter         Ref_SB_Motor                   3.681 mm3  expected: the shaft in the D bore, a press fit
+
+Summary: side_brush_d54: ok; side_brush_d59: ok; side_brush_d66: ok; side_brush_d59_w16: ok; side_brush_adapter: ok; side_brush_sled_d54: ok; side_brush_sled_d59: ok; side_brush_sled_d66: ok; side_brush_sled_d59_tilt0: ok
