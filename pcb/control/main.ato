@@ -227,8 +227,8 @@ module App:
     v3v3_aon ~ j_dc.17; n_mot_s_isns ~ j_dc.18
     n_mot_r_isns ~ j_dc.19; gnd ~ j_dc.20
     n_mot_r_in1 ~ j_dc.21; n_mot_r_in2 ~ j_dc.22
-    gnd ~ j_dc.23; n_enc_r_fault ~ j_dc.24
-    n_enc_r_a_cn ~ j_dc.25; n_enc_r_b_cn ~ j_dc.26
+    gnd ~ j_dc.23; n_enc_r_a_cn ~ j_dc.24
+    n_enc_r_b_cn ~ j_dc.25; n_enc_r_fault ~ j_dc.26
 
     # ---- seam C: flat cable to the POWER board (IDC box header 2 x 10, right angle, at the front edge). Pinout in pcb/SPLIT.md ----
     j_pc = new Ckmtw_B_3000R20P_0110

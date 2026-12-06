@@ -80,8 +80,9 @@ module App:
     # ---- seam B: flat cable to the CONTROL board (IDC box header 2 x 13, right angle, at the front edge). Pinout in pcb/SPLIT.md ----
     # Order = wire order of the flat cable (pin k is wire k). Every pair of fast lines (bridge inputs, encoder channels) has a ground
     # wire beside it; the four current readings sit between a ground wire and a static line (+3V3_SNS, MOT_VREF_EN, +3V3_AON), never
-    # beside a bridge input. 5 grounds and 3 static lines for 18 signals; +3V3_AON (encoder-supply switches) comes this way now that
-    # seam C no longer passes through this board.
+    # beside a bridge input; the two FAULT lines (slow, pulled up on CONTROL) at a ground wire (pin 4) and at the cable's edge (pin 26).
+    # 5 grounds and 3 static lines for 18 signals; +3V3_AON (encoder-supply switches) comes this way now that seam C no longer passes
+    # through this board.
     j_dc = new Ckmtw_B_3000R26P_0110
     n_enc_l_a_cn ~ j_dc.1; n_enc_l_b_cn ~ j_dc.2
     gnd ~ j_dc.3; n_sw_fault ~ j_dc.4
@@ -94,8 +95,8 @@ module App:
     v3v3_aon ~ j_dc.17; n_mot_s_isns ~ j_dc.18
     n_mot_r_isns ~ j_dc.19; gnd ~ j_dc.20
     n_mot_r_in1 ~ j_dc.21; n_mot_r_in2 ~ j_dc.22
-    gnd ~ j_dc.23; n_enc_r_fault ~ j_dc.24
-    n_enc_r_a_cn ~ j_dc.25; n_enc_r_b_cn ~ j_dc.26
+    gnd ~ j_dc.23; n_enc_r_a_cn ~ j_dc.24
+    n_enc_r_b_cn ~ j_dc.25; n_enc_r_fault ~ j_dc.26
 
     # M3 mounting holes and fiducials: placed by layout_drives.py
     h1 = new MountHoleM3
