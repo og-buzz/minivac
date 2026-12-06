@@ -1,0 +1,93 @@
+#pragma experiment("TRAITS")
+
+import is_atomic_part
+import has_designator_prefix
+import has_part_picked
+
+# Board-side connectors of the three cable joins between the POWER, DRIVES and CONTROL boards (pcb/SPLIT.md, "Cable joins").
+# The same file is in pcb/power/parts, pcb/drives/parts and pcb/control/parts; each board imports the ones it carries.
+# Hand-made components, written offline (no `ato create part`). supplier_partno is the LCSC number, checked in the JLCPCB/LCSC parts
+# database on 2026-12-05 (number, part number, pin count, mounting, current rating as listed there; the makers' drawings were not read).
+# Footprints: stock KiCad 9 library files, copied unchanged (licence: parts/README.md of pcb/board). Through hole, all on the top side.
+# Right-angle parts: the mating face points away from the pins; the layout script puts that face at a board edge.
+# The symbol R.kicad_sym is a stand-in that is never drawn.
+
+component Molex_43045_0400:
+    """Seam A (POWER - DRIVES), VMOT and GND. Molex Micro-Fit 3.0 header 43045-0400, 2 x 2, 3.0 mm pitch, right angle, through hole,
+    tin, plastic board peg, polarised housing with a latch ramp for the mating plug's latch. LCSC C122413: "Right Angle, Micro-Fit (MX 3.0),
+    8.5 A, 600 V, 2x2P, pitch 3 mm, tin". Mating cable side: receptacle housing Molex 43025-0400 (LCSC C122417) with four crimp
+    terminals Molex 43030-0001 (LCSC C259786, tin, 20..24 AWG). Footprint: stock KiCad Connector_Molex:Molex_Micro-Fit_3.0_43045-0400_2x02_P3.00mm_Horizontal
+    (pads 1, 2 in one row, 3, 4 in the row 3.0 mm behind it; one 3.0 mm non-plated hole for the peg)."""
+    trait is_atomic_part<manufacturer="Molex", partnumber="43045-0400", footprint="Molex_Micro-Fit_3.0_43045-0400_2x02_P3.00mm_Horizontal.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="J">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C122413", manufacturer="Molex", partno="43045-0400">
+    pin 1
+    pin 2
+    pin 3
+    pin 4
+
+component Ckmtw_B_3000R26P_0110:
+    """Seam B (DRIVES - CONTROL). Shrouded IDC box header, 2 x 13, 2.54 mm pitch and row spacing, right angle, through hole, gold
+    contacts, centre key slot in the shroud (DIN 41651 / IEC 60603-13 style). Ckmtw (Shenzhen Cankemeng) B-3000R26P-0110, LCSC C146626:
+    "2x13P, Right Angle, height above board 8.8 mm, 3 A, gold, brass". The maker's name is the one in the LCSC picture file names
+    (the database's manufacturer field is empty). Mating cable side: IDC socket Ckmtw I-1010326P-B000 (LCSC C146595, 2 x 13, 1 A,
+    with strain relief) on 26-way 1.27 mm flat cable. Footprint: stock KiCad Connector_IDC:IDC-Header_2x13_P2.54mm_Horizontal
+    (not compared with the maker's drawing: UNVERIFIED)."""
+    trait is_atomic_part<manufacturer="Ckmtw", partnumber="B-3000R26P-0110", footprint="IDC-Header_2x13_P2.54mm_Horizontal.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="J">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C146626", manufacturer="Ckmtw", partno="B-3000R26P-0110">
+    pin 1
+    pin 2
+    pin 3
+    pin 4
+    pin 5
+    pin 6
+    pin 7
+    pin 8
+    pin 9
+    pin 10
+    pin 11
+    pin 12
+    pin 13
+    pin 14
+    pin 15
+    pin 16
+    pin 17
+    pin 18
+    pin 19
+    pin 20
+    pin 21
+    pin 22
+    pin 23
+    pin 24
+    pin 25
+    pin 26
+
+component Ckmtw_B_3000R20P_0110:
+    """Seam C (POWER - CONTROL). Shrouded IDC box header, 2 x 10, 2.54 mm pitch, right angle, through hole, gold, centre key slot.
+    Ckmtw B-3000R20P-0110, LCSC C132444: "2x10P, Right Angle, height above board 8.8 mm, 3 A, gold, brass". Mating cable side: IDC socket
+    Ckmtw I-1010320P-B000 (LCSC C132443, 2 x 10) on 20-way 1.27 mm flat cable. Footprint: stock KiCad
+    Connector_IDC:IDC-Header_2x10_P2.54mm_Horizontal (not compared with the maker's drawing: UNVERIFIED)."""
+    trait is_atomic_part<manufacturer="Ckmtw", partnumber="B-3000R20P-0110", footprint="IDC-Header_2x10_P2.54mm_Horizontal.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="J">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C132444", manufacturer="Ckmtw", partno="B-3000R20P-0110">
+    pin 1
+    pin 2
+    pin 3
+    pin 4
+    pin 5
+    pin 6
+    pin 7
+    pin 8
+    pin 9
+    pin 10
+    pin 11
+    pin 12
+    pin 13
+    pin 14
+    pin 15
+    pin 16
+    pin 17
+    pin 18
+    pin 19
+    pin 20
