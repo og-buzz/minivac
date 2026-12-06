@@ -5,17 +5,16 @@ import Electrical
 from "motor_drive.ato" import MotorDrive
 from "parts/parts.ato" import MountHoleM3
 from "parts/parts.ato" import Fiducial1mm
-from "parts/seam_parts.ato" import ESQ_103_14_G_D
-from "parts/seam_parts.ato" import ESQ_112_12_G_D
-from "parts/seam_parts.ato" import ESQ_110_14_G_D
+from "parts/cable_parts.ato" import Molex_43045_0400
+from "parts/cable_parts.ato" import Ckmtw_B_3000R26P_0110
 
 module App:
     """
-    DRIVES board of the three-board stack (pcb/SPLIT.md), the middle board: the three DRV8231A with their sense parts and bulk
-    capacitors, the two drive-motor connectors with their protected encoder supplies and pull-ups, the brush-motor connector and the
-    motor reference divider (instance mot, module MotorDrive). Seams: J22 (stackthrough, VMOT and GND from the POWER board below),
-    J23 (socket for the CONTROL board above: motor inputs, current readings, encoder lines, faults, +3V3_SNS) and J24 (stackthrough
-    between the POWER and CONTROL boards: their 20 lines pass straight through this board; this board takes +3V3_AON and GND from it).
+    DRIVES board of the three-board split, cable version (pcb/SPLIT.md), the board over the drive motors: the four DRV8231A with
+    their sense parts and bulk capacitors (the fourth, for a side brush, may be left unfitted), the two drive-motor connectors with
+    their protected encoder supplies and pull-ups, the brush-roll and side-brush connectors and the motor reference divider (instance
+    mot, module MotorDrive). Cable joins: J22 (seam A, power cable from the POWER board: VMOT and GND) and J23 (seam B, flat cable to
+    the CONTROL board: motor inputs, current readings, encoder lines, faults, +3V3_SNS, +3V3_AON).
     Instance name `mot` kept, so every part keeps its atopile address and designator from pcb/board.
     """
     gnd = new Electrical
@@ -43,12 +42,15 @@ module App:
     mot.ch_l.ipropi.override_net_name = "MOT_L_IPROPI"
     mot.ch_r.ipropi.override_net_name = "MOT_R_IPROPI"
     mot.ch_b.ipropi.override_net_name = "MOT_B_IPROPI"
+    mot.ch_s.ipropi.override_net_name = "MOT_S_IPROPI"
+    mot.mot_s_a.override_net_name = "MOT_S_A"
+    mot.mot_s_b.override_net_name = "MOT_S_B"
     mot.port_l.enc_pwr.override_net_name = "+3V3_ENC_L"
     mot.port_r.enc_pwr.override_net_name = "+3V3_ENC_R"
     mot.port_l.enc_sw.override_net_name = "ENC_L_SW"
     mot.port_r.enc_sw.override_net_name = "ENC_R_SW"
 
-    # Nets to the CONTROL board (through J23), one Electrical each, named as on pcb/board
+    # Nets to the CONTROL board (through J23), one Electrical each, named as on pcb/board (MOT_S_*: the side brush, new)
     n_mot_l_in1 = new Electrical; n_mot_l_in1.override_net_name = "MOT_L_IN1"; n_mot_l_in1 ~ mot.mot_l_in1
     n_mot_l_in2 = new Electrical; n_mot_l_in2.override_net_name = "MOT_L_IN2"; n_mot_l_in2 ~ mot.mot_l_in2
     n_mot_r_in1 = new Electrical; n_mot_r_in1.override_net_name = "MOT_R_IN1"; n_mot_r_in1 ~ mot.mot_r_in1
@@ -58,6 +60,9 @@ module App:
     n_mot_l_isns = new Electrical; n_mot_l_isns.override_net_name = "MOT_L_ISNS"; n_mot_l_isns ~ mot.mot_l_isns
     n_mot_r_isns = new Electrical; n_mot_r_isns.override_net_name = "MOT_R_ISNS"; n_mot_r_isns ~ mot.mot_r_isns
     n_mot_b_isns = new Electrical; n_mot_b_isns.override_net_name = "MOT_B_ISNS"; n_mot_b_isns ~ mot.mot_b_isns
+    n_mot_s_in1 = new Electrical; n_mot_s_in1.override_net_name = "MOT_S_IN1"; n_mot_s_in1 ~ mot.mot_s_in1
+    n_mot_s_in2 = new Electrical; n_mot_s_in2.override_net_name = "MOT_S_IN2"; n_mot_s_in2 ~ mot.mot_s_in2
+    n_mot_s_isns = new Electrical; n_mot_s_isns.override_net_name = "MOT_S_ISNS"; n_mot_s_isns ~ mot.mot_s_isns
     n_enc_l_a_cn = new Electrical; n_enc_l_a_cn.override_net_name = "ENC_L_A_CN"; n_enc_l_a_cn ~ mot.port_l.enc_a_cn
     n_enc_l_b_cn = new Electrical; n_enc_l_b_cn.override_net_name = "ENC_L_B_CN"; n_enc_l_b_cn ~ mot.port_l.enc_b_cn
     n_enc_r_a_cn = new Electrical; n_enc_r_a_cn.override_net_name = "ENC_R_A_CN"; n_enc_r_a_cn ~ mot.port_r.enc_a_cn
@@ -66,56 +71,31 @@ module App:
     n_sw_fault = new Electrical; n_sw_fault.override_net_name = "SW_FAULT"; n_sw_fault ~ mot.port_l.fault
     n_enc_r_fault = new Electrical; n_enc_r_fault.override_net_name = "ENC_R_FAULT"; n_enc_r_fault ~ mot.port_r.fault
 
-    # ---- seam J22: stackthrough to the POWER board's J20 (Samtec ESQ-103-14-G-D, 2 x 3); its socket on top stays empty ----
-    j_pd = new ESQ_103_14_G_D
-    gnd ~ j_pd.1; vmot ~ j_pd.2         # odd pins: front row (GND); even pins: rear row, toward the board's middle (VMOT)
-    gnd ~ j_pd.3; vmot ~ j_pd.4
-    gnd ~ j_pd.5; vmot ~ j_pd.6
+    # ---- seam A: power cable from the POWER board (Molex Micro-Fit 3.0, 2 x 2, right angle, at the front edge). Pinout in pcb/SPLIT.md ----
+    # Pins 1, 2 (one row) VMOT; pins 3, 4 (the other row) GND. 20 AWG, 60 to 150 mm.
+    j_pd = new Molex_43045_0400
+    vmot ~ j_pd.1; vmot ~ j_pd.2
+    gnd ~ j_pd.3; gnd ~ j_pd.4
 
-    # ---- seam J23: socket for the CONTROL board's J25 (Samtec ESQ-112-12-G-D, 2 x 12). Pinout in pcb/SPLIT.md ----
-    j_dc = new ESQ_112_12_G_D
-    # Order (pcb/SPLIT.md): by where each line goes on the 2-layer DRIVES board, left to right (left motor port, left driver,
-    # brush driver, right driver, right motor port); odd pins in the front row, even pins in the rear row; the three current
-    # readings in the rear row, each with a ground pin across or beside it; 7 grounds for 17 signals.
+    # ---- seam B: flat cable to the CONTROL board (IDC box header 2 x 13, right angle, at the front edge). Pinout in pcb/SPLIT.md ----
+    # Order = wire order of the flat cable (pin k is wire k). Every pair of fast lines (bridge inputs, encoder channels) has a ground
+    # wire beside it; the four current readings sit between a ground wire and a static line (+3V3_SNS, MOT_VREF_EN, +3V3_AON), never
+    # beside a bridge input. 5 grounds and 3 static lines for 18 signals; +3V3_AON (encoder-supply switches) comes this way now that
+    # seam C no longer passes through this board.
+    j_dc = new Ckmtw_B_3000R26P_0110
     n_enc_l_a_cn ~ j_dc.1; n_enc_l_b_cn ~ j_dc.2
-    n_sw_fault ~ j_dc.3; v3v3_sns ~ j_dc.4
-    n_mot_l_in1 ~ j_dc.5; n_mot_l_in2 ~ j_dc.6
-    gnd ~ j_dc.7; n_mot_l_isns ~ j_dc.8
-    gnd ~ j_dc.9; gnd ~ j_dc.10
-    n_mot_b_in1 ~ j_dc.11; n_mot_b_in2 ~ j_dc.12
-    n_mot_vref_en ~ j_dc.13; n_mot_b_isns ~ j_dc.14
-    gnd ~ j_dc.15; gnd ~ j_dc.16
-    n_mot_r_in1 ~ j_dc.17; n_mot_r_in2 ~ j_dc.18
-    gnd ~ j_dc.19; n_mot_r_isns ~ j_dc.20
-    gnd ~ j_dc.21; n_enc_r_fault ~ j_dc.22
-    n_enc_r_a_cn ~ j_dc.23; n_enc_r_b_cn ~ j_dc.24
-
-    # ---- seam J24: stackthrough between the POWER board's J21 and the CONTROL board's J26 (Samtec ESQ-110-14-G-D, 2 x 10) ----
-    # Pins 1, 2 (+3V3_AON) and the GND pins are joined to this board's nets (the encoder-supply switches take +3V3_AON here);
-    # every other pin only passes through, on a net of its own with the name it has on the other two boards.
-    j_pc = new ESQ_110_14_G_D
-    p_5v_vis = new Electrical; p_5v_vis.override_net_name = "+5V_VIS"
-    p_vsys_sns = new Electrical; p_vsys_sns.override_net_name = "VSYS_SNS"
-    p_cc1_sns = new Electrical; p_cc1_sns.override_net_name = "CC1_SNS"
-    p_cc2_sns = new Electrical; p_cc2_sns.override_net_name = "CC2_SNS"
-    p_sda = new Electrical; p_sda.override_net_name = "SDA"
-    p_scl = new Electrical; p_scl.override_net_name = "SCL"
-    p_chg_int = new Electrical; p_chg_int.override_net_name = "CHG_INT"
-    p_chg_stat = new Electrical; p_chg_stat.override_net_name = "CHG_STAT"
-    p_mon_alert = new Electrical; p_mon_alert.override_net_name = "MON_ALERT"
-    p_chg_ce = new Electrical; p_chg_ce.override_net_name = "CHG_CE"
-    p_chg_qon = new Electrical; p_chg_qon.override_net_name = "CHG_QON"
-    p_vis_en = new Electrical; p_vis_en.override_net_name = "VIS_EN"
-    v3v3_aon ~ j_pc.1; v3v3_aon ~ j_pc.2
-    gnd ~ j_pc.3; gnd ~ j_pc.4
-    p_5v_vis ~ j_pc.5; gnd ~ j_pc.6
-    p_vsys_sns ~ j_pc.7; gnd ~ j_pc.8
-    p_cc1_sns ~ j_pc.9; gnd ~ j_pc.10
-    p_cc2_sns ~ j_pc.11; gnd ~ j_pc.12
-    p_sda ~ j_pc.13; p_scl ~ j_pc.14
-    p_chg_int ~ j_pc.15; p_chg_stat ~ j_pc.16
-    p_mon_alert ~ j_pc.17; p_chg_ce ~ j_pc.18
-    p_chg_qon ~ j_pc.19; p_vis_en ~ j_pc.20
+    gnd ~ j_dc.3; n_sw_fault ~ j_dc.4
+    v3v3_sns ~ j_dc.5; n_mot_l_in1 ~ j_dc.6
+    n_mot_l_in2 ~ j_dc.7; gnd ~ j_dc.8
+    n_mot_l_isns ~ j_dc.9; n_mot_b_isns ~ j_dc.10
+    n_mot_vref_en ~ j_dc.11; n_mot_b_in1 ~ j_dc.12
+    n_mot_b_in2 ~ j_dc.13; gnd ~ j_dc.14
+    n_mot_s_in1 ~ j_dc.15; n_mot_s_in2 ~ j_dc.16
+    v3v3_aon ~ j_dc.17; n_mot_s_isns ~ j_dc.18
+    n_mot_r_isns ~ j_dc.19; gnd ~ j_dc.20
+    n_mot_r_in1 ~ j_dc.21; n_mot_r_in2 ~ j_dc.22
+    gnd ~ j_dc.23; n_enc_r_fault ~ j_dc.24
+    n_enc_r_a_cn ~ j_dc.25; n_enc_r_b_cn ~ j_dc.26
 
     # M3 mounting holes and fiducials: placed by layout_drives.py
     h1 = new MountHoleM3

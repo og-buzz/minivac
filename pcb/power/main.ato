@@ -7,8 +7,8 @@ from "regulator_5v.ato" import Regulator5VSwitched
 from "parts/parts.ato" import MountHoleM3
 from "parts/parts.ato" import TestPointPad
 from "parts/parts.ato" import Fiducial1mm
-from "parts/seam_parts.ato" import ESQ_103_12_G_D
-from "parts/seam_parts.ato" import ESQ_110_12_G_D
+from "parts/cable_parts.ato" import Molex_43045_0400
+from "parts/cable_parts.ato" import Ckmtw_B_3000R20P_0110
 from "pack_input.ato" import PackInput
 from "monitor.ato" import PackMonitor
 from "charge_input.ato" import ChargeInput
@@ -19,10 +19,10 @@ from "parts/UNI_ROYAL_0603WAF1004T5E/UNI_ROYAL_0603WAF1004T5E.ato" import UNI_RO
 
 module App:
     """
-    POWER board of the three-board stack (pcb/SPLIT.md): pack input (pk), pack monitor (mon), charger and power path (chg),
+    POWER board of the three-board split, cable version (pcb/SPLIT.md): pack input (pk), pack monitor (mon), charger and power path (chg),
     USB-C charge input (chg_in), always-on 3.3 V regulator (aon), switched 5 V regulator (vis5), the motor fuse (mot.f1), the fan
-    fuse and fan power connector (vf), the top resistor of the supervisor's VSYS divider (r_vs_t), the power test pads, the two seam
-    connectors (J20 to the DRIVES board, J21 to the CONTROL board through the DRIVES board), four mounting holes, three fiducials.
+    fuse and fan power connector (vf), the top resistor of the supervisor's VSYS divider (r_vs_t), the power test pads, the two cable
+    connectors (J20, seam A, power cable to the DRIVES board; J21, seam C, flat cable to the CONTROL board), four mounting holes, three fiducials.
     Every part, value and net is the one of pcb/board (instance names kept, so every part keeps its atopile address and designator);
     nets that cross a seam carry the same name on both boards.
     """
@@ -180,31 +180,34 @@ module App:
     vfan ~ vf.vfan
 
     # ---- top resistor of the supervisor's VSYS divider (was in main.ato as r_vs_t): VSYS -> 1.0 M -> VSYS_SNS ----
-    # Here so that VSYS itself never reaches the seam: J21 carries the divider tap VSYS_SNS, whose bottom resistor r_vs_b (270 k) and
+    # Here so that VSYS itself never reaches a cable: J21 carries the divider tap VSYS_SNS, whose bottom resistor r_vs_b (270 k) and
     # 100 nF c_vs sit at the supervisor pin on the CONTROL board. Ratio, values and the arithmetic are unchanged (pcb/board/main.ato).
     # UNI-ROYAL 0603WAF1004T5E (1.0 M, 1 %)
     n_vsys_sns = new Electrical; n_vsys_sns.override_net_name = "VSYS_SNS"
     r_vs_t = new UNI_ROYAL_0603WAF1004T5E_package
     vsys ~ r_vs_t.1; r_vs_t.2 ~ n_vsys_sns
 
-    # ---- seam J20 (to the DRIVES board, which carries the stackthrough J22): Samtec ESQ-103-12-G-D, 2 x 3. Pinout in pcb/SPLIT.md ----
-    j_pd = new ESQ_103_12_G_D
-    gnd ~ j_pd.1; vmot ~ j_pd.2         # odd pins: front row (GND); even pins: rear row, toward the board's middle (VMOT)
-    gnd ~ j_pd.3; vmot ~ j_pd.4
-    gnd ~ j_pd.5; vmot ~ j_pd.6
+    # ---- seam A: power cable to the DRIVES board (Molex Micro-Fit 3.0, 2 x 2, right angle, at the front edge). Pinout in pcb/SPLIT.md ----
+    # Pins 1, 2 (one row) VMOT; pins 3, 4 (the other row) GND. 20 AWG, 60 to 150 mm.
+    j_pd = new Molex_43045_0400
+    vmot ~ j_pd.1; vmot ~ j_pd.2
+    gnd ~ j_pd.3; gnd ~ j_pd.4
 
-    # ---- seam J21 (to the CONTROL board through the stackthrough J24 of the DRIVES board): Samtec ESQ-110-12-G-D, 2 x 10 ----
-    j_pc = new ESQ_110_12_G_D
-    v3v3_aon ~ j_pc.1; v3v3_aon ~ j_pc.2
-    gnd ~ j_pc.3; gnd ~ j_pc.4
-    v5_vis ~ j_pc.5; gnd ~ j_pc.6
-    n_vsys_sns ~ j_pc.7; gnd ~ j_pc.8
-    cc1_sns ~ j_pc.9; gnd ~ j_pc.10
-    cc2_sns ~ j_pc.11; gnd ~ j_pc.12
-    sda ~ j_pc.13; scl ~ j_pc.14
-    chg_int ~ j_pc.15; chg_stat ~ j_pc.16
-    mon_alert ~ j_pc.17; chg_ce ~ j_pc.18
-    chg_qon ~ j_pc.19; vis_en ~ j_pc.20
+    # ---- seam C: flat cable to the CONTROL board (IDC box header 2 x 10, right angle, at the front edge). Pinout in pcb/SPLIT.md ----
+    j_pc = new Ckmtw_B_3000R20P_0110
+    # Order = wire order of the flat cable (pin k is wire k): each I2C line between two ground wires; each supply pair beside a ground
+    # wire; the slow status and enable lines together; the three readings (VSYS_SNS, CC1_SNS, CC2_SNS) between ground wires, away from
+    # the I2C lines. 5 grounds, 2 x +3V3_AON, 2 x +5V_VIS, 11 signals.
+    gnd ~ j_pc.1; scl ~ j_pc.2
+    gnd ~ j_pc.3; sda ~ j_pc.4
+    gnd ~ j_pc.5; v3v3_aon ~ j_pc.6
+    v3v3_aon ~ j_pc.7; chg_int ~ j_pc.8
+    chg_stat ~ j_pc.9; mon_alert ~ j_pc.10
+    chg_ce ~ j_pc.11; vis_en ~ j_pc.12
+    chg_qon ~ j_pc.13; gnd ~ j_pc.14
+    n_vsys_sns ~ j_pc.15; cc1_sns ~ j_pc.16
+    cc2_sns ~ j_pc.17; gnd ~ j_pc.18
+    v5_vis ~ j_pc.19; v5_vis ~ j_pc.20
 
     # M3 mounting holes and fiducials: placed by layout_power.py
     h1 = new MountHoleM3

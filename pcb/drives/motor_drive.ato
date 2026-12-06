@@ -14,6 +14,7 @@ from "parts/UNI_ROYAL_0603WAF1001T5E/UNI_ROYAL_0603WAF1001T5E.ato" import UNI_RO
 from "parts/UNI_ROYAL_0603WAF1002T5E/UNI_ROYAL_0603WAF1002T5E.ato" import UNI_ROYAL_0603WAF1002T5E_package
 from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
 from "parts/UNI_ROYAL_0603WAF1501T5E/UNI_ROYAL_0603WAF1501T5E.ato" import UNI_ROYAL_0603WAF1501T5E_package
+from "parts/UNI_ROYAL_0603WAF2941T5E/UNI_ROYAL_0603WAF2941T5E.ato" import UNI_ROYAL_0603WAF2941T5E_package
 from "parts/UNI_ROYAL_0603WAF1502T5E/UNI_ROYAL_0603WAF1502T5E.ato" import UNI_ROYAL_0603WAF1502T5E_package
 from "parts/JST_SM06B_SRSS_TB_LF__SN/JST_SM06B_SRSS_TB_LF__SN.ato" import JST_SM06B_SRSS_TB_LF__SN_package
 from "parts/JST_S2B_PH_K_S_LF__SN/JST_S2B_PH_K_S_LF__SN.ato" import JST_S2B_PH_K_S_LF__SN_package
@@ -22,9 +23,9 @@ from "parts/Diodes_Incorporated_DFLS130L_7/Diodes_Incorporated_DFLS130L_7.ato" i
 from "parts/Samsung_Electro_Mechanics_CL10B105KA8NNNC/Samsung_Electro_Mechanics_CL10B105KA8NNNC.ato" import Samsung_Electro_Mechanics_CL10B105KA8NNNC_package
 
 # =====================================================================================
-# Motor drive: three brushed N20 gearmotors (left wheel, right wheel, brush roll), one
+# Motor drive: four brushed N20 gearmotors (left wheel, right wheel, brush roll, side brush), one
 # TI DRV8231A H-bridge each, with hardware current regulation at about 0.6 A (0.52 to 0.65 A over tolerances;
-# it acts in a stall and at start-up, REVIEW-control.md finding 3).
+# it acts in a stall and at start-up, REVIEW-control.md finding 3); about 0.30 A for the side brush.
 #
 # Datasheets ("DS" and "FUSE DS"):
 #   DS       TI DRV8231A, SLVSFZ8A (November 2021, revised January 2026),
@@ -50,22 +51,26 @@ from "parts/Samsung_Electro_Mechanics_CL10B105KA8NNNC/Samsung_Electro_Mechanics_
 #   manufacturer datasheets: value, tolerance and rating are the supplier's description line
 #   printed by `ato create part`.
 #
-# Net names: none are set here (the channel module is used three times); main.ato names the nets.
+# Net names: none are set here (the channel modules are used four times); main.ato names the nets.
 #
 # THREE-BOARD SPLIT (pcb/SPLIT.md): this is the DRIVES board's copy of pcb/board/motor_drive.ato. Two things left it, nothing else changed:
 #   - the motor fuse f1 (VSYS to VMOT) is on the POWER board (pcb/power/power_feeds.ato, module MotorFuse, same address mot.f1), so VMOT
-#     arrives fused through the seam connector J22 and MotorDrive no longer takes VSYS;
+#     arrives fused through the power cable (seam A, pcb/SPLIT.md) and MotorDrive no longer takes VSYS;
 #   - the four 1 kohm series resistors and four BAT54S clamps of the encoder lines (rs_a, rs_b, d_a, d_b of each port) are on the CONTROL
 #     board next to the supervisor pins they protect (pcb/control/encoder_clamps.ato, same addresses mot.port_l.rs_a ...). The encoder
 #     lines therefore leave this board at the connector side of the series resistors: enc_a_cn / enc_b_cn (ENC_x_A_CN, ENC_x_B_CN),
 #     with their 10 kohm pull-ups to +3V3_ENC_x still here.
+# CABLE VERSION (pcb/SPLIT.md): a fourth channel for a side brush was added (ch_s, module SideBrushChannel, RIPROPI 2.94 kohm, lead j_side);
+#   to give it its own IPROPI resistor, the channel module was split into MotorChannelBase and two variants (MotorChannel keeps every
+#   address of the three old channels, ch_x.ripropi included).
 # =====================================================================================
 
 
-module MotorChannel:
+module MotorChannelBase:
     """
-    One DRV8231A with its decoupling, its current-regulation reference and sense parts,
-    the input pull-downs and the filter of the current reading.
+    One DRV8231A with its decoupling, its current-regulation reference, the input pull-downs and the filter of the current
+    reading: everything of a channel except its IPROPI resistor, which sets the current limit and is added by the two variants
+    below (MotorChannel: 1.5 kohm, the three channels of pcb/board; SideBrushChannel: 2.94 kohm, the side brush added for the cable version).
 
     Interface (all Electrical nodes, named from main.ato):
       vm, gnd     motor supply (VMOT) and ground
@@ -119,19 +124,12 @@ module MotorChannel:
     cbulk = new PANASONIC_EEHZA1E101XP_package
     vm ~ cbulk.1; cbulk.2 ~ gnd
 
-    # VREF decoupling at the pin: 100 nF (good practice, not in the DS; the divider is 6 kohm, 15 k || 10 k, three pins 300 nF: about 90 Hz corner).
+    # VREF decoupling at the pin: 100 nF (good practice, not in the DS; the divider is 6 kohm, 15 k || 10 k, four pins 400 nF: about 66 Hz corner).
     # YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF 50 V X7R
     cvref = new YAGEO_CC0603KRX7R9BB104_package
     vref ~ cvref.1; cvref.2 ~ gnd
 
-    # RIPROPI from IPROPI to ground, DS 7.4.2.1 Equation 2: VIPROPI = IPROPI x RIPROPI, IPROPI = (ILS1 + ILS2) x AIPROPI (Eq. 1),
-    # AIPROPI = 1500 uA/A (Table 6.5). 1.5 kohm is the value of the DS typical application (Table 8-1, 8-2).
-    # => 2.25 V per ampere (unchanged by the new limit), full scale of the supervisor's ADC at 3.3 V = 1.47 A. ITRIP: Equation 3 (see MotorDrive).
-    # The IPROPI clamp (DS 7.4.2.1, relative to VREF) holds the reading near VREF = 1.32 V, i.e. near 0.59 A, so the reading
-    # saturates at the limit: a stall shows as "at the limit" (flat reading), not as a larger number.
-    # UNI-ROYAL 0603WAF1501T5E, C22843, 0603, 1.5 kohm +/-1 %, 100 mW (1.5 mA x 2.25 V = 3.4 mW at the trip point)
-    ripropi = new UNI_ROYAL_0603WAF1501T5E_package
-    ipropi ~ ripropi.1; ripropi.2 ~ gnd
+    # RIPROPI (IPROPI to ground): in the variants below.
 
     # Filter of the reading for the ADC: 10 kohm and 10 nF, corner 1/(2 pi x 10 k x 10 n) = 1.59 kHz. The 10 kohm also limits
     # the current into the ADC pin if IPROPI ever overshoots VREF (the IPROPI clamp, DS 7.4.2.1, is relative to VREF).
@@ -152,6 +150,37 @@ module MotorChannel:
     in1 ~ rpd1.1; rpd1.2 ~ gnd
     rpd2 = new UNI_ROYAL_0603WAF1003T5E_package
     in2 ~ rpd2.1; rpd2.2 ~ gnd
+
+
+module MotorChannel from MotorChannelBase:
+    """A wheel or brush-roll channel: MotorChannelBase with RIPROPI = 1.5 kohm (limit about 0.59 A). Addresses unchanged (ch_x.ripropi)."""
+    # RIPROPI from IPROPI to ground, DS 7.4.2.1 Equation 2: VIPROPI = IPROPI x RIPROPI, IPROPI = (ILS1 + ILS2) x AIPROPI (Eq. 1),
+    # AIPROPI = 1500 uA/A (Table 6.5). 1.5 kohm is the value of the DS typical application (Table 8-1, 8-2).
+    # => 2.25 V per ampere (unchanged by the new limit), full scale of the supervisor's ADC at 3.3 V = 1.47 A. ITRIP: Equation 3 (see MotorDrive).
+    # The IPROPI clamp (DS 7.4.2.1, relative to VREF) holds the reading near VREF = 1.32 V, i.e. near 0.59 A, so the reading
+    # saturates at the limit: a stall shows as "at the limit" (flat reading), not as a larger number.
+    # UNI-ROYAL 0603WAF1501T5E, C22843, 0603, 1.5 kohm +/-1 %, 100 mW (1.5 mA x 2.25 V = 3.4 mW at the trip point)
+    ripropi = new UNI_ROYAL_0603WAF1501T5E_package
+    ipropi ~ ripropi.1; ripropi.2 ~ gnd
+
+
+module SideBrushChannel from MotorChannelBase:
+    """
+    The side-brush channel (cable version, pcb/SPLIT.md): MotorChannelBase with RIPROPI = 2.94 kohm, for a 12 V N20 side-brush
+    gearmotor of 0.08 A running and 0.75 A stall current (the owner's figures; motor not chosen yet). Limit about 0.30 A.
+    """
+    # Target 0.30 A with the shared VREF (1.318 V, MotorDrive): R = VVREF / (ITRIP x AIPROPI) = 1.318 / (0.30 x 1500 uA/A) = 2.93 kohm.
+    # 2.93 kohm is not a standard value (E96: 2.87, 2.94, 3.01 k; E192: 2.91, 2.94 k), so the E96 value 2.94 kohm:
+    # ITRIP = 1.318 V / (2.94 kohm x 1500 uA/A) = 0.299 A nominal (DS 7.4.2.2 Equation 3).
+    # Spread: rail +/-2 %, divider and RIPROPI 1 % each, and the mirror error AERR: +/-6 % is given at 1 A only (DS Table 6.5); at 0.3 A
+    # the DS gives no figure (UNVERIFIED; the error in percent is usually larger at low current). With +/-6 %: about 0.27 to 0.33 A.
+    # Reading: VIPROPI = I x 1500 uA/A x 2.94 kohm = 4.41 V per ampere: 0.35 V at the 0.08 A running current, 1.32 V at the limit
+    # (the reading saturates at VREF, as in the other channels), full scale of the ADC at 3.3 V = 0.75 A.
+    # IPROPI pin: abs. max 5.75 V (DS 6.1); the reading never exceeds the 3.3 V of the supervisor side through the 10 kohm of the filter.
+    # Power: 0.45 mA x 1.32 V = 0.6 mW at the limit. Contacts of the 2-pin PH lead: 2 A as listed by the supplier (UNVERIFIED, as for j_brush), 0.33 A at most.
+    # UNI-ROYAL 0603WAF2941T5E, C22909, 0603, 2.94 kohm +/-1 %, 100 mW (hand-made part, parts/UNI_ROYAL_0603WAF2941T5E)
+    ripropi = new UNI_ROYAL_0603WAF2941T5E_package
+    ipropi ~ ripropi.1; ripropi.2 ~ gnd
 
 
 module DriveMotorPort:
@@ -262,20 +291,23 @@ module DriveMotorPort:
 
 module MotorDrive:
     """
-    Motor drive block (DRIVES board): bulk capacitance, three DRV8231A, two 6-pin drive-motor connectors, one 2-pin brush connector.
-    The motor fuse is on the POWER board; the encoder lines' series resistors and clamps are on the CONTROL board.
+    Motor drive block (DRIVES board): bulk capacitance, four DRV8231A, two 6-pin drive-motor connectors, one 2-pin brush-roll connector,
+    one 2-pin side-brush connector. The motor fuse is on the POWER board; the encoder lines' series resistors and clamps are on the
+    CONTROL board. The side-brush channel (ch_s, j_side: eleven parts) may be left unfitted: nothing else depends on it (pcb/SPLIT.md).
 
     Interface:
       power_sys   GND (lv) only (the hv side is unused here: VSYS stays on the POWER board)
-      vmot        VMOT, fused on the POWER board, arriving through the seam connector J22
+      vmot        VMOT, fused on the POWER board, arriving through the power cable (seam A)
       power_sns   +3V3_SNS: only enables the two encoder-supply switches (their EN pins), so the encoders are off with the sensor rail
       power_3v3   +3V3_AON: input of the two encoder-supply switches (and ground of the reference divider)
       vref_en     top of the current-regulation reference divider: a supervisor output (PA8, MOT_VREF_EN), high only while a motor may run
-      mot_l_in1, mot_l_in2, mot_r_in1, mot_r_in2, mot_b_in1, mot_b_in2   logic inputs (100 kohm pull-down each)
+      mot_l_in1, mot_l_in2, mot_r_in1, mot_r_in2, mot_b_in1, mot_b_in2,
+      mot_s_in1, mot_s_in2                                               logic inputs (100 kohm pull-down each)
       mot_l_isns, mot_r_isns, mot_b_isns                                 analogue outputs, 2.25 V per ampere, 1.59 kHz low-pass
+      mot_s_isns                                                         side brush: 4.41 V per ampere, 1.59 kHz low-pass
       port_l.enc_a_cn, port_l.enc_b_cn, port_r.enc_a_cn, port_r.enc_b_cn   encoder channels at the connectors, 10 kohm pull-up (to the seam)
-    Internal nets for naming from main.ato: vref, mot_l_a, mot_l_b, mot_r_a, mot_r_b, mot_b_a, mot_b_b,
-      ch_l.ipropi, ch_r.ipropi, ch_b.ipropi, port_l.enc_a_cn, port_l.enc_b_cn, port_r.enc_a_cn, port_r.enc_b_cn,
+    Internal nets for naming from main.ato: vref, mot_l_a, mot_l_b, mot_r_a, mot_r_b, mot_b_a, mot_b_b, mot_s_a, mot_s_b,
+      ch_l.ipropi, ch_r.ipropi, ch_b.ipropi, ch_s.ipropi, port_l.enc_a_cn, port_l.enc_b_cn, port_r.enc_a_cn, port_r.enc_b_cn,
       port_l.enc_pwr, port_r.enc_pwr (+3V3_ENC_L / _R), port_l.enc_sw, port_r.enc_sw, port_l.fault, port_r.fault.
     """
     power_sys = new ElectricPower
@@ -302,8 +334,13 @@ module MotorDrive:
     mot_l_isns = new Electrical
     mot_r_isns = new Electrical
     mot_b_isns = new Electrical
+    mot_s_a = new Electrical
+    mot_s_b = new Electrical
+    mot_s_in1 = new Electrical
+    mot_s_in2 = new Electrical
+    mot_s_isns = new Electrical
 
-    # ---- Motor fuse: on the POWER board (pcb/power/power_feeds.ato, MotorFuse, address mot.f1); VMOT arrives through J22 already fused ----
+    # ---- Motor fuse: on the POWER board (pcb/power/power_feeds.ato, MotorFuse, address mot.f1); VMOT arrives through the power cable already fused ----
 
     # ---- Reference for the current regulation, DS 7.4.2.2 Equation 3: ITRIP x AIPROPI = VVREF / RIPROPI ----
     # Changed from 4.7 k (ITRIP 1.0 A, never reached in a stall: N20 stall 0.75 A, 0.79..0.87 A at 12.6 V cold) to 15 k, so that the
@@ -321,8 +358,8 @@ module MotorDrive:
     #   132 uA flows only while firmware drives the pin high (motors in use); it was an always-on drain. PA8 is a plain I/O (FT_fcs, DS13560
     #   Table 12 pin 36), not touched by the ROM bootloader (AN2606 Table 112). Pin low, floating (reset: analog input, Table 11 note) or
     #   pulled down by its UCPD dead-battery resistor (Table 12 note 4): VREF = 0 V, ITRIP = 0 (Eq. 3), the bridges deliver no current,
-    #   so a motor cannot run without the pin: fail safe. FIRMWARE: drive PA8 high before driving a motor, wait 5 x 6 kohm x 100 nF x 3
-    #   (the three VREF capacitors) = about 9 ms for VREF to settle, and drive it low when all three motors are off.
+    #   so a motor cannot run without the pin: fail safe. FIRMWARE: drive PA8 high before driving a motor, wait 5 x 6 kohm x 100 nF x 4
+    #   (the four VREF capacitors; 3 with the side brush unfitted) = about 12 ms for VREF to settle, and drive it low when all motors are off.
     #   Pin drop: VOH >= VDD - 0.4 V at 2 mA for FT_c pins (DS Table 57); at 0.13 mA that is at most about 26 mV (0.8 % of 3.3 V,
     #   linear estimate), so ITRIP sits at most 0.8 % lower than computed above (0.516 A minimum).
     # rvr_t: UNI-ROYAL 0603WAF1502T5E, C22809, 15 kohm +/-1 %;  rvr_b: UNI-ROYAL 0603WAF1002T5E, C25804, 10 kohm +/-1 %
@@ -331,7 +368,7 @@ module MotorDrive:
     vref_en ~ rvr_t.1; rvr_t.2 ~ vref
     vref ~ rvr_b.1; rvr_b.2 ~ power_3v3.lv
 
-    # ---- The three drivers ----
+    # ---- The four drivers (ch_s: side brush, cable version) ----
     ch_l = new MotorChannel
     ch_r = new MotorChannel
     ch_b = new MotorChannel
@@ -347,6 +384,13 @@ module MotorDrive:
     mot_l_isns ~ ch_l.isns
     mot_r_isns ~ ch_r.isns
     mot_b_isns ~ ch_b.isns
+    ch_s = new SideBrushChannel
+    vmot ~ ch_s.vm
+    power_sys.lv ~ ch_s.gnd
+    vref ~ ch_s.vref
+    mot_s_in1 ~ ch_s.in1; mot_s_in2 ~ ch_s.in2
+    mot_s_a ~ ch_s.out1; mot_s_b ~ ch_s.out2
+    mot_s_isns ~ ch_s.isns
 
     # ---- Drive-motor connectors ----
     port_l = new DriveMotorPort
@@ -365,3 +409,10 @@ module MotorDrive:
     j_brush = new JST_S2B_PH_K_S_LF__SN_package
     j_brush.1 ~ mot_b_a
     j_brush.2 ~ mot_b_b
+
+    # ---- Side-brush connector (cable version) ----
+    # Same part as j_brush: JST S2B-PH-K-S(LF)(SN), LCSC C173752, PH 2.0 mm, side entry, against 0.33 A at most (limit of ch_s).
+    # Pin 1 = OUT1 (MOT_S_A), pin 2 = OUT2 (MOT_S_B). No encoder.
+    j_side = new JST_S2B_PH_K_S_LF__SN_package
+    j_side.1 ~ mot_s_a
+    j_side.2 ~ mot_s_b

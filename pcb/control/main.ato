@@ -5,8 +5,8 @@ import Electrical
 from "parts/parts.ato" import MountHoleM3
 from "parts/parts.ato" import TestPointPad
 from "parts/parts.ato" import Fiducial1mm
-from "parts/seam_parts.ato" import ESQ_112_14_G_D
-from "parts/seam_parts.ato" import ESQ_110_14_G_D
+from "parts/cable_parts.ato" import Ckmtw_B_3000R26P_0110
+from "parts/cable_parts.ato" import Ckmtw_B_3000R20P_0110
 from "parts/UNI_ROYAL_0603WAF2703T5E/UNI_ROYAL_0603WAF2703T5E.ato" import UNI_ROYAL_0603WAF2703T5E_package
 from "parts/UNI_ROYAL_0603WAF3301T5E/UNI_ROYAL_0603WAF3301T5E.ato" import UNI_ROYAL_0603WAF3301T5E_package
 from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
@@ -17,13 +17,14 @@ from "encoder_clamps.ato" import EncoderClamps
 
 module App:
     """
-    CONTROL board of the three-board stack (pcb/SPLIT.md), the top board: the supervisor (sup), the sensing block (sns: sensor-rail
+    CONTROL board of the three-board split, cable version (pcb/SPLIT.md): the supervisor (sup), the sensing block (sns: sensor-rail
     switch, I2C switch, gyro, barometer, sensor connectors with their ESD parts), the fan signal connector with its throttle and
     telemetry parts, the second-button connector and the camera lead (vf, module FanIo without its fan fuse and power connector),
     the encoder lines' series resistors and clamps (mot, module EncoderClamps), the I2C pull-ups, the bottom of the VSYS divider,
-    the SDA and SCL test pads, the two seam connectors (J25 to the DRIVES board, J26 to the POWER board through the DRIVES board),
+    the SDA and SCL test pads, the two cable connectors (J25, seam B, flat cable to the DRIVES board; J26, seam C, flat cable to the POWER board),
     four mounting holes and three fiducials.
-    Every part, value and net is the one of pcb/board (instance names kept, so every part keeps its atopile address and designator).
+    Every part, value and net is the one of pcb/board (instance names kept, so every part keeps its atopile address and designator),
+    except the three side-brush lines MOT_S_IN1, MOT_S_IN2, MOT_S_ISNS on former spare pins PB13, PB15, PA2 (cable version).
     """
     gnd = new Electrical
     v3v3_aon = new Electrical
@@ -117,6 +118,10 @@ module App:
     n_mot_l_isns = new Electrical; n_mot_l_isns.override_net_name = "MOT_L_ISNS"; n_mot_l_isns ~ sup.mot_l_isns
     n_mot_r_isns = new Electrical; n_mot_r_isns.override_net_name = "MOT_R_ISNS"; n_mot_r_isns ~ sup.mot_r_isns
     n_mot_b_isns = new Electrical; n_mot_b_isns.override_net_name = "MOT_B_ISNS"; n_mot_b_isns ~ sup.mot_b_isns
+    # side brush (cable version): PB13, PB15, PA2 (supervisor.ato), formerly the spare nets SUP_NC_PB13, SUP_NC_PB15, SUP_NC_PA2
+    n_mot_s_in1 = new Electrical; n_mot_s_in1.override_net_name = "MOT_S_IN1"; n_mot_s_in1 ~ sup.mot_s_in1
+    n_mot_s_in2 = new Electrical; n_mot_s_in2.override_net_name = "MOT_S_IN2"; n_mot_s_in2 ~ sup.mot_s_in2
+    n_mot_s_isns = new Electrical; n_mot_s_isns.override_net_name = "MOT_S_ISNS"; n_mot_s_isns ~ sup.mot_s_isns
     n_enc_l_a = new Electrical; n_enc_l_a.override_net_name = "ENC_L_A"; n_enc_l_a ~ sup.enc_l_a; n_enc_l_a ~ mot.port_l.enc_a
     n_enc_l_b = new Electrical; n_enc_l_b.override_net_name = "ENC_L_B"; n_enc_l_b ~ sup.enc_l_b; n_enc_l_b ~ mot.port_l.enc_b
     n_enc_r_a = new Electrical; n_enc_r_a.override_net_name = "ENC_R_A"; n_enc_r_a ~ sup.enc_r_a; n_enc_r_a ~ mot.port_r.enc_a
@@ -170,13 +175,10 @@ module App:
     sup.qon_pull.override_net_name = "SUP_QON_PULL"
     sup.buzz_pz.override_net_name = "SUP_BUZZ_PZ"
     sup.led_a.override_net_name = "SUP_LED_A"
-    sup.nc_pa2.override_net_name = "SUP_NC_PA2"
-    sup.nc_pb15.override_net_name = "SUP_NC_PB15"
     sup.nc_pd0.override_net_name = "SUP_NC_PD0"
     sup.nc_pd1.override_net_name = "SUP_NC_PD1"
     sup.nc_pd2.override_net_name = "SUP_NC_PD2"
     sup.nc_pd3.override_net_name = "SUP_NC_PD3"
-    sup.nc_pb13.override_net_name = "SUP_NC_PB13"
 
     # Sensing block: I2C switch channel nets (each pulled up to +3V3_SNS inside the block), names as in pcb/board/SPEC.md
     sns.tof_sda.override_net_name = "TOF_SDA"
@@ -211,37 +213,38 @@ module App:
     sns.dis_g.override_net_name = "SNS_DIS_G"
     sns.dis_d.override_net_name = "SNS_DIS_D"
 
-    # ---- seam J25: stackthrough into the DRIVES board's socket J23 (Samtec ESQ-112-14-G-D, 2 x 12). Pinout in pcb/SPLIT.md ----
-    # Its socket on top of this board stays empty: every pin can be probed there.
-    j_dc = new ESQ_112_14_G_D
-    # Order (pcb/SPLIT.md): by where each line goes on the 2-layer DRIVES board, left to right (left motor port, left driver,
-    # brush driver, right driver, right motor port); odd pins in the front row, even pins in the rear row; the three current
-    # readings in the rear row, each with a ground pin across or beside it; 7 grounds for 17 signals.
+    # ---- seam B: flat cable to the DRIVES board (IDC box header 2 x 13, right angle, at the front edge). Pinout in pcb/SPLIT.md ----
+    # Order = wire order of the flat cable (pin k is wire k), the same at both ends: see pcb/drives/main.ato for the reasons.
+    j_dc = new Ckmtw_B_3000R26P_0110
     n_enc_l_a_cn ~ j_dc.1; n_enc_l_b_cn ~ j_dc.2
-    n_sw_fault ~ j_dc.3; v3v3_sns ~ j_dc.4
-    n_mot_l_in1 ~ j_dc.5; n_mot_l_in2 ~ j_dc.6
-    gnd ~ j_dc.7; n_mot_l_isns ~ j_dc.8
-    gnd ~ j_dc.9; gnd ~ j_dc.10
-    n_mot_b_in1 ~ j_dc.11; n_mot_b_in2 ~ j_dc.12
-    n_mot_vref_en ~ j_dc.13; n_mot_b_isns ~ j_dc.14
-    gnd ~ j_dc.15; gnd ~ j_dc.16
-    n_mot_r_in1 ~ j_dc.17; n_mot_r_in2 ~ j_dc.18
-    gnd ~ j_dc.19; n_mot_r_isns ~ j_dc.20
-    gnd ~ j_dc.21; n_enc_r_fault ~ j_dc.22
-    n_enc_r_a_cn ~ j_dc.23; n_enc_r_b_cn ~ j_dc.24
+    gnd ~ j_dc.3; n_sw_fault ~ j_dc.4
+    v3v3_sns ~ j_dc.5; n_mot_l_in1 ~ j_dc.6
+    n_mot_l_in2 ~ j_dc.7; gnd ~ j_dc.8
+    n_mot_l_isns ~ j_dc.9; n_mot_b_isns ~ j_dc.10
+    n_mot_vref_en ~ j_dc.11; n_mot_b_in1 ~ j_dc.12
+    n_mot_b_in2 ~ j_dc.13; gnd ~ j_dc.14
+    n_mot_s_in1 ~ j_dc.15; n_mot_s_in2 ~ j_dc.16
+    v3v3_aon ~ j_dc.17; n_mot_s_isns ~ j_dc.18
+    n_mot_r_isns ~ j_dc.19; gnd ~ j_dc.20
+    n_mot_r_in1 ~ j_dc.21; n_mot_r_in2 ~ j_dc.22
+    gnd ~ j_dc.23; n_enc_r_fault ~ j_dc.24
+    n_enc_r_a_cn ~ j_dc.25; n_enc_r_b_cn ~ j_dc.26
 
-    # ---- seam J26: stackthrough into the DRIVES board's J24, which passes through to the POWER board's J21 (ESQ-110-14-G-D, 2 x 10) ----
-    j_pc = new ESQ_110_14_G_D
-    v3v3_aon ~ j_pc.1; v3v3_aon ~ j_pc.2
-    gnd ~ j_pc.3; gnd ~ j_pc.4
-    v5_vis ~ j_pc.5; gnd ~ j_pc.6
-    n_vsys_sns ~ j_pc.7; gnd ~ j_pc.8
-    cc1_sns ~ j_pc.9; gnd ~ j_pc.10
-    cc2_sns ~ j_pc.11; gnd ~ j_pc.12
-    sda ~ j_pc.13; scl ~ j_pc.14
-    chg_int ~ j_pc.15; chg_stat ~ j_pc.16
-    mon_alert ~ j_pc.17; chg_ce ~ j_pc.18
-    chg_qon ~ j_pc.19; vis_en ~ j_pc.20
+    # ---- seam C: flat cable to the POWER board (IDC box header 2 x 10, right angle, at the front edge). Pinout in pcb/SPLIT.md ----
+    j_pc = new Ckmtw_B_3000R20P_0110
+    # Order = wire order of the flat cable (pin k is wire k): each I2C line between two ground wires; each supply pair beside a ground
+    # wire; the slow status and enable lines together; the three readings (VSYS_SNS, CC1_SNS, CC2_SNS) between ground wires, away from
+    # the I2C lines. 5 grounds, 2 x +3V3_AON, 2 x +5V_VIS, 11 signals.
+    gnd ~ j_pc.1; scl ~ j_pc.2
+    gnd ~ j_pc.3; sda ~ j_pc.4
+    gnd ~ j_pc.5; v3v3_aon ~ j_pc.6
+    v3v3_aon ~ j_pc.7; chg_int ~ j_pc.8
+    chg_stat ~ j_pc.9; mon_alert ~ j_pc.10
+    chg_ce ~ j_pc.11; vis_en ~ j_pc.12
+    chg_qon ~ j_pc.13; gnd ~ j_pc.14
+    n_vsys_sns ~ j_pc.15; cc1_sns ~ j_pc.16
+    cc2_sns ~ j_pc.17; gnd ~ j_pc.18
+    v5_vis ~ j_pc.19; v5_vis ~ j_pc.20
 
     # M3 mounting holes and fiducials: placed by layout_control.py
     h1 = new MountHoleM3

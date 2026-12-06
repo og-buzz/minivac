@@ -55,6 +55,8 @@ import I2C
 # pull-downs on PA10, PA3, PC11, PD0, PA7, PA5, PA4, PB15, PB13, PB12, open-drain with pull-up on PB6, PB7, PB10, PB11 and USB pins PA11, PA12.
 # THEREFORE no motor input, fan throttle, power-switch or charger-enable line is on any of those pins (pin table in the report): in reset, blank or
 # programmed-but-not-yet-running the pins that carry them are high-impedance analogue inputs (DS Table 11 note: "Upon reset, all I/Os are set as analog inputs").
+# One exception, on purpose: the side-brush inputs (cable version) are on PB13 and PB15, which the bootloader makes inputs with a PULL-DOWN only:
+# that holds them low, the same safe state as their 100 k pull-downs (bridge off). No output or pull-up of the bootloader reaches a motor input.
 # Reset state of the debug pins (DS Table 12 note 6): PA13 SWDIO pull-up, PA14 SWCLK pull-down, both internal. R_SWCLK adds 100 k to GND on SWCLK so
 # that BOOT0 reads low even if the option bits are ever changed to take the pin (nBOOT_SEL = 0); a debugger drives the pin and overrides it.
 # Option bytes to program at manufacture (RM 3.7.8): BOR_EN = 1 with BORF_LEV = 11 (falling 2.8 V) and BORR_LEV = 11 (rising 2.9 V), IWDG_SW = 0 (hardware
@@ -95,7 +97,7 @@ import I2C
 # (AN2606 Rev 71 Table 112: PA10 RX and PA9 TX, alternate push-pull with pull-up, 8 bits, even parity, 1 stop bit), so the same pads reflash a blank part or a
 # part that jumped to the bootloader, without SWD. PA9 and PA10 are the "UCPD1_DBCC1 / DBCC2" dead-battery pins (DS Table 12, FT_fds): the datasheet's note 4 says
 # a pull-down may appear at reset on PA8 and PB15 (the UCPD CC pins) depending on the level on PA9 / PA10, and RM0444 7.3.16 says to strobe the SYSCFG strobe bits to
-# remove it. PB15 is spare here (nothing connected), so that pull-down touches nothing there; on PA8 (MOT_VREF_EN since 2026-12-05) it only holds the motor
+# remove it. PB15 carries MOT_S_IN2 since the cable version: that pull-down holds the side-brush bridge input low (coast, safe); on PA8 (MOT_VREF_EN since 2026-12-05) it only holds the motor
 # reference divider low, which is the safe state (VREF = 0 V, no motor current); PA9 / PA10 themselves have no pull-down (they are inputs of
 # the dead-battery logic); the only cost is the higher leakage of FT_d pins (Table 55: 4.5 uA max against 70 nA on the other pins), irrelevant on a serial line.
 # Firmware: strobe UCPD1_STROBE (SYSCFG_CFGR1 bit 9) early, as RM0444 asks, before driving PA8 (MOT_VREF_EN) high. PD6 (an old USART2 pin) carries ENC_R_FAULT since 2026-12-05; PD5 (the other) carries MUX_RST since layout stage 6.
@@ -154,6 +156,9 @@ module Supervisor:
     mot_l_isns = new Electrical
     mot_r_isns = new Electrical
     mot_b_isns = new Electrical
+    mot_s_in1 = new Electrical          # PB13, side brush (cable version)
+    mot_s_in2 = new Electrical          # PB15
+    mot_s_isns = new Electrical         # PA2, ADC_IN2
     enc_l_a = new Electrical
     enc_l_b = new Electrical
     enc_r_a = new Electrical
@@ -196,9 +201,6 @@ module Supervisor:
     led_a = new Electrical              # between R_LED and the LED anode
 
     # spare pins, each alone on a node (DS 5.3.14: floating inputs should be analog or driven; reset state is analog input, firmware keeps it)
-    nc_pa2 = new Electrical
-    nc_pb13 = new Electrical
-    nc_pb15 = new Electrical
     nc_pd0 = new Electrical
     nc_pd1 = new Electrical
     nc_pd2 = new Electrical
@@ -331,14 +333,26 @@ module Supervisor:
     u1.PA10 ~ dbg_rx                # pin 42, USART1_RX AF1
     # battery voltage
     u1.PA6 ~ vsys_sns               # pin 23, ADC_IN6, FT_ea
+    # side brush (cable version, pcb/SPLIT.md): three of the former spare pins. Pin data from the pin table of REVIEW-control.md
+    #   (pin, structure, ADC input, ROM-bootloader use per AN2606 Rev 71 Table 112):
+    # PA2, pin 19, FT_a, ADC_IN2: reading of the side-brush bridge (4.41 V per ampere, 10 kohm / 10 nF on the DRIVES board).
+    #   The bootloader drives PA2 (USART2_TX, push-pull, idle high): 3.3 V into the filter's 10 k and the 2.94 k RIPROPI gives 0.26 mA and
+    #   0.75 V on the IPROPI pin (abs. max 5.75 V), only while the bridge is off (both inputs held low, below): harmless.
+    # PB13, pin 33, FT_fs: GPIO out, bridge input IN1. Bootloader: SPI2_SCK input with pull-down: low, as the 100 k on the DRIVES board.
+    # PB15, pin 35, FT_fcs: GPIO out, bridge input IN2. Bootloader: SPI2_MOSI input with pull-down; UCPD dead-battery pull-down possible
+    #   at reset (DS Table 12 note 4, see DEBUG above): low. With both inputs low the DRV8231A coasts and sleeps (DS Table 7-2).
+    # No free timer channel reaches these pins: TIM3 (wheels), TIM15 (brush roll), TIM1/TIM2 (encoders), TIM16 (fan), TIM17 (fan
+    #   telemetry) and TIM14 (sounder) are taken. FIRMWARE options (pcb/SPLIT.md): on/off with the bridge's 0.30 A limit; software PWM
+    #   from a basic timer (TIM6/TIM7) by DMA to the port's BSRR; or PB15 as TIM15_CH2 (AF5, DS13560 port B alternate-function table,
+    #   read for this change; re-check before use), which repeats the brush roll's IN2 waveform. Unfitted side brush: leave the pins low.
+    u1.PA2 ~ mot_s_isns
+    u1.PB13 ~ mot_s_in1
+    u1.PB15 ~ mot_s_in2
     # spare
-    u1.PA2 ~ nc_pa2
-    u1.PB15 ~ nc_pb15
     u1.PD0 ~ nc_pd0
     u1.PD1 ~ nc_pd1
     u1.PD2 ~ nc_pd2
     u1.PD3 ~ nc_pd3
-    u1.PB13 ~ nc_pb13
 
     # ---------------------------------------------------------------- CHG_QON circuit
     q_qon = new Alpha___Omega_Semicon_AO3400A_package   # AO3400A, C20917, SOT-23 (stock KiCad footprint), 30 V, IDSS 1 uA max at 30 V, VGS(th) 0.65..1.45 V

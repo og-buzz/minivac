@@ -112,4 +112,11 @@
 		(options "")
 		(descr "atopile: part lib: YAGEO_CC0603KRX7R9BB104")
 	)
+	(lib
+		(name "UNI_ROYAL_0603WAF2941T5E")
+		(type "KiCad")
+		(uri "${KIPRJMOD}/../../parts/UNI_ROYAL_0603WAF2941T5E")
+		(options "")
+		(descr "atopile: part lib: UNI_ROYAL_0603WAF2941T5E")
+	)
 )
