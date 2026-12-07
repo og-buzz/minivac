@@ -15,7 +15,7 @@ there is no copper yet. `board/`, `pack/` and `camera/` are unchanged. Nothing w
 | Board | Size (mm) | Copper layers | Parts on | Footprints (from the old board + added) | Fill of the top side |
 |---|---|---|---|---|---|
 | POWER | 76 x 46 (was 100 x 50) | 4 (In1 GND, In2 VSYS) | top only | 96 + 9 = 105 | 62 % of the board, 70 % of the usable area |
-| DRIVES | 71 x 44 (was 100 x 50) | 2 (B.Cu GND) | top only | 49 + 20 = 69 | 60 % / 69 % |
+| DRIVES | 71 x 44 (was 100 x 50) | 4 (In1 GND, In2 VMOT; 2 until 2026-12-06) | top only | 49 + 20 = 69 | 60 % / 69 % |
 | CONTROL | 87 x 50 (was 100 x 50) | 4 (In1 GND, In2 +3V3_AON) | top only | 123 + 9 = 132 | 64 % / 71 % |
 
 The outlines were 100 x 50 mm only because that is PCBWay's smallest board for assembly without a panel; since 2026-12-06 the
@@ -226,7 +226,7 @@ sizes tried, with the placement checks' verdict and the fill of the usable area:
 | Board | Tried | Chosen | Why this size |
 |---|---|---|---|
 | POWER | 72 x 45 (an earlier table): 8 test pads find no room; 74 x 46: places, 72 %; 76 x 44: 2 test pads no room, J2 in a hole's keep-out; 80 x 46: 66 % | 76 x 46, 70 %, 3496 mm2 (70 % of the old area) | The front edge holds J20 and J21 side by side, the left end the XT30 and the thermistor lead, the right end USB-C; 74 x 46 places too, but the charger's power stage and the motor, fan and pack paths want copper area on the top layer that the routing-demand figure does not count |
-| DRIVES | 70 x 40 to 70 x 44 (an earlier table, bulk capacitors beside the drivers): one or two bulk capacitors find no room; 71 x 42: places, 73 %, routing demand 95th percentile 0.37; 71 x 46: 66 % | 71 x 44, 69 %, 3124 mm2 (62 %) | Width: J22 and J23 side by side between the front holes' keep-outs (8.1 .. 61.6 mm) and the drive-motor leads at the ends; one signal layer, so the routing demand decides the height |
+| DRIVES | 70 x 40 to 70 x 44 (an earlier table, bulk capacitors beside the drivers): one or two bulk capacitors find no room; 71 x 42: places, 73 %, routing demand 95th percentile 0.37; 71 x 46: 66 % | 71 x 44, 69 %, 3124 mm2 (62 %) | Width: J22 and J23 side by side between the front holes' keep-outs (8.1 .. 61.6 mm) and the drive-motor leads at the ends; one signal layer at the time (2 layers until 2026-12-06), so the routing demand decided the height |
 | CONTROL | 87 x 47: 13 parts no room; 87 x 48: the two I2C test pads no room | 87 x 50, 71 %, 4350 mm2 (87 %) | Width: J25 (41.7 mm of courtyard) and J26 (28.4 mm) side by side between the front holes' keep-outs need 86.5 mm; the height is what the 125 parts then need |
 
 A rectangle suits all three: every board has cable headers along its front edge and leads at the ends and the rear, and the
@@ -269,8 +269,9 @@ sensor leads (open question 1).
 - POWER: 4 layers, 1.6 mm (PCBWay's default 4-layer stackup was not read; `PCBWAY.md` has only their 6-layer table), In1
   solid GND, In2 VSYS plane (the zones are drawn; not filled). All parts on top. J1 (USB-C) has its front face on the right
   edge (courtyard 0.5 mm past it, shell pads 1.9 mm from the edge), so that a USB plug can reach it.
-- DRIVES: 2 layers, B.Cu a ground plane, all parts on top. Routed on 2026-12-06 (`drives/README.md`): every connection, no
-  DRC error, 35 jumps under the ground plane (152 mm in all), the plane one piece over 80 % of the board.
+- DRIVES: 4 layers since 2026-12-06, In1 solid GND with no track, In2 VMOT plane, all parts on top. Routed on 2026-12-06
+  (`drives/README.md`): every connection, no DRC error, In1 one piece over 84 % of the board, In2 one piece over 81 %. The
+  2-layer version before it (B.Cu a ground plane) routed with 35 jumps under the plane (152 mm in all).
 - CONTROL: 4 layers, In1 GND, In2 +3V3_AON plane, all parts on top.
 - Every board: four M3 holes with a copper keep-out of 3.5 mm radius (rule areas on every copper layer) and no part within
   4.0 mm of a hole centre (the holes are unplated); three fiducials (1 mm copper, 2 mm mask opening) on the top side, the dot's
@@ -361,9 +362,9 @@ From the layout scripts' checks (run them to reproduce) and `control/escape_tria
 | Parts placed, overlaps | 98 + holes, fiducials; 0 | 62; 0 | 125; 0 |
 | Outline | 76 x 46 mm | 71 x 44 mm | 87 x 50 mm |
 | Fill of the top side (courtyards) | 2150 mm2: 62 % of the board, 70 % of the usable area | 1889 mm2: 60 % / 69 % | 2785 mm2: 64 % / 71 % |
-| Ratsnest (planes left out) | GND, VSYS out: 123 connections, 1240 mm | GND out: 97 connections, 853 mm | GND, +3V3_AON out: 218 connections, 2640 mm |
-| Straight-line crossings (different nets) | 210 (165 pairs of nets) | 140; 120 without the VMOT pour (101 pairs of nets) | 774 (685 pairs of nets) |
-| Routing demand (RUDY) against the signal layers | peak 0.39, 95th percentile 0.19 (2 layers) | peak 0.54, 95th percentile 0.35 (1 layer) | peak 0.49 at the supervisor's front left corner, 95th percentile 0.32 (2 layers) |
+| Ratsnest (planes left out) | GND, VSYS out: 123 connections, 1240 mm | GND, VMOT out: 80 connections, 808 mm (2 layers, GND out: 97, 853 mm) | GND, +3V3_AON out: 218 connections, 2640 mm |
+| Straight-line crossings (different nets) | 210 (165 pairs of nets) | 131 (104 pairs of nets); 2 layers: 120 without the VMOT pour (101) | 774 (685 pairs of nets) |
+| Routing demand (RUDY) against the signal layers | peak 0.39, 95th percentile 0.19 (2 layers) | peak 0.22, 95th percentile 0.17 (2 layers; 1 layer before 2026-12-06: 0.54 / 0.35) | peak 0.49 at the supervisor's front left corner, 95th percentile 0.32 (2 layers) |
 | DRC, all but unconnected items | 5: silk of J1 at the edge (2), silk of J2 over its own pads (2), J1's footprint differs from its library copy (1) | 8: silk of J5 clipped by solder mask (4), silk of C41 over J23's silk (4) | 5: silk of J17 over its pads (2), J25's pin-1 silk clipped by its own mask opening (2), J16's library copy (1) |
 
 All DRC items left are silkscreen warnings and library-copy notes, as before; the silk is tidied at the routing stage. Each
@@ -375,7 +376,7 @@ The compact outlines (section 4) raised the fill to about 70 % of the usable are
 100 x 50 mm (POWER / DRIVES / CONTROL). The routing demand stayed close to the 100 x 50 mm figures: POWER peak 0.39 and 95th
 percentile 0.19 (was 0.44 / 0.14), DRIVES 0.54 / 0.35 (0.55 / 0.28), CONTROL 0.49 / 0.32 (0.46 / 0.31); the 2.00 mm header made
 seam C's courtyard 290 mm2 smaller on POWER and CONTROL. Every part found a place with its clearances and the fan-out rings of
-U12 and U10 are clear. DRIVES' one signal layer is now the tightest by the 95th percentile (0.35); CONTROL remains the board with
+U12 and U10 are clear. DRIVES' one signal layer was then the tightest by the 95th percentile (0.35; 0.17 on its two signal layers since 2026-12-06); CONTROL remains the board with
 the most connections. For comparison: the stacked version gave POWER 0.33 / 0.16, DRIVES 0.51 / 0.24, CONTROL 0.54 / 0.31
 (peak / 95th percentile); the routed single board gives a peak of 0.52 against two layers.
 
@@ -397,13 +398,12 @@ stacked version:
 - POWER: holds on 76 x 46 mm, 4 layers, one side; routing demand low. The 4 layers are for the solid ground under the
   charger's switch nodes (C3) and the VSYS plane, not for routing room. The tight points are the charger's power stage (C1..C5)
   and its single ground pin; both are placement-compatible.
-- DRIVES: 71 x 44 mm, 2 layers and one side are credible: 69 % fill with the side brush, routing demand on the one signal
-  layer at a peak of 0.54 and a 95th percentile of 0.35, no fine-pitch part (no fan-out vias), the drivers' outputs short and on
-  top, VMOT a top pour, the bottom a whole ground plane. Open: the number of short jumps under the ground plane; above about
-  15 to 20, DRIVES goes to 4 layers (or 2 mm taller: 71 x 46 gives a 95th percentile of 0.34). Routed on 2026-12-06 with
-  Freerouting on the placement as it stands: 35 jumps, 152 mm in all, VMOT as 1.0 mm tracks rather than a pour; the plane
-  stays one piece (80 % of the board). That is above the guide; the choice (accept, move parts, 4 layers or 71 x 46) is
-  open (`drives/README.md`).
+- DRIVES: 71 x 44 mm, 4 layers and one side: 69 % fill with the side brush, no fine-pitch part (no fan-out vias). On 2 layers
+  (the bottom a whole ground plane, one signal layer at a routing demand of 0.54 peak and 0.35 at the 95th percentile) it routed
+  on 2026-12-06 with 35 jumps under the plane, 152 mm in all, above the guide of 15 to 20; so it went to 4 layers the same day,
+  on the same placement: In1 solid ground with no track, In2 the VMOT plane, signals on F.Cu and B.Cu (routing demand 0.22 /
+  0.17), the motor outputs all on top. Routed with Freerouting: every connection, no DRC error, In1 one piece over 84 % of the
+  board (`drives/README.md`).
 - CONTROL: 87 x 50 mm, 4 layers and one side hold for placement (71 % of the usable area, no overlap, the supervisor's and
   gyro's fan-out rooms kept). 4 layers because the LQFP-64 and the gyro escape to vias on every pin in the worst case, the
   218 connections need two signal layers (peak 0.49 against two), and the bus and sensor lines want a solid ground under them.
