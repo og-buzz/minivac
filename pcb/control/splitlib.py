@@ -473,13 +473,19 @@ class Layout:
         ns = pro.setdefault("net_settings", {})
         template = dict(ns.get("classes", [{}])[0]) if ns.get("classes") else {}
         classes = []
-        for i, (name, clr, tw, vd, vdr) in enumerate(NETCLASSES):
+        # a routed board names its own classes and the nets of each (board table "netclasses": name, clearance, width, via
+        # diameter, via drill, [net names]); the others keep the placement stage's two classes
+        table = self.cfg.get("netclasses") or [c + ([],) for c in NETCLASSES]
+        for i, (name, clr, tw, vd, vdr, _nets) in enumerate(table):
             c = dict(template)
             c.update({"name": name, "clearance": clr, "track_width": tw, "via_diameter": vd, "via_drill": vdr,
                       "priority": 2147483647 if name == "Default" else i})
             classes.append(c)
         ns["classes"] = classes
-        ns["netclass_patterns"] = [{"netclass": "Power", "pattern": n} for n in self.cfg.get("power_nets", [])]
+        if self.cfg.get("netclasses"):
+            ns["netclass_patterns"] = [{"netclass": name, "pattern": n} for name, *_r, nets in table for n in nets]
+        else:
+            ns["netclass_patterns"] = [{"netclass": "Power", "pattern": n} for n in self.cfg.get("power_nets", [])]
         with open(self.pro_file, "w") as f:
             json.dump(pro, f, indent=2)
             f.write("\n")
@@ -675,12 +681,18 @@ class Layout:
         kinds = collections.Counter((v.get("severity"), v.get("type")) for v in rep.get("violations", []))
         return kinds, len(rep.get("unconnected_items", [])), rep
 
-    def pictures(self, name):
+    def pictures(self, name, routed=False):
+        """The placement picture name.png (courtyards, references, the ratsnest as lines); for a routed board instead the top
+        tracks, vias and pads with the references (name.png) and the bottom's (name_bottom.png, seen from the top), the zones
+        left out."""
         tmp = os.path.join(self.here, "build")
         os.makedirs(tmp, exist_ok=True)
         # a copy with the ratsnest drawn as lines on User.Drawings (kicad-cli does not draw the ratsnest)
         b = pcbnew.LoadBoard(self.saved)
-        for (net, (x1, y1), (x2, y2)) in self.rs["edges"]:
+        if routed:
+            for z in b.Zones():      # tracks and vias only: the ground pours would hide them
+                z.UnFill()
+        for (net, (x1, y1), (x2, y2)) in ([] if routed else self.rs["edges"]):
             s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_SEGMENT)
             s.SetStart(pt(x1, y1))
             s.SetEnd(pt(x2, y2))
@@ -698,9 +710,19 @@ class Layout:
         scratch = os.path.join(tmp, "picture.kicad_pcb")
         b.Save(scratch)
         svg = os.path.join(tmp, name + ".svg")
-        run(["kicad-cli", "pcb", "export", "svg", "--layers", "Edge.Cuts,F.Cu,F.Courtyard,F.Fab,User.Drawings", "--mode-single",
+        layers = "Edge.Cuts,F.Cu,F.Fab" if routed else "Edge.Cuts,F.Cu,F.Courtyard,F.Fab,User.Drawings"
+        run(["kicad-cli", "pcb", "export", "svg", "--layers", layers, "--mode-single",
              "--page-size-mode", "2", "--exclude-drawing-sheet", "-o", svg, scratch])
         run(["inkscape", svg, "-o", os.path.join(self.here, name + ".png"), "-w", str(int(round(20 * self.W))), "-b", "white"])
+        os.remove(svg)
+        if routed:
+            svg = os.path.join(tmp, name + "_bottom.svg")
+            run(["kicad-cli", "pcb", "export", "svg", "--layers", "Edge.Cuts,B.Cu", "--mode-single",
+                 "--page-size-mode", "2", "--exclude-drawing-sheet", "-o", svg, scratch])
+            run(["inkscape", svg, "-o", os.path.join(self.here, name + "_bottom.png"), "-w", str(int(round(20 * self.W))),
+                 "-b", "white"])
+            os.remove(svg)
+        os.remove(scratch)
         return os.path.join(self.here, name + ".png")
 
 
@@ -811,34 +833,69 @@ def rudy(edges, signal_layers, W, H, cell=2.5):
 
 def run_board(make_cfg, size, picture):
     """Command line of the three layout scripts:
-        python3 layout_<board>.py                 place, write the board and its rules, check, DRC, picture
+        python3 layout_<board>.py                 place, write the board and its rules, (routed boards: draw the copper,
+                                                  splitroute.py), check, DRC, picture
         python3 layout_<board>.py --no-pictures
         python3 layout_<board>.py --trial [--size WxH]    place and check only; the board file is not touched (a copy goes to
                                                           build/trial.kicad_pcb, the picture to build/<picture>_trial.png)
-    Exit status 1 if a placement check fails."""
+        python3 layout_<board>.py autoroute DIR [PASSES] [--reuse]
+                                                  (routed boards) Freerouting on a copy in DIR -> layout_routed.json; then run
+                                                  the script without arguments to draw it; --reuse reads DIR's session again
+        python3 layout_<board>.py adopt           (routed boards) store the copper of the board file (hand routing in KiCad)
+    Exit status 1 if a placement check fails, or (routed boards) if the DRC shows an error or an unconnected item."""
     args = sys.argv[1:]
     if "--size" in args:
         size = tuple(float(v) for v in args[args.index("--size") + 1].lower().split("x"))
     trial = "--trial" in args
     cfg = make_cfg(*size)
     cfg["trial"] = trial
+    routed = bool(cfg.get("route")) and not trial
+    if args and args[0] in ("autoroute", "adopt"):
+        import splitroute
+        if not cfg.get("route"):
+            sys.exit(f"{cfg['name']} has no routing tables")
+        if args[0] == "autoroute":
+            if len(args) < 2:
+                sys.exit("autoroute needs a scratch folder outside the repository: autoroute DIR")
+            nums = [a for a in args[2:] if a.isdigit()]
+            splitroute.autoroute(cfg, args[1], passes=int(nums[0]) if nums else None, reuse="--reuse" in args)
+        else:
+            def placed():
+                lay0 = Layout(make_cfg(*size))
+                lay0.place_all()
+                return lay0
+            splitroute.adopt(cfg, placed)
+        return None
     lay = Layout(cfg)
     lay.place_all()
     lay.apply(save=not trial)
     stats, _ = lay.check()
+    drc_bad = 0
+    if routed:
+        import splitroute
+        stats["copper"] = splitroute.run(lay, cfg)
     if not trial:
         kinds, unconnected, _ = lay.run_drc()
         other = {k: v for k, v in kinds.items() if k[1] not in ("unconnected_items",)}
-        print(f"DRC: {sum(other.values())} violations other than unconnected items: "
-              + (", ".join(f"{t} {n}" for (sev, t), n in sorted(other.items())) or "none") + f"; {unconnected} unconnected (nothing routed)")
+        errors = {k: v for k, v in other.items() if k[0] == "error"}
+        warnings = {k: v for k, v in other.items() if k[0] != "error"}
+        if routed:
+            print(f"DRC: {unconnected} unconnected items, {sum(errors.values())} errors"
+                  + (" (" + ", ".join(f"{t} {n}" for (sev, t), n in sorted(errors.items())) + ")" if errors else "")
+                  + f", {sum(warnings.values())} warnings"
+                  + (" (" + ", ".join(f"{t} {n}" for (sev, t), n in sorted(warnings.items())) + ")" if warnings else ""))
+            drc_bad = unconnected + sum(errors.values())
+        else:
+            print(f"DRC: {sum(other.values())} violations other than unconnected items: "
+                  + (", ".join(f"{t} {n}" for (sev, t), n in sorted(other.items())) or "none") + f"; {unconnected} unconnected (nothing routed)")
     if "--no-pictures" not in args:
         name = picture + ("_trial" if trial else "")
-        png = lay.pictures(name)
+        png = lay.pictures(name, routed=routed)
         if trial:
             os.replace(png, os.path.join(lay.here, "build", name + ".png"))
             png = os.path.join(lay.here, "build", name + ".png")
         print("picture:", os.path.relpath(png, lay.here))
     print(f"placement checks: {stats['problems']} problems")
-    if stats["problems"]:
+    if stats["problems"] or drc_bad:
         sys.exit(1)
     return lay
