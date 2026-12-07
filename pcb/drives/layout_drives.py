@@ -29,6 +29,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "control"))
 import splitlib as S  # noqa: E402
+import splitroute as R  # noqa: E402
 
 SIZE = (71.0, 44.0)                      # outline W x H (mm); panelised by PCBWay (pcb/SPLIT.md, section 4)
 
@@ -81,6 +82,83 @@ def make_cfg(W, H):
             "mot.port_l.cin_sw": "mot.port_l.u_sw", "mot.port_r.cin_sw": "mot.port_r.u_sw",
             "mot.rvr_t": "mot.ch_b.u", "mot.rvr_b": "mot.ch_b.u",
         },
+        "netclasses": NETCLASSES,
+        "route": route_table(),
+    }
+
+
+# ---------------------------------------------------------------------------------------------------------------- routing
+# Net classes (name, clearance, track width, via diameter, via drill, nets). 1 oz outer copper (PCBWay standard); temperature
+# rises by IPC-2221 (outer layer), for the narrowest track of the class:
+#   VMOT   1.0 mm: 2.3 A worst in all (three bridges at their 0.65 A limit and the side brush at 0.33 A, SPLIT.md seam A) ->
+#          about 9 C; 5 A (the rating of the fuse on POWER; reached only if a driver fails, as each bridge limits its own
+#          current) would give about 53 C, for the time the fuse takes to open.
+#          Via 1.0 / 0.5 mm: a jump of VMOT under other lines carries up to 1.6 A (three bridges); a 0.5 mm barrel plated
+#          about 25 um (61 mil2) takes 1.3 A for 10 C by IPC-2221's inner-layer constant, 2.6 A by the outer one (a 1.6 mm
+#          barrel between two copper areas cools better than a track; the plating thickness is PCBWay's usual, not read).
+#   Motor  0.6 mm: one bridge at its limit, 0.65 A (0.52..0.65 A over tolerances, motor_drive.ato; side brush 0.33 A) ->
+#          about 1 C. A start or stall is held at that limit by the driver's current regulation.
+#   Ground 0.4 mm: the router's ties from ground pads to the plane (the drivers' ground leaves by the necks drawn below).
+#   Rail   0.3 mm: +3V3_AON 0.2 A when both encoder switches sit at their 100 mA limit (22 mA in use), the switched encoder
+#          supplies 0.1 A each -> under 1 C.
+#   Default 0.2 mm: signals and readings, milliamps.
+# Clearance 0.2 mm on the power classes (PCBWay's minimum is 0.152 mm, used for the signals).
+MOTOR_NETS = [f"MOT_{c}_{ab}" for c in "LBSR" for ab in "AB"]
+NETCLASSES = [
+    ("Default", 0.152, 0.2, 0.6, 0.3, []),
+    ("VMOT", 0.2, 1.0, 1.0, 0.5, ["VMOT"]),
+    ("Motor", 0.2, 0.6, 0.8, 0.4, MOTOR_NETS),
+    ("Ground", 0.152, 0.4, 0.6, 0.3, ["GND"]),
+    ("Rail", 0.152, 0.3, 0.6, 0.3, ["+3V3_AON", "+3V3_ENC_L", "+3V3_ENC_R", "ENC_L_SW", "ENC_R_SW"]),
+]
+DRIVERS = {"mot.ch_l.u": 90, "mot.ch_b.u": 180, "mot.ch_s.u": 180, "mot.ch_r.u": 270}
+
+
+def driver_ground(u, rot):
+    """The ground of one DRV8231A, drawn by script: pin 7 (GND) to the thermal pad (pin 9) on top, and a 1.0 mm neck from the
+    thermal pad out through both package ends (between the pin rows) to two vias at each end, outside the pins. No via in a pad:
+    PCBWay's rule keeps via copper 0.152 mm from every pad (PCBWAY.md). Footprint-local offsets from the thermal pad's centre,
+    turned with the part (the pins at local y = -2.7 (5..8) and +2.7 (1..4), the ends at local x = +/-3.0)."""
+    def at(lx, ly):
+        dx, dy = S.rot_pt(lx, ly, rot)
+        return R.P(u, "9", round(dx, 4), round(dy, 4))
+    tracks = [("GND", "F.Cu", 0.6, [R.P(u, "7"), at(-0.635, 0.0)]),
+              ("GND", "F.Cu", 1.0, [at(-3.0, 0.0), at(-0.635, 0.0), at(0.0, 0.0), at(3.0, 0.0)])]
+    vias = []
+    for e in (-3.0, 3.0):
+        tracks.append(("GND", "F.Cu", 0.6, [at(e, -0.6), at(e, 0.0), at(e, 0.6)]))
+        vias += [("GND", at(e, -0.6), 0.6, 0.3), ("GND", at(e, 0.6), 0.6, 0.3)]
+    return tracks, vias
+
+
+def route_table():
+    """The copper of DRIVES (../control/splitroute.py): the drivers' ground drawn here, everything else from the stored routes
+    (layout_routed.json, Freerouting with the costs below), then a top ground pour and stitching vias."""
+    tracks, vias = [], []
+    for u, rot in DRIVERS.items():
+        t, v = driver_ground(u, rot)
+        tracks += t
+        vias += v
+    return {
+        "routed_file": os.path.join(HERE, "layout_routed.json"),
+        "gnd": "GND",
+        "plane_layer": "B.Cu",
+        "tracks": tracks,
+        "vias": vias,
+        "pours": [],
+        "gnd_pour_layers": ["F.Cu"],          # the top's free room joined to ground (the bottom is splitlib's plane)
+        "stitch": {"pitch": 2.5, "dia": 0.6, "drill": 0.3, "margin": 0.1},
+        "class_via_nets": ["VMOT"],          # stored vias of these nets take their class's via whatever the router drew
+        # B.Cu costs 20 times the top per mm: signals stay on top and pass under other copper in short jumps only
+        # (tried on 2026-12-06: B.Cu 10 / via 150 gave 32 jumps but 353 mm of them; 20 / 80 with the optimizer 36 and 210 mm;
+        # VMOT held to the top left 4 connections unrouted; 20 / 40 without the optimizer 45 and 174 mm)
+        "router": {"layer_cost": {"F.Cu": 1.0, "B.Cu": 20.0}, "via_cost": 40, "plane_via_cost": 5, "ripup_cost": 100,
+                   "passes": 40, "optimizer": True},
+        # design currents for the copper report: (net, A, why)
+        "currents": [("VMOT", 2.3, "all bridges at their limit"), ("VMOT", 5.0, "fuse rating, fault only")]
+        + [(n, 0.65, "bridge limit") for n in MOTOR_NETS if not n.startswith("MOT_S")]
+        + [(n, 0.33, "side-brush limit") for n in MOTOR_NETS if n.startswith("MOT_S")]
+        + [("+3V3_AON", 0.2, "both encoder switches at their limit")],
     }
 
 

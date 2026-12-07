@@ -269,8 +269,8 @@ sensor leads (open question 1).
 - POWER: 4 layers, 1.6 mm (PCBWay's default 4-layer stackup was not read; `PCBWAY.md` has only their 6-layer table), In1
   solid GND, In2 VSYS plane (the zones are drawn; not filled). All parts on top. J1 (USB-C) has its front face on the right
   edge (courtyard 0.5 mm past it, shell pads 1.9 mm from the edge), so that a USB plug can reach it.
-- DRIVES: 2 layers, B.Cu a ground plane, all parts on top. The open point is how many short jumps under the ground plane
-  the routing needs.
+- DRIVES: 2 layers, B.Cu a ground plane, all parts on top. Routed on 2026-12-06 (`drives/README.md`): every connection, no
+  DRC error, 35 jumps under the ground plane (152 mm in all), the plane one piece over 80 % of the board.
 - CONTROL: 4 layers, In1 GND, In2 +3V3_AON plane, all parts on top.
 - Every board: four M3 holes with a copper keep-out of 3.5 mm radius (rule areas on every copper layer) and no part within
   4.0 mm of a hole centre (the holes are unplated); three fiducials (1 mm copper, 2 mm mask opening) on the top side, the dot's
@@ -400,7 +400,10 @@ stacked version:
 - DRIVES: 71 x 44 mm, 2 layers and one side are credible: 69 % fill with the side brush, routing demand on the one signal
   layer at a peak of 0.54 and a 95th percentile of 0.35, no fine-pitch part (no fan-out vias), the drivers' outputs short and on
   top, VMOT a top pour, the bottom a whole ground plane. Open: the number of short jumps under the ground plane; above about
-  15 to 20, DRIVES goes to 4 layers (or 2 mm taller: 71 x 46 gives a 95th percentile of 0.34).
+  15 to 20, DRIVES goes to 4 layers (or 2 mm taller: 71 x 46 gives a 95th percentile of 0.34). Routed on 2026-12-06 with
+  Freerouting on the placement as it stands: 35 jumps, 152 mm in all, VMOT as 1.0 mm tracks rather than a pour; the plane
+  stays one piece (80 % of the board). That is above the guide; the choice (accept, move parts, 4 layers or 71 x 46) is
+  open (`drives/README.md`).
 - CONTROL: 87 x 50 mm, 4 layers and one side hold for placement (71 % of the usable area, no overlap, the supervisor's and
   gyro's fan-out rooms kept). 4 layers because the LQFP-64 and the gyro escape to vias on every pin in the worst case, the
   218 connections need two signal layers (peak 0.49 against two), and the bus and sensor lines want a solid ground under them.
