@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
-"""Placement of the CONTROL board (three-board split, cable version, pcb/SPLIT.md). Script-owned, like pcb/camera/layout_camera.py.
+"""Placement and copper of the CONTROL board (three-board split, cable version, pcb/SPLIT.md). Script-owned, like
+pcb/camera/layout_camera.py.
 
     ato build                      # (offline, see pcb/board/NOTES.md) adds and names the footprints
-    python3 layout_control.py      # outline, holes, fiducials, every part placed, rules, checks, DRC, picture layout_control.png
+    python3 layout_control.py      # outline, holes, fiducials, every part placed, rules, all copper (tables, stored routes,
+                                   # pours, stitching), checks, DRC, plane and decoupling report, pictures
     python3 layout_control.py --no-pictures
+    python3 layout_control.py autoroute DIR    # Freerouting on a copy in DIR (outside the repository) -> layout_routed.json
+    python3 layout_control.py adopt            # after hand routing in KiCad: the board file's copper -> layout_routed.json
+    python3 layout_control.py planes           # the plane and decoupling report of the board file as it stands
     python3 layout_control.py --trial --size 80x48   # a trial outline: writes build/trial.kicad_pcb, leaves the board file alone
 
-The engine is shared by the three boards: splitlib.py (this folder). Board-local coordinates in mm, x to the right, y from the FRONT
-edge (0) to the REAR edge (H); all parts on the top side; 4 copper layers (In1 GND plane, In2 +3V3_AON plane).
+The engines are shared by the three boards: splitlib.py (placement, checks) and splitroute.py (copper), both in this folder.
+Board-local coordinates in mm, x to the right, y from the FRONT edge (0) to the REAR edge (H); all parts on the top side.
+4 copper layers: F.Cu parts and signals, In1.Cu solid ground (no track), In2.Cu the +3V3_AON plane (no signal), B.Cu signals;
+both outer layers carry a ground pour over their free room, joined by stitching vias.
 
 Placement intent:
   - the two flat-cable headers (right angle) along the FRONT edge, mating faces 1.0 mm inside it: J25 (seam B, to DRIVES) on the
@@ -21,12 +28,15 @@ Placement intent:
   - the sounder at the right end in front of the camera lead, the gyro left of the supervisor.
 Where the sensor leads attach depends on the body revision (pcb/SPLIT.md); the connector places are the assumption made here.
 """
+import collections
+import math
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import splitlib as S  # noqa: E402
+import splitroute as R  # noqa: E402
 
 SIZE = (87.0, 50.0)                      # outline W x H (mm); panelised by PCBWay (pcb/SPLIT.md, section 4)
 
@@ -81,11 +91,318 @@ def make_cfg(W, H):
             "sns.c_esd7": "sns.u7", "sns.c_esd8": "sns.u8", "sns.c_esd9": "sns.u9", "sns.tp_sns": "sns.u1", "vf.cbuf": "vf.u_tlm",
             "sns.u3": "sup.u1", "vf.cesd": "vf.u_esd",
         },
+        "netclasses": NETCLASSES,
+        "route": route_table(),
     }
 
 
+# ---------------------------------------------------------------------------------------------------------------- routing
+# Net classes (name, clearance, track width, via diameter, via drill, nets). 1 oz outer copper (PCBWay standard); temperature
+# rises by IPC-2221, outer layer, for the class width; currents from pcb/SPLIT.md (seam C table) unless marked:
+#   Vis5    0.5 mm, clearance 0.2: +5V_VIS from J26 pins 19, 20 to the camera lead J4 and its ESD array, 0.4 A peak (the camera
+#           board's module) -> 0.5 C.
+#   Rail    0.3 mm: +3V3_AON 0.43 A peak for the whole rail (sensor rail at its 245 mA budget, two encoder supplies at their 75 mA
+#           typical limit, the supervisor and the rest taken as 30 mA); it enters on J26 pins 6, 7 (through-hole, straight into
+#           the In2 plane), so a track of it carries one part's share: U17's input at most, 0.245 A. +3V3_SNS: U17's output,
+#           the 245 mA budget -> 0.4 C. (0.43 A on 0.3 mm would be 1.5 C.)
+#   Ground  0.3 mm: ties from ground pads to vias; not wider, so that a tie can leave a 0.5 mm pitch pin (0.4 mm would come
+#           within 0.15 mm of the next pad).
+#   Default 0.15 mm, clearance 0.152 (PCBWay's minimum): signals and readings, milliamps. Above PCBWay's 0.127 mm; 0.2 mm
+#           was tried first (2026-12-06): Freerouting closed it only in its fallback strategy, with longer and more tangled
+#           routes (its optimizer score -123 against +41 at 0.15 mm before optimizing), and its optimizer ran for over 25
+#           minutes without a result, so it was stopped.
+# Vias 0.6 / 0.3 mm everywhere (PCBWay's standard, ring 0.15 mm).
+NETCLASSES = [
+    ("Default", 0.152, 0.15, 0.6, 0.3, []),
+    ("Vis5", 0.2, 0.5, 0.6, 0.3, ["+5V_VIS"]),
+    ("Rail", 0.152, 0.3, 0.6, 0.3, ["+3V3_AON", "+3V3_SNS"]),
+    ("Ground", 0.152, 0.3, 0.6, 0.3, ["GND"]),
+]
+
+
+U12, U10, J26 = "sup.u1", "sns.u3", "j_pc"
+C_VDD, C_VREF = "sup.c_vdd_a", "sup.c_vref"
+
+
+def supply_tables():
+    """Copper drawn by script before the router, locked (board-local mm; P = a pad centre plus an offset):
+    - U12 (STM32, turned 180 degrees, pins 1..16 on its right side, pad ends at x + 0.775): VBAT, VREF+ and VDD (pins 6, 7, 8)
+      joined just outside the pad ends and run straight on F.Cu to the 100 nF C72 at the same height as pin 8; a +3V3_AON via
+      between C72 and the VREF+ 100 nF C74 (both supply pads to it) and a ground via beside their ground pads; VSS (pin 9) to a
+      ground via under the package body, right over the In1 ground plane. The 4.7 uF C73 is left to the router (its own vias).
+    - U10 (gyro): its ground pins 2, 3 and 6, 7 each pair to one ground via just outside the pads.
+    - J26 (seam C) pins 6 and 7 (+3V3_AON, 0.21 A each) on In2: joined diagonally (between pins 5 and 8) and tied from pin 6
+      forward into the plane in front of the header. The 2.00 mm pin field's anti-pads meet, so the plane between the pins is
+      cut into small islands; the tie (which KiCad counts as a spoke) reaches the whole plane. It runs between the 2.5 mm
+      grid points of the stitching vias, which do not look at the inner layers.
+    - DECAP_VIAS: a via beside a decoupling pad (or an IC ground pin) whose nearest via of its plane net was 2 mm or more away
+      once routed, joined to the pad by a short track; spots found clear of the routed copper (added after routing)."""
+    pin_end = 0.775 + 0.35                     # pad half-length + 0.35 mm: the bar's centre line beyond the pad ends
+    bar = [R.P(U12, "6", pin_end, 0), R.P(U12, "8", pin_end, 0)]
+    tracks = [
+        ("+3V3_AON", "F.Cu", 0.3, [R.P(U12, "6"), R.P(U12, "6", pin_end, 0)]),
+        ("+3V3_AON", "F.Cu", 0.3, [R.P(U12, "7"), R.P(U12, "7", pin_end, 0)]),
+        ("+3V3_AON", "F.Cu", 0.3, [R.P(U12, "8"), R.P(U12, "8", pin_end, 0), R.P(C_VDD, "1")]),
+        ("+3V3_AON", "F.Cu", 0.3, bar),
+        ("+3V3_AON", "F.Cu", 0.3, [R.P(C_VREF, "1"), R.P(C_VREF, "1", 0, 1.0), R.P(C_VDD, "1")]),
+        ("GND", "F.Cu", 0.3, [R.P(C_VREF, "2"), R.P(C_VREF, "2", 0.5, 1.0), R.P(C_VDD, "2")]),
+        ("GND", "F.Cu", 0.3, [R.P(U12, "9"), R.P(U12, "9", -1.6, 0)]),
+        ("GND", "F.Cu", 0.3, [R.P(U10, "2"), R.P(U10, "2", -0.25, -1.1)]),
+        ("GND", "F.Cu", 0.3, [R.P(U10, "3"), R.P(U10, "2", -0.25, -1.1)]),
+        ("GND", "F.Cu", 0.3, [R.P(U10, "6"), R.P(U10, "6", -1.15, 0.25)]),
+        ("GND", "F.Cu", 0.3, [R.P(U10, "7"), R.P(U10, "6", -1.15, 0.25)]),
+        ("+3V3_AON", "In2.Cu", 0.4, [R.P(J26, "7"), R.P(J26, "6"), R.P(J26, "6", 0.5, -1.3)]),
+    ]
+    vias = [
+        ("+3V3_AON", R.P(C_VREF, "1", 0, 1.0), 0.6, 0.3),
+        ("GND", R.P(C_VREF, "2", 0.5, 1.0), 0.6, 0.3),
+        ("GND", R.P(U12, "9", -1.6, 0), 0.6, 0.3),
+        ("GND", R.P(U10, "2", -0.25, -1.1), 0.6, 0.3),
+        ("GND", R.P(U10, "6", -1.15, 0.25), 0.6, 0.3),
+    ]
+    for addr, pin, net, dx, dy in DECAP_VIAS:
+        tracks.append((net, "F.Cu", 0.3, [R.P(addr, pin), R.P(addr, pin, dx, dy)]))
+        vias.append((net, R.P(addr, pin, dx, dy), 0.6, 0.3))
+    return tracks, vias
+
+
+# (part, pad, net, dx, dy): a 0.6/0.3 via at the pad centre + (dx, dy) mm, on the plane net, joined by 0.3 mm F.Cu
+DECAP_VIAS = [
+    ("sup.c_vdd_b", "1", "+3V3_AON", 0.0, -0.9),       # C73, 4.7 uF at U12
+    ("sns.c_imu1", "1", "+3V3_AON", 1.55, -0.35),      # C61 at the IMU (gyro) U10
+    ("sns.c_imu1", "2", "GND", 0.95, 0.0),
+    ("sns.c_imu2", "1", "+3V3_AON", 0.9, 0.0),         # C62 at U10
+    ("sns.c_mux", "1", "+3V3_AON", 0.0, 0.95),         # C63 at the I2C mux U9
+    ("sns.c_bar2", "2", "GND", 0.1, 0.9),              # C57 at the barometer U11
+    ("sns.cin1", "1", "+3V3_AON", 0.95, 0.0),          # C64, input of the sensor-rail switch U17
+    ("sns.cout1", "2", "GND", 0.0, 1.25),              # C65, its output
+    ("sns.cout2", "2", "GND", 0.9, -0.45),             # C66, its output
+    ("vf.cbuf", "1", "+3V3_AON", 0.0, -0.95),          # C75 at the fan-signal buffer U13
+    ("vf.u_tlm", "3", "GND", -0.8, 0.0),               # U13's ground pin
+    ("sns.u1", "2", "GND", 0.0, 1.05),                 # U17's ground pin
+]
+
+
+def route_table():
+    """The copper of CONTROL (splitroute.py): the supply tables above, the stored routes, ground pours on both outer layers
+    and stitching vias."""
+    tracks, vias = supply_tables()
+    return {
+        "routed_file": os.path.join(HERE, "layout_routed.json"),
+        "gnd": "GND",
+        "plane_layer": "In1.Cu",
+        "tracks": tracks,
+        "vias": vias,
+        "pours": [],
+        "gnd_pour_layers": ["F.Cu", "B.Cu"],
+        "stitch": {"pitch": 2.5, "dia": 0.6, "drill": 0.3, "margin": 0.1},
+        "router": {"layer_cost": {"F.Cu": 1.0, "In1.Cu": 1000.0, "In2.Cu": 1000.0, "B.Cu": 1.0}, "via_cost": 40,
+                   "plane_via_cost": 5, "ripup_cost": 100, "passes": 40, "optimizer": True},
+        "currents": [("+5V_VIS", 0.4, "camera module peak"), ("+3V3_SNS", 0.245, "sensor rail budget"),
+                     ("+3V3_AON", 0.43, "all of the rail, J26 to the plane")],
+    }
+
+
+REFERENCE = {"F.Cu": ("In1.Cu", "GND"), "In2.Cu": ("In1.Cu", "GND"), "B.Cu": ("In2.Cu", "+3V3_AON")}
+GAP_MIN = 1.0          # a run of a track this long or longer with no plane copper under it counts as a gap crossing (via
+                       # anti-pads, about 1.2 mm across, are crossed for less than that by a track that keeps its clearance)
+OWN_HOLE = 0.35        # the anti-pad around a track's own via or pin (pad radius + the plane's 0.3 mm + 0.05) is not a gap
+
+
+def plane_report(board_file):
+    """Inner layers: the pieces of the two planes, the signal runs on In2 (In1 has none), and the tracks that cross a gap in the
+    plane next to them (REFERENCE: F.Cu and In2 over the In1 ground, B.Cu over the In2 +3V3_AON plane). Printed; returns stats."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board_file)
+    out, stats = [], {}
+    for lname, net in (("In1.Cu", "GND"), ("In2.Cu", "+3V3_AON")):
+        f = R._filled(b, net, R.LAYER[lname])
+        f.Simplify()
+        pieces = []
+        for i in range(f.OutlineCount()):
+            a = (abs(f.Outline(i).Area()) - sum(abs(f.Hole(i, h).Area()) for h in range(f.HoleCount(i)))) / 1e12
+            c = S.rel(f.Outline(i).BBox().Centre())
+            pieces.append((a, c))
+        pieces.sort(reverse=True)
+        areas = [a for a, _c in pieces]
+        small = [f"{a:.1f} at ({c[0]:.1f}, {c[1]:.1f})" for a, c in pieces[1:]]
+        out.append(f"plane {net} on {lname}: {len(areas)} pieces, {sum(areas):.0f} mm2 ({100 * sum(areas) / (SIZE[0] * SIZE[1]):.0f} % "
+                   f"of the board), largest {areas[0] if areas else 0:.0f} mm2" + (f"; the others (mm2): {', '.join(small)}" if small else ""))
+        stats[f"pieces_{lname}"] = len(areas)
+    tracks = [t for t in b.GetTracks() if t.GetClass() != "PCB_VIA"]
+    for lname in ("In1.Cu", "In2.Cu"):
+        on = [t for t in tracks if t.GetLayer() == R.LAYER[lname] and t.GetNetname() != "+3V3_AON"]
+        nets = sorted({t.GetNetname() for t in on})
+        out.append(f"signal tracks on {lname}: {len(on)} segments, {sum(R.mm(t.GetLength()) for t in on):.0f} mm"
+                   + (f", nets {', '.join(nets)}" if nets else ""))
+        stats[f"tracks_{lname}"] = len(on)
+    planes = {k: R._filled(b, net, R.LAYER[lay]) for k, (lay, net) in REFERENCE.items()}
+    own, pins = collections.defaultdict(list), []        # own: holes per net (x, y, anti-pad radius); pins: through-hole pads
+    for v in b.GetTracks():
+        if v.GetClass() == "PCB_VIA":
+            x, y = S.rel(v.GetPosition())
+            own[v.GetNetname()].append((x, y, R.mm(v.GetWidth(R.LAYER["F.Cu"])) / 2 + OWN_HOLE))
+    for fp in b.GetFootprints():
+        for pad in fp.Pads():
+            if pad.GetAttribute() == pcbnew.PAD_ATTRIB_PTH:
+                x, y = S.rel(pad.GetPosition())
+                own[pad.GetNetname()].append((x, y, R.mm(max(pad.GetSize().x, pad.GetSize().y)) / 2 + OWN_HOLE))
+                pins.append((fp.GetReference(), x, y))
+    gaps = []
+    for t in tracks:
+        lname, net = R.LAYER_NAME[t.GetLayer()], t.GetNetname()
+        if lname not in REFERENCE or net in ("GND", "+3V3_AON"):      # the plane nets' own ties and stubs
+            continue
+        a, c = S.rel(t.GetStart()), S.rel(t.GetEnd())
+        n = max(1, int(math.hypot(c[0] - a[0], c[1] - a[1]) / 0.05))
+        run = 0.0
+        for k in range(n + 1):
+            x, y = a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n
+            if planes[lname].Contains(S.pt(x, y)) or any(math.hypot(x - hx, y - hy) <= r for hx, hy, r in own[net]):
+                run = 0.0
+                continue
+            run += math.hypot(c[0] - a[0], c[1] - a[1]) / n
+            if run >= GAP_MIN:
+                near = min(((math.hypot(x - px, y - py), ref) for ref, px, py in pins), default=(99, ""))
+                gaps.append((net, lname, round(x, 1), round(y, 1), near[1] if near[0] < 1.6 else "vias"))
+                break
+    where = collections.Counter(g[4] for g in gaps)
+    out.append(f"tracks over a gap of {GAP_MIN} mm or more in the plane beside them (own pin and via anti-pads left out): "
+               f"{len(gaps)}" + (" (" + ", ".join(f"{k} {v}" if k == "vias" else f"in the {k} pin field {v}"
+                                                  for k, v in where.most_common()) + ")" if gaps else ""))
+    for g in gaps:
+        out.append(f"  {g[0]} on {g[1]} at ({g[2]}, {g[3]}), " + ("between vias" if g[4] == "vias" else f"between {g[4]} pins"))
+    stats["gap_crossings"] = gaps
+    print("\n".join(out))
+    return stats
+
+
+# decoupling capacitors and the part they serve (copper report: track from each pad to the part's pin and to the nearest via)
+DECOUPLING = [("sup.c_vdd_a", "sup.u1"), ("sup.c_vref", "sup.u1"), ("sup.c_vdd_b", "sup.u1"), ("sns.c_imu1", "sns.u3"),
+              ("sns.c_imu2", "sns.u3"), ("sns.c_mux", "sns.u2"), ("sns.c_bar1", "sns.u4"), ("sns.c_bar2", "sns.u4"),
+              ("sns.cin1", "sns.u1"), ("sns.cout1", "sns.u1"), ("sns.cout2", "sns.u1"), ("vf.cbuf", "vf.u_tlm")]
+
+
+def decoupling_report(board_file):
+    """For each decoupling capacitor: on each of its two nets, the length of track from its pad to the nearest pin of that net
+    on the part it serves (along tracks and vias, not through a plane or pour), and to the nearest via of the net."""
+    import heapq
+    import pcbnew
+    b = pcbnew.LoadBoard(board_file)
+    fps = {S.addr_of(f): f for f in b.GetFootprints()}
+    items = collections.defaultdict(list)            # net -> [(kind, obj)]
+    for t in b.GetTracks():
+        items[t.GetNetname()].append(t)
+
+    def path(pad, targets):
+        """Shortest track length from pad to any of targets (pads) or, with targets None, to any via of the net."""
+        net = pad.GetNetname()
+        segs = [t for t in items[net] if t.GetClass() != "PCB_VIA"]
+        vias = [t for t in items[net] if t.GetClass() == "PCB_VIA"]
+        nodes = {}
+
+        def key(p):
+            return (round(p.x / 1000), round(p.y / 1000))
+        adj = collections.defaultdict(list)
+        for t in segs:
+            a, c = key(t.GetStart()), key(t.GetEnd())
+            adj[a].append((c, R.mm(t.GetLength()), t.GetLayer()))
+            adj[c].append((a, R.mm(t.GetLength()), t.GetLayer()))
+            nodes[a], nodes[c] = t.GetStart(), t.GetEnd()
+        for k, p in list(nodes.items()):             # a track that ends on the middle of another (a T): join it to both ends
+            for t in segs:
+                a, c = t.GetStart(), t.GetEnd()
+                if k in (key(a), key(c)):
+                    continue
+                ax, ay, cx, cy = R.mm(a.x), R.mm(a.y), R.mm(c.x), R.mm(c.y)
+                px, py = R.mm(p.x), R.mm(p.y)
+                ln2 = (cx - ax) ** 2 + (cy - ay) ** 2
+                u = max(0.0, min(1.0, ((px - ax) * (cx - ax) + (py - ay) * (cy - ay)) / ln2)) if ln2 else 0.0
+                if math.hypot(ax + u * (cx - ax) - px, ay + u * (cy - ay) - py) <= R.mm(t.GetWidth()) / 2:
+                    da, dc = math.hypot(px - ax, py - ay), math.hypot(px - cx, py - cy)
+                    adj[k] += [(key(a), da, t.GetLayer()), (key(c), dc, t.GetLayer())]
+                    adj[key(a)].append((k, da, t.GetLayer()))
+                    adj[key(c)].append((k, dc, t.GetLayer()))
+        via_at = {key(v.GetPosition()): v for v in vias}
+        start = [k for k, p in nodes.items() if pad.HitTest(p)]
+        dist = {k: 0.0 for k in start}
+        heap = [(0.0, k) for k in start]
+        while heap:
+            d, k = heapq.heappop(heap)
+            if d > dist.get(k, 1e9):
+                continue
+            p = nodes[k]
+            if targets is None and k in via_at:
+                return d
+            if targets is not None and any(q.HitTest(p) for q in targets):
+                return d
+            for k2, w, _l in adj[k]:
+                if d + w < dist.get(k2, 1e9):
+                    dist[k2] = d + w
+                    heapq.heappush(heap, (d + w, k2))
+        return None
+
+    pour = {lay: R._filled(b, "GND", R.LAYER[lay]) for lay in ("F.Cu", "B.Cu")}
+    out = []
+    for cap, ic in DECOUPLING:
+        c, u = fps[cap], fps[ic]
+        lay = R.LAYER_NAME[c.GetLayer()]
+        parts = []
+        for pad in sorted(c.Pads(), key=lambda p: p.GetNumber()):
+            net = pad.GetNetname()
+            pins = [q for q in u.Pads() if q.GetNetname() == net]
+            to_pin = path(pad, pins)
+            to_via = path(pad, None)
+            vs = [v for v in items[net] if v.GetClass() == "PCB_VIA"]
+            near = min((math.hypot(R.mm(v.GetPosition().x - pad.GetPosition().x), R.mm(v.GetPosition().y - pad.GetPosition().y))
+                        for v in vs), default=None)
+            poured = False
+            if net == "GND":                  # does the outer ground pour reach the pad (its thermal spokes)?
+                shape = pcbnew.SHAPE_POLY_SET()
+                pad.TransformShapeToPolygon(shape, R.LAYER[lay], pcbnew.FromMM(0.05), pcbnew.FromMM(0.01), pcbnew.ERROR_INSIDE)
+                shape.BooleanIntersection(pour[lay])
+                poured = shape.OutlineCount() > 0
+            via_txt = (f"via after {to_via:.1f} mm of track" if to_via is not None else "no via on its tracks") + (
+                f", nearest via {near:.1f} mm" if near is not None else "") + (" (pad in the pour)" if poured else "")
+            pin_txt = f"track to {u.GetReference()} {to_pin:.1f} mm" if to_pin is not None else "to the pin through the plane"
+            parts.append(f"{net}: {pin_txt}, {via_txt}")
+        out.append(f"  {c.GetReference()} ({u.GetReference()}): " + "; ".join(parts))
+    print("decoupling (track lengths from each capacitor pad):\n" + "\n".join(out))
+
+
+def inner_pictures(board_file):
+    """layout_control_in1.png and layout_control_in2.png: the inner layers as filled (planes, anti-pads, In2's tracks)."""
+    build = os.path.join(HERE, "build")
+    os.makedirs(build, exist_ok=True)
+    for lname, name in (("In1.Cu", "layout_control_in1"), ("In2.Cu", "layout_control_in2")):
+        svg = os.path.join(build, name + ".svg")
+        S.run(["kicad-cli", "pcb", "export", "svg", "--layers", f"Edge.Cuts,{lname}", "--mode-single", "--page-size-mode", "2",
+               "--exclude-drawing-sheet", "-o", svg, board_file])
+        S.run(["inkscape", svg, "-o", os.path.join(HERE, name + ".png"), "-w", str(int(round(20 * SIZE[0]))), "-b", "white"])
+        os.remove(svg)
+
+
 def main():
-    S.run_board(make_cfg, SIZE, "layout_control")
+    board_file = os.path.join(HERE, "layouts", "default", "default.kicad_pcb")
+    args = sys.argv[1:]
+    if args and args[0] in ("autoroute", "adopt", "planes"):
+        if args[0] == "planes":
+            plane_report(board_file)
+            decoupling_report(board_file)
+            return
+        S.run_board(make_cfg, SIZE, "layout_control")
+        return
+    try:
+        S.run_board(make_cfg, SIZE, "layout_control")
+        status = 0
+    except SystemExit as e:
+        status = e.code
+    if "--trial" not in args:
+        plane_report(board_file)
+        decoupling_report(board_file)
+        if "--no-pictures" not in args:
+            inner_pictures(board_file)
+    sys.exit(status)
 
 
 if __name__ == "__main__":
