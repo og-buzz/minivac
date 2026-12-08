@@ -19,8 +19,10 @@ and the copper in route_table() keep them:
       SW1 and SW2 run straight back to L2's pads; the PMID capacitors sit right of that path at pin 29, the SYS capacitors left of it
       at pin 25, so both loops (PMID - high-side switch - GND, SYS - low-side - GND) are short and close on the top layer.
   C2  Ground: GND pins 10, 11 and 27 are joined on the top layer under U2's body (inner pad ends; no pins there) and go down to the
-      In1 ground plane through three vias under the body (NO via on any pad, PCBWay rule); pin 27 has no tongue between SW1 and
-      SW2. Each PMID, SYS, BAT, VBUS, REGN capacitor has its own ground via at its ground pad, not under the switch nodes.
+      In1 ground plane through five vias under the body (NO via on any pad, PCBWay rule); pin 27 has no tongue between SW1 and
+      SW2. Each PMID, SYS, BAT, VBUS, REGN capacitor has its own ground via at its ground pad, not under the switch nodes; the
+      PMID and SYS 0.1 uF (C16, C24) two each. That island is closed on top (signal pins on three sides, SW1 and SW2 0.2 mm apart
+      round pin 27), so the capacitors' grounds meet it through In1.
   C3  Nothing sensitive under or beside the switch nodes: the corridor between U2's rear pins and L2 takes no part; the bottom
       layer under SW1, SW2 and L2 is a ground pour that the router treats as copper, so only the two BTST return links (SW nets
       themselves) run there; on top a ground block round L2's body keeps the routing away from its sides; In1 under them is
@@ -30,7 +32,9 @@ and the copper in route_table() keep them:
   C5  The setting pins leave on the left side, away from the power stage, in the 2.7 mm between U2 and Q1's gate pad: NTC, ILIM
       and BATP drop to the bottom layer at once (three vias in front of the pins) and run left under their parts; BTST2 goes to
       C12 in front of the gap; PROG and INT straight forward to R12 and R10. The I2C, QON and CE lines leave on the front side
-      toward J21.
+      toward J21. BTST2 swings with SW2 (rule 7 keeps BATP and TS away from the switch nodes): at 0.4 mm pitch BATP and PROG run
+      beside it at 0.2 mm along the pads; beyond the pad ends BATP turns away after 0.55 mm and PROG keeps 0.4 mm from BTST2's
+      line forward (the In1 plane lies between them and the bottom layer).
 """
 import os
 import sys
@@ -117,6 +121,14 @@ def make_cfg(W, H):
             "chg.rprog": (31.4, 12.25, 0),
             "chg.cbatp": (20.6, 14.24, 0), "chg.rilim_top": (23.67, 14.24, 180), "chg.rilim_bot": (27.12, 14.24, 180),
             "chg.rbatp": (21.4, 17.5, 270),
+            # the 10 uF on VSYS (all the same part, CL31A106KAHNNNE): no 1206 fits at U2's SYS pin 25 (BAT capacitors C8, C9 on
+            # its left, L2 behind, the SW2 copper on its right; README.md, "Open"), so the two nearest places hold SYS capacitors
+            # C19, C20 on a VSYS pour with three vias to In2; each regulator's own 10 uF (C2 for U1, C81 for U15) sits on its
+            # VIN pin's copper, 5.4 and 4.8 mm from the pin; SYS capacitors C22, C23 take the places the search gave C2 and C81
+            "chg.csys1": (39.85, 29.2, 270), "chg.csys2": (44.6, 27.7, 0),
+            "aon.cin1": (17.155, 41.57, 270),                    # on a track from F2's VSYS pour, which also feeds U1's VIN
+            "vis5.cin1": (43.11, 34.45, 90),                     # on a track to C83 and U15's VIN
+            "chg.csys4": (50.76, 28.55, 0), "chg.csys5": (58.36, 26.2, 0),
             "chg.cvbus1": u(9.0, 0.6) + (0,),                    # VBUS 10 uF on the VBUS copper
             "chg.cvbus2": u(9.0, -2.23) + (0,),
             "chg_in.d1": u(14.6, -0.4) + (90,),                  # VBUS clamp, on the charger side of the fuse
@@ -151,15 +163,12 @@ def make_cfg(W, H):
             "tp_ntc": (9.0, 37.65, 0),                           # the NTC test pad, behind the NTC lead J2
         },
         "order": [
-            "chg.csys1", "chg.csys2", "chg.csys3", "chg.csys4", "chg.csys5",
+            "chg.csys3",
             "chg.rce_pd", "chg.rstat_pu",
-            "aon.cin1", "aon.cin2", "vis5.cin1", "vis5.cin2",
+            "aon.cin2", "vis5.cin2",
             "chg", "chg_in", "mon", "aon", "vis5", "vf", "chg.s_qon", "r_vs_t", "tp_.*"],
         "anchors": {
-            **{f"chg.{k}": "chg.u1" for k in ("csys1", "csys2", "rstat_pu")},
-            "chg.csys3": "vf.f1", "chg.csys4": "mot.f1", "chg.csys5": "vis5.u1",
-            **{f"aon.{k}": "aon.u1" for k in ("cin1", "cin2")},
-            **{f"vis5.{k}": "vis5.u1" for k in ("cin1", "cin2")},
+            "chg.rstat_pu": "chg.u1", "chg.csys3": "vf.f1", "aon.cin2": "aon.u1", "vis5.cin2": "vis5.u1",
             "tp_gnd2": "chg_in.j1", "tp_chg_int": "chg.u1",
         },
         "netclasses": NETCLASSES,
@@ -192,7 +201,8 @@ KEEP_POURS = [(20.4, 17.7, 28.0, 21.6), (20.4, 21.6, 24.0, 25.6),   # BAT, Q1 to
 # a ground via beside each ground pad that the routing leaves without one (address, pad, via x, y, bends of the link)
 GND_VIAS = [("chg.rt2", 2, 19.43, 12.75), ("chg.rilim_bot", 2, 26.21, 13.35), ("chg.cbatp", 2, 21.16, 15.03),
             ("chg.cbat1", 2, 25.07, 27.04), ("chg.cbat2", 2, 27.9, 27.04), ("chg.cpmid1", 2, 39.5, 25.69),
-            ("chg.cpmid2", 2, 42.33, 23.29), ("chg.cpmid3", 2, 45.16, 23.29), ("chg.csys2", 2, 45.95, 29.08),
+            ("chg.cpmid2", 2, 42.33, 23.29), ("chg.cpmid3", 2, 45.16, 23.29), ("chg.csys1", 2, 39.85, 32.15),
+            ("chg.csys2", 2, 45.95, 29.08),
             ("chg.csnub", 2, 53.69, 12.65), ("chg.d_ntc", 2, 11.1, 30.85), ("mon.cvs", 2, 24.74, 30.81),
             ("mon.u1", 7, 20.98, 32.48, [(21.2, 32.0)]), ("aon.u1", 4, 21.61, 37.66), ("vis5.u1", 4, 48.1, 37.11),
             ("vis5.css", 2, 46.18, 30.36), ("vis5.cout1", 2, 38.32, 40.99), ("vis5.cout2", 2, 37.16, 33.01),
@@ -215,9 +225,11 @@ def charger_copper():
     def via(net, x, y):
         vias.append((net, (round(x, 4), round(y, 4))) + VIA)
 
-    # ground under U2: the inner ends of GND pins 10, 11 and 27 joined on top under the body (no pins there), three vias to In1
+    # ground under U2: the inner ends of GND pins 10, 11 and 27 joined on top under the body (no pins there), five vias to In1
+    # (all that fit: 0.152 mm from every pad, 0.5 mm hole to hole, clear of the SW2 link at x = UX - 0.45 and the STAT line at
+    # x = UX + 1.62 on B.Cu)
     pour("U2 ground", "GND", [u(-1.55, -1.7), u(1.55, -1.7), u(1.55, 1.25), u(-1.55, 1.25)], clearance=0.2, min_width=0.2)
-    for dx, dy in ((0.2, -0.8), (0.2, 0.05), (1.0, -0.4)):
+    for dx, dy in ((0.19, -1.14), (1.01, -1.14), (0.19, -0.32), (1.01, -0.32), (0.19, 0.5)):
         via("GND", *u(dx, dy))
     # the two corner pins boxed in by the power pins leave inward, under the body, to a via each (SDRV to Q1's gate, STAT)
     tracks.append(("CHG_SDRV", "F.Cu", 0.15, [u(-1.35, 1.57), u(-1.14, 0.65)]))
@@ -241,13 +253,15 @@ def charger_copper():
     via("CHG_ILIM", 27.87, 15.85)
     tracks.append(("CHG_ILIM", "F.Cu", 0.2, [(27.87, 15.85), R.P("chg.rilim_bot", 1)]))
     tracks.append(("CHG_ILIM", "F.Cu", 0.2, [(27.87, 15.85), (27.37, 15.35), (22.92, 15.35), R.P("chg.rilim_top", 2)]))
-    tracks.append(("CHG_BATP", "F.Cu", 0.2, [R.P("chg.u1", 18), (31.0, 17.2), (30.55, 16.75)]))
-    via("CHG_BATP", 30.55, 16.75)
-    tracks.append(("CHG_BATP", "B.Cu", 0.2, [(30.55, 16.75), (22.35, 16.75)]))
+    # BATP (rule 7) turns away from BTST2 as soon as ILIM's line above it has gone up, 0.55 mm beyond the pad end
+    tracks.append(("CHG_BATP", "F.Cu", 0.2, [R.P("chg.u1", 18), (31.25, 17.2), (30.9, 16.85)]))
+    via("CHG_BATP", 30.9, 16.85)
+    tracks.append(("CHG_BATP", "B.Cu", 0.2, [(30.9, 16.85), (30.8, 16.75), (22.35, 16.75)]))
     via("CHG_BATP", 22.35, 16.75)
     tracks.append(("CHG_BATP", "F.Cu", 0.2, [(22.35, 16.75), R.P("chg.rbatp", 1)]))
     tracks.append(("CHG_BATP", "F.Cu", 0.2, [R.P("chg.rbatp", 1), (20.18, 15.53), R.P("chg.cbatp", 1)]))
-    tracks.append(("CHG_BTST2", "F.Cu", 0.2, [R.P("chg.u1", 19), (29.95, 17.6), (29.95, 16.35), (30.1, 16.2), R.P("chg.cbtst2", 1)]))
+    # BTST2 turns forward on C12's own line, straight into it: 0.4 mm of gap to PROG's line beside it (it was 0.2 mm)
+    tracks.append(("CHG_BTST2", "F.Cu", 0.2, [R.P("chg.u1", 19), (30.15, 17.6), R.P("chg.cbtst2", 1)]))
     tracks.append(("CHG_PROG", "F.Cu", 0.2, [R.P("chg.u1", 20), (29.55, 18.0), (29.55, 13.3), R.P("chg.rprog", 1)]))
     tracks.append(("CHG_INT", "F.Cu", 0.2, [R.P("chg.u1", 21), (29.15, 18.4), (29.15, 12.25), R.P("chg.rint_pu", 2)]))
     tracks.append(("CHG_STAT", "F.Cu", 0.15, [u(1.35, 1.57), u(1.14, 0.65)]))
@@ -265,13 +279,20 @@ def charger_copper():
     for dx in (-4.55, -3.7, -2.85):
         for dy in (3.3, 4.2, 5.1):
             via("VSYS", *u(dx, dy))
-    via("GND", *u(-2.0, 4.85))                     # C24's ground
-    tracks.append(("GND", "F.Cu", 0.3, [R.P("chg.csys_hf", 2), u(-2.0, 4.85)]))
+    via("GND", *u(-2.0, 4.85))                     # C24's ground: two vias, the second at the island's rear edge, where it
+    via("GND", *u(-2.0, 5.67))                     # also meets the top ground pour left of SW2
+    tracks.append(("GND", "F.Cu", 0.3, [R.P("chg.csys_hf", 2), u(-2.0, 4.85), u(-2.0, 5.67)]))
     # PMID (pin 29): out behind the STAT corner, then right of SW1: the 0.1 uF (C16) and the three 10 uF
     pour("PMID", "CHG_PMID", [u(0.85, 1.95), u(1.1, 1.95), u(1.1, 2.4), u(2.0, 2.4), u(2.0, 2.6), u(12.2, 2.6), u(12.2, 4.3),
                               u(1.6, 4.3), u(1.6, 3.0), u(0.85, 3.0)])
-    via("GND", *u(2.0, 4.85))                      # C16's ground
-    tracks.append(("GND", "F.Cu", 0.3, [R.P("chg.cpmid_hf", 2), u(2.0, 4.85)]))
+    via("GND", *u(2.0, 4.85))                      # C16's ground, two vias
+    via("GND", *u(2.0, 5.67))
+    tracks.append(("GND", "F.Cu", 0.3, [R.P("chg.cpmid_hf", 2), u(2.0, 4.85), u(2.0, 5.67)]))
+    # the SYS 10 uF nearest to pin 25 (C19, C20, right of L2): both VSYS pads on one pour, two vias to In2 between them besides
+    # the routed one under C19 (C19's ground has its own via, GND_VIAS)
+    pour("VSYS at C19, C20", "VSYS", [(38.9, 26.8), (43.85, 26.8), (43.85, 28.6), (38.9, 28.6)])
+    via("VSYS", 41.49, 27.25)
+    via("VSYS", 41.49, 28.1)
     # BAT (pins 22, 23) to Q1's sources and, behind Q1, to the BAT capacitors C8, C9
     pour("BAT_IC", "CHG_BAT_IC", [u(-5.05, 0.6), u(-2.0, 0.6), u(-2.0, 1.35), u(-2.4, 1.35), u(-2.4, 2.6), u(-5.2, 2.6),
                                   u(-5.2, 5.5), u(-9.9, 5.5), u(-9.9, 3.7), u(-6.0, 3.7), u(-6.0, 0.85), u(-5.05, 0.85)])

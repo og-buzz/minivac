@@ -272,8 +272,8 @@ sensor leads (open question 1).
   PCBWay's pages give more than one 4-layer build and the build it makes for an order is unconfirmed; details and sources in
   `PCBWAY.md`, "Stackup written into the three split boards". Hole-wall copper: PCBWay states 18 to 25 um.
 - POWER: 4 layers, 1.6 mm, routed (2026-12-06, 12 passes of Freerouting plus script-drawn power copper, `power/README.md`): In1
-  solid GND (one piece of 2961 mm2, 85 % of the board, plus seven small pieces of about 1 mm2 at J21), In2 VSYS plane, no track
-  on either; 902 track segments (F.Cu 744, B.Cu 158) and 339 vias. All parts on top. J1 (USB-C) has its front face on the right
+  solid GND (one piece of 2959 mm2, 85 % of the board, plus seven small pieces of about 1 mm2 at J21), In2 VSYS plane, no track
+  on either; 904 track segments (F.Cu 745, B.Cu 159) and 343 vias (after the review fixes of 2026-12-08). All parts on top. J1 (USB-C) has its front face on the right
   edge (courtyard 0.5 mm past it, shell pads 1.9 mm from the edge), so that a USB plug can reach it.
 - DRIVES: 4 layers since 2026-12-06, In1 solid GND with no track, In2 VMOT plane, all parts on top. Routed on 2026-12-06
   (`drives/README.md`): every connection, no DRC error, In1 one piece over 84 % of the board, In2 one piece over 81 %. The
@@ -352,8 +352,8 @@ Written as rules in `power/layout_power.py` (C1..C5) and kept by its tables; fro
   pin 25's. TI's rule 2 (SW1, SW2 to the inductor through vias under the IC to an inner layer) is not followed: a via between
   or on 0.4 mm pads is not possible under the PCBWay rules. The script puts L2's pads' front ends 6.6 mm behind U2's rear pin
   ends; the earlier figure "top-layer path about 9 mm" was not re-measured (unverified).
-- C2: GND pins 10, 11 and 27 (U2 has no exposed pad) are joined on the top layer under U2's body and go to In1 through three
-  vias under the body, none on a pad; pin 27 has no tongue between SW1 and SW2. Each PMID, SYS, BAT, VBUS and REGN capacitor
+- C2: GND pins 10, 11 and 27 (U2 has no exposed pad) are joined on the top layer under U2's body and go to In1 through five
+  vias under the body (three until 2026-12-08), none on a pad; pin 27 has no tongue between SW1 and SW2. Each PMID, SYS, BAT, VBUS and REGN capacitor
   has its own ground via at its ground pad, not under the switch nodes. (The earlier plan, a 0.2 mm tongue between SW1 and SW2
   to two vias beyond the pad end, is what `control/escape_trial.py` drew; whether that script was changed to match was not
   checked.)

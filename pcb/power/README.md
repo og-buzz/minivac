@@ -38,7 +38,7 @@ a netlist change), then:
 `python3 layout_power.py --trial --size 80x48` still tries another outline (placement only) and leaves the board file alone.
 Outline 76 x 46 mm, to be ordered "Panel by PCBWay" (`../SPLIT.md`, section 4).
 
-## Copper (state of 2026-12-06)
+## Copper (state of 2026-12-08)
 
 Four layers. F.Cu carries the parts, the power copper and most of the routing; In1 is solid ground and In2 the VSYS plane,
 neither crossed by any track; B.Cu carries the rest of the routing and a ground pour. Copper 1 oz outside (PCBWay plates
@@ -46,9 +46,10 @@ neither crossed by any track; B.Cu carries the rest of the routing and a ground 
 
 1. by script (`charger_copper()` and `feeds_copper()` in `layout_power.py`), locked: the charger's power stage and the fan-out
    of its left-side pins (C1..C5 in the script), the pack path (XT30, shunt, Q1), USB-C to its fuse, the motor and fan feeds,
-   each regulator's input loop and switch node, a ground via beside every ground pad that the routing would leave without one
-   (`GND_VIAS`), ground blocks on B.Cu under the charger's switch nodes and inductor and under both regulator inductors, and a
-   ground block on top round the charger inductor L2;
+   each regulator's input loop and switch node, the VSYS pour joining the SYS capacitors C19 and C20 with two vias to In2, a
+   ground via beside every ground pad that the routing would leave without one (`GND_VIAS`), ground blocks on B.Cu under the
+   charger's switch nodes and inductor and under both regulator inductors, and a ground block on top round the charger
+   inductor L2;
 2. the stored routes: Freerouting 2.6.0, 12 passes, optimizer off, layer costs F.Cu 1, B.Cu 2, inner layers 100, via 30 (the
    line `source` in `layout_routed.json` has the whole command). Two hand edits after the run: a 0.01 mm long VMOT stub
    removed and three ground links widened from 0.2 to 0.3 mm (the ground class);
@@ -100,13 +101,24 @@ the motor feed at 5 A (until F2 opens) and the fan's 5 A start pulse.
   regulators' inductors L1 and L3 have the same bottom ground block, with nothing in it; on top only their own switch node
   and output run inside their outlines.
 - Ground: U2 has no exposed pad; its ground pins 10, 11 and 27 are joined on the top layer under the body and go to In1 by
-  three vias there (no via on any pad: PCBWay's rule keeps via copper 0.152 mm from every pad). Every ground pad of the
-  board's surface-mount parts (62) has a ground via within 1.9 mm of its centre (35 within 1.2 mm), except USB-C J1's four
-  ground pins (3.0 mm), whose shell pins, through-hole, are in the planes beside them.
+  five vias there (no via on any pad: PCBWay's rule keeps via copper 0.152 mm from every pad; five is all that fit beside
+  the pads, the SW2 bootstrap link and the STAT line on B.Cu). A review's estimate of 0.75 A rms per via with the three vias
+  of before (2.25 A in all; not measured) becomes 0.45 A per via, against about 0.8 A for 10 C (the inner-layer figure in
+  "Vias" above). That island cannot reach the PMID and SYS capacitors on top: signal pins close it on three sides and SW1
+  and SW2 run 0.2 mm apart round pin 27, so the capacitors' grounds meet it through In1. The PMID and SYS 0.1 uF (C16, C24) have two ground vias each; C24's second one
+  also joins its ground on top to the ground copper left of SW2. Every ground pad of the board's surface-mount parts (62) has
+  a ground via within 1.9 mm of its centre (37 within 1.2 mm), except USB-C J1's four ground pins (3.0 mm), whose shell
+  pins, through-hole, are in the planes beside them.
 - Setting pins (C5): Q1's gate pad leaves 2.7 mm beside U2's left pins. NTC, ILIM and BATP go down to B.Cu at once (three
   vias in front of the pins) and run left under the setting parts; BTST2 goes to C12 just in front, whose CHG_SW2 end goes
   back under U2 to the SW2 copper on B.Cu; PROG and INT run straight forward to R12 and R10. None of these runs under the
-  switch nodes or L2.
+  switch nodes or L2. BTST2 swings with SW2, and TI's rule 7 keeps BATP and TS away from the switch nodes: BATP (pin 18) and
+  PROG (pin 20) sit either side of BTST2 (pin 19) at 0.4 mm pitch, so they run 0.2 mm from it along the pads. Measured on the
+  F.Cu tracks (from the pin centres), length at a gap under 0.25 mm to BTST2 or SW2 copper: BATP 0.95 mm (1.20 before
+  2026-12-08; it now turns away 0.55 mm beyond the pad end), PROG 3.6 mm (5.4: BTST2's line forward moved 0.2 mm away, now
+  0.4 mm from PROG's, the rest is along the pads and beside C12, 0.23 mm). Three times the gap is not reachable without
+  moving C12 nearer the ILIM via. PROG sets the power-up defaults (`charger.ato`); that it is read only before the converter
+  starts was not checked in the DS.
 
 ### Results of `python3 layout_power.py`
 
@@ -115,9 +127,9 @@ the motor feed at 5 A (until F2 opens) and the fan's 5 A start pulse.
   `silk_over_copper` 2 (J2's silkscreen over copper; the board house clips silkscreen off pads), `silk_edge_clearance` 2
   (J1's silkscreen past the right edge: the USB-C receptacle overhangs the edge by design), `lib_footprint_mismatch` 1 (J1's
   footprint differs from the library copy);
-- copper: 902 track segments (F.Cu 744, B.Cu 158, none on In1 or In2), 339 vias (264 ground, of them 192 stitching; 75 of
-  other nets), 22 zones; of these the stored routes are 788 segments and 73 vias;
-- the ground plane In1 is one piece of 2961 mm2 (85 % of the board) plus seven pieces of about 1 mm2 between J21's pin rows,
+- copper: 904 track segments (F.Cu 745, B.Cu 159, none on In1 or In2), 343 vias (266 ground, of them 189 stitching; 77 of
+  other nets), 23 zones; of these the stored routes are 788 segments and 73 vias;
+- the ground plane In1 is one piece of 2959 mm2 (85 % of the board) plus seven pieces of about 1 mm2 between J21's pin rows,
   each on a ground pin of J21;
 - tracks narrower than their class: none; placement checks: 0 problems; `../control/split_equiv.py`: RESULT: equal (the
   netlist is unchanged).
@@ -136,3 +148,11 @@ the outline did not move.
   overstate them, but nothing was measured. A charge current of 3 A or less keeps the switch nodes near 13 C.
 - Via plating thickness: 20 um assumed, PCBWay states a range of 18 to 25 um. The 4-layer stackup is in the board file (`../PCBWAY.md`, "Stackup written into the three split boards"); which build PCBWay makes is unconfirmed.
 - The silkscreen warnings (J21 and R15, J2) are left; J1's ground pins rely on its shell pins for the way to the planes.
+- No 10 uF at U2's SYS pin 25: the 3.4 x 2.75 mm left there between the BAT capacitors C8 and C9, U2, the SW2 copper, L2
+  and C24 does not take a 1206 (2.8 x 5.8 mm with its courtyard). The pin has C24 (0.1 uF, 1.9 mm) and the SYS pour with
+  nine vias to the In2 plane; the nearest 10 uF, C19 and C20, are 10.4 and 12.7 mm from the pin (pad centres), since
+  2026-12-08 on their own VSYS pour with three vias to In2 (one shared via before). A 10 uF at the pin needs L2 about
+  1.5 mm further back and C24 off the pin, or the place of a BAT capacitor; not done.
+- Regulator inputs: since 2026-12-08 each regulator's first 10 uF sits on its VIN copper, C2 5.4 mm from U1's VIN pin 3
+  and C81 4.8 mm from U15's (the designators swapped with the SYS capacitors C22 and C23, whose places these were; no copper
+  changed; before, C2 was 29.0 mm and C81 13.2 mm away). The second ones are still far: C3 31.5 mm, C82 14.3 mm.

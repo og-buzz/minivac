@@ -148,6 +148,16 @@ rules (`layouts/default/default.kicad_dru`).
 - Placement: the moves suggested for the 2-layer version (the VREF divider R62, R63 nearer J23 pin 11, R59 beside J7, the VREF
   capacitors on the drivers' input sides) were not made: with two signal layers they were not needed to route, and R59 stays
   in the front right corner with an 18 mm +3V3_ENC_R and ENC_R_B_CN run.
+- IPROPI parts of two channels (measured 2026-12-08, not moved): the search left them away from pin 1. Side brush U18: its
+  RIPROPI R121 is 8.6 mm from pin 1 (14.3 mm of track and two vias, the B.Cu part under the MOT_S_B output with In1 and In2
+  between), the 10 k R120 6.4 mm; both sit 0.5 to 0.6 mm from MOT_S_B's 0.6 mm track on top; MOT_S_IPROPI is 21.8 mm in
+  all. Left wheel U6: RIPROPI R47 is at the pin (3.3 mm, 5.2 mm of track), but the net runs on to the filter's 10 k R46
+  beside J23 (13.9 mm from the pin), 21.3 mm in all, so the long run is the IPROPI node that the driver's current
+  regulation reads instead of the ISNS line behind the 10 k. Wanted, as U5 and U7 have it: RIPROPI and the 10 k at pin 1,
+  the 10 nF (C93, C45) at J23 where the reading leaves. Not done: right of U18 there are 1.8 mm between its box and R50,
+  R51 (channel R) for a 2.0 mm part box, beside U6's pin 1 sits a MOT_L_IN2 via, and either move means routing several
+  stored nets again (Freerouting or by hand and `adopt`). Minor: the node is held at 1.5 and 2.94 kohm, the runs are
+  over the solid In1 plane, no motor copper would change.
 - Unverified as before: the DRV8231A's overcurrent trip, the side-brush motor's stall current (motor not chosen), the PH
   connectors' contact rating, the current mirror's error at 0.3 A.
 - Hand-soldering: both outer ground pours are solid on J22's and J23's ground pins (the engine's default; on 2 layers the
