@@ -829,6 +829,7 @@ def run(lay, cfg):
     b = lay.board
     counts = build(b, cfg)
     b.Save(lay.board_file)
+    S.write_stackup(lay.board_file)
     lines, stats = copper_report(b, cfg)
     print(f"route: {counts['table_tracks']} table track segments and {counts['table_vias']} table vias, "
           f"{counts['routed_tracks']} stored track segments and {counts['routed_vias']} stored vias, "

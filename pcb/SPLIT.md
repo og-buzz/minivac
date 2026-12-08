@@ -1,4 +1,4 @@
-# Three-board split of the main board: POWER, DRIVES, CONTROL, joined by cables (placement stage)
+# Three-board split of the main board: POWER, DRIVES, CONTROL, joined by cables (placed and routed)
 
 The crowded 6-layer main board (`board/`, 145.3 x 49.3 mm, parts on both sides) is replaced, as a trial, by three simpler
 boards: `power/`, `drives/`, `control/`. The aim is manufacturability at PCBWay with its standard rules (`PCBWAY.md`): anyone
@@ -9,8 +9,9 @@ The first version stacked the boards on Samtec ESQ stacking sockets; the stack w
 version does not stack them. POWER and CONTROL lie flat side by side on the upper level; DRIVES sits on its own over the drive
 motors. The boards are joined by three cables (section 2). The places of the boards in the body are not fixed yet.
 
-This stage ends before routing: the boards have their parts, nets, outlines, holes, fiducials and every part placed by script;
-there is no copper yet. `board/`, `pack/` and `camera/` are unchanged. Nothing was ordered or uploaded.
+The placement stage (parts, nets, outlines, holes, fiducials, every part placed by script) was followed on 2026-12-06 by routing:
+all three boards are routed on 4 layers, and the three layout scripts report 0 unconnected items and 0 DRC errors (section 9).
+`board/`, `pack/` and `camera/` are unchanged (not re-checked here). Nothing was ordered or uploaded.
 
 | Board | Size (mm) | Copper layers | Parts on | Footprints (from the old board + added) | Fill of the top side |
 |---|---|---|---|---|---|
@@ -249,7 +250,7 @@ The headers' courtyards reach 15.7 mm (2.54 mm headers) and 11.2 mm (2.00 mm hea
 the compact outlines caused: on DRIVES the four 100 uF bulk capacitors from beside their drivers to a row along the rear edge, all lying flat
 (x 8.0 .. 17.3, 17.9 .. 27.2, 43.9 .. 53.2, 53.6 .. 62.9, so the brush and side-brush plugs at the ends clear them; the 0.1 and 10 uF stay at the pin); on CONTROL the sounder from the rear
 right to the right end in front of the camera lead; FID positions on all three (each kept 5 mm in from the edges and 4 mm from
-the holes). Rear edge clear of plugs (2026-12-06, body packaging study): POWER's fan power J18 moved from the rear edge to the right end behind USB-C, DRIVES' J5 and J27 to the left and right ends behind J6 and J7, without a change of outline; POWER's regulator inductor L3 moved 4.4 mm left to make room for J18, and the bench button SW1 (QON) moved from the right end to the front-centre of the board (it is bench use only), DRIVES' fiducial FID2 from (65.5, 30.5) to (65.5, 15.0). The time-of-flight lead J15 stays behind J25 (top entry), the gyro U10 left of the supervisor.
+the holes). Rear edge clear of plugs (2026-12-06, body packaging study): POWER's fan power J18 moved from the rear edge to the right end behind USB-C, DRIVES' J5 and J27 to the left and right ends behind J6 and J7, without a change of outline; POWER's regulator inductor L3 moved 4.4 mm left to make room for J18, and the bench button SW1 (QON) moved from the right end to the front-centre of the board (it is bench use only; at the routing stage 88 of POWER's 105 parts were placed again, `power/README.md`, but connectors, holes, fiducials and the outline did not move), DRIVES' fiducial FID2 from (65.5, 30.5) to (65.5, 15.0). The time-of-flight lead J15 stays behind J25 (top entry), the gyro U10 left of the supervisor.
 
 Heights (tallest parts, mated): POWER J18 11.0 mm (fan power, VH), J20 10.0 mm (Micro-Fit, assumed, Molex drawing not read);
 DRIVES J22 10.0, J23 8.8, the bulk capacitors 7.7; CONTROL J19 9.8 (fan signal, XH vertical), J25 8.8 (LCSC listing), J26 and
@@ -266,13 +267,19 @@ sensor leads (open question 1).
 
 ## 5. Layers and sides
 
-- POWER: 4 layers, 1.6 mm (PCBWay's default 4-layer stackup was not read; `PCBWAY.md` has only their 6-layer table), In1
-  solid GND, In2 VSYS plane (the zones are drawn; not filled). All parts on top. J1 (USB-C) has its front face on the right
+- Stackup, all three boards: 4 copper layers, 35 um copper everywhere, dielectrics 0.11 / 1.13 / 0.11 mm (Er 4.29 / 3.96),
+  written into each board file by `control/splitlib.py` (`STACKUP_4L`) from PCBWay's 1.6 mm 4-layer table (read 2026-12-08).
+  PCBWay's pages give more than one 4-layer build and the build it makes for an order is unconfirmed; details and sources in
+  `PCBWAY.md`, "Stackup written into the three split boards". Hole-wall copper: PCBWay states 18 to 25 um.
+- POWER: 4 layers, 1.6 mm, routed (2026-12-06, 12 passes of Freerouting plus script-drawn power copper, `power/README.md`): In1
+  solid GND (one piece of 2961 mm2, 85 % of the board, plus seven small pieces of about 1 mm2 at J21), In2 VSYS plane, no track
+  on either; 902 track segments (F.Cu 744, B.Cu 158) and 339 vias. All parts on top. J1 (USB-C) has its front face on the right
   edge (courtyard 0.5 mm past it, shell pads 1.9 mm from the edge), so that a USB plug can reach it.
 - DRIVES: 4 layers since 2026-12-06, In1 solid GND with no track, In2 VMOT plane, all parts on top. Routed on 2026-12-06
   (`drives/README.md`): every connection, no DRC error, In1 one piece over 84 % of the board, In2 one piece over 81 %. The
   2-layer version before it (B.Cu a ground plane) routed with 35 jumps under the plane (152 mm in all).
-- CONTROL: 4 layers, In1 GND, In2 +3V3_AON plane, all parts on top.
+- CONTROL: 4 layers, In1 GND (8 pieces, the largest 3599 mm2, 83 % of the board), In2 +3V3_AON plane (its only track is the
+  +3V3_AON tie at J26, 2 segments), all parts on top; routed, 1997 track segments (F.Cu 1367, B.Cu 628) and 472 vias.
 - Every board: four M3 holes with a copper keep-out of 3.5 mm radius (rule areas on every copper layer) and no part within
   4.0 mm of a hole centre (the holes are unplated); three fiducials (1 mm copper, 2 mm mask opening) on the top side, the dot's
   edge 5.0 mm or more from every board edge, no part within 2 mm of a fiducial centre and no fiducial within 4.0 mm of a hole
@@ -287,7 +294,8 @@ sensor leads (open question 1).
   panel; the boards no longer keep a 3 mm part margin of their own. J1 (USB-C) is the exception: its courtyard reaches 0.5 mm
   past the right edge of POWER, so that edge must be tab-routed, not V-cut, with the panel gap clear of it (open question 2).
 - PCBWay rules written into each board's `.kicad_pro` and `.kicad_dru` by the layout scripts: track 0.127 mm, clearance
-  0.152 mm, via 0.60 / 0.30 mm with 0.15 mm ring, via copper 0.152 mm from every pad, copper 0.5 mm from the edge, 1 oz.
+  0.152 mm, via 0.60 / 0.30 mm with 0.15 mm ring, via copper 0.152 mm from every pad, copper 0.5 mm from the edge, 1 oz
+  (the boards are laid out with 1 oz inner copper too, as in the stackup above).
 - All three boards single-sided for assembly (no part on the bottom): SMD reflow on top, the through-hole parts (POWER: J1's
   shell pins, J2, J3, J18, J20, J21; DRIVES: J5, J22, J23, J27; CONTROL: J17, J19, J25, J26) wave, selective or hand soldered
   from underneath.
@@ -339,19 +347,27 @@ header and 870 of its socket, 834 of the 2 x 13 socket. B-3000R26P-0110 is the t
 Written as rules in `power/layout_power.py` (C1..C5) and kept by its tables; from TI's layout guidance as summarised in
 `board/charger.ato` ("Layout rules from the DS").
 
-- C1: U2 turned 180 degrees: its power pins (VSYS 25, SW2 26, GND 27, SW1 28, PMID 29) face the rear; L2 sits behind it, SW1
-  and SW2 run straight back to L2 on the top layer. The PMID capacitors sit at pin 29's side, the SYS capacitors at pin 25's.
-  TI's rule 2 (SW1, SW2 to the inductor through vias under the IC to an inner layer) is not followed: a via between or on
-  0.4 mm pads is not possible under the PCBWay rules; the top-layer path is about 9 mm.
-- C2: GND is pin 27 only (no exposed pad). It is fed by a 0.2 mm copper tongue straight out between SW1 and SW2 to two ground
-  vias beyond the pad end; no via on any pad. The capacitors' ground pads return to the same top-layer ground and through their
-  own vias to In1. (`control/escape_trial.py` drew this: tongue 0.25 mm from the SW tracks, the vias 0.166 mm from them.)
-- C3: nothing in the corridor between U2's rear pins and L2 (keep-out box in the script); no signal under SW1/SW2 on In2 or
-  the bottom; In1 under them solid ground.
+- C1: U2 turned 180 degrees: its power pins (VSYS 25, SW2 26, GND 27, SW1 28, PMID 29) face the rear; L2 sits behind it,
+  SW1 and SW2 run straight back to L2's pads on the top layer. The PMID capacitors sit at pin 29's side, the SYS capacitors at
+  pin 25's. TI's rule 2 (SW1, SW2 to the inductor through vias under the IC to an inner layer) is not followed: a via between
+  or on 0.4 mm pads is not possible under the PCBWay rules. The script puts L2's pads' front ends 6.6 mm behind U2's rear pin
+  ends; the earlier figure "top-layer path about 9 mm" was not re-measured (unverified).
+- C2: GND pins 10, 11 and 27 (U2 has no exposed pad) are joined on the top layer under U2's body and go to In1 through three
+  vias under the body, none on a pad; pin 27 has no tongue between SW1 and SW2. Each PMID, SYS, BAT, VBUS and REGN capacitor
+  has its own ground via at its ground pad, not under the switch nodes. (The earlier plan, a 0.2 mm tongue between SW1 and SW2
+  to two vias beyond the pad end, is what `control/escape_trial.py` drew; whether that script was changed to match was not
+  checked.)
+- C3: nothing in the corridor between U2's rear pins and L2 (keep-out box in the script). Under SW1, SW2 and L2 the bottom
+  layer is a ground block (x 29.6 to 38.4, y 19.9 to 32.4) in which only the two bootstrap return links (nets CHG_SW1 and
+  CHG_SW2 themselves) and the nine VSYS vias of the SYS copper at its left edge run (`power/README.md`); on top a ground block
+  round L2's body keeps the routing away; In1 under them is solid ground, In2 the VSYS plane, no track on either. The
+  regulators' inductors L1 and L3 have the same bottom ground block.
 - C4: VBUS capacitors and the snubber at the VBUS pins (right side, toward the USB-C input); BAT capacitors at pins 22/23 (left
-  side, toward the BATFET Q1 and the shunt); REGN and BTST capacitors at their pins.
-- C5: the front side of U2 (QON, CE, SCL, SDA) kept free of parts between U2 and J21 (keep-out box from J21's rear to U2's
-  fan-out); BATP and the NTC on the sides, away from the switch nodes.
+  side, toward the BATFET Q1 and the pack input); REGN and BTST capacitors at their pins.
+- C5: the setting pins leave on the left side, in the 2.7 mm between U2 and Q1's gate pad: NTC, ILIM and BATP drop to the
+  bottom layer at once (three vias in front of the pins) and run left under their parts; BTST2 goes to C12 in front of the gap;
+  PROG and INT go straight forward to R12 and R10. The I2C, QON and CE lines leave on the front side toward J21 (a keep-out
+  box between U2 and J21 holds them).
 
 ## 9. Feasibility, per board, with numbers
 
@@ -362,19 +378,19 @@ From the layout scripts' checks (run them to reproduce) and `control/escape_tria
 | Parts placed, overlaps | 98 + holes, fiducials; 0 | 62; 0 | 125; 0 |
 | Outline | 76 x 46 mm | 71 x 44 mm | 87 x 50 mm |
 | Fill of the top side (courtyards) | 2150 mm2: 62 % of the board, 70 % of the usable area | 1889 mm2: 60 % / 69 % | 2785 mm2: 64 % / 71 % |
-| Ratsnest (planes left out) | GND, VSYS out: 123 connections, 1240 mm | GND, VMOT out: 80 connections, 808 mm (2 layers, GND out: 97, 853 mm) | GND, +3V3_AON out: 218 connections, 2640 mm |
-| Straight-line crossings (different nets) | 210 (165 pairs of nets) | 131 (104 pairs of nets); 2 layers: 120 without the VMOT pour (101) | 774 (685 pairs of nets) |
-| Routing demand (RUDY) against the signal layers | peak 0.39, 95th percentile 0.19 (2 layers) | peak 0.22, 95th percentile 0.17 (2 layers; 1 layer before 2026-12-06: 0.54 / 0.35) | peak 0.49 at the supervisor's front left corner, 95th percentile 0.32 (2 layers) |
-| DRC, all but unconnected items | 5: silk of J1 at the edge (2), silk of J2 over its own pads (2), J1's footprint differs from its library copy (1) | 8: silk of J5 clipped by solder mask (4), silk of C41 over J23's silk (4) | 5: silk of J17 over its pads (2), J25's pin-1 silk clipped by its own mask opening (2), J16's library copy (1) |
+| Ratsnest (planes left out; POWER re-placed at the routing stage, the others as placed) | GND, VSYS out: 123 connections, 782 mm | GND, VMOT out: 80 connections, 808 mm (2 layers, GND out: 97, 853 mm) | GND, +3V3_AON out: 218 connections, 2640 mm |
+| Straight-line crossings (different nets) | 130 (110 pairs of nets) | 131 (104 pairs of nets); 2 layers: 120 without the VMOT pour (101) | 774 (685 pairs of nets) |
+| Routing demand (RUDY) against the signal layers | peak 0.48, 95th percentile 0.16 (2 layers) | peak 0.22, 95th percentile 0.17 (2 layers; 1 layer before 2026-12-06: 0.54 / 0.35) | peak 0.49 at the supervisor's front left corner, 95th percentile 0.32 (2 layers) |
+| DRC (all three: 0 unconnected items, 0 errors) | 7 warnings: silk_overlap 2 (J21, R15), silk_over_copper 2 (J2), silk_edge_clearance 2 (J1), lib_footprint_mismatch 1 (J1) | 8 warnings: silk_over_copper 4, silk_overlap 4 (causes as at the placement stage: silk of J5 clipped by solder mask, silk of C41 over J23's silk; not re-checked) | 5 warnings: silk_over_copper 4, lib_footprint_mismatch 1 (causes as at the placement stage: silk of J17 and J25, J16's library copy; not re-checked) |
 
-All DRC items left are silkscreen warnings and library-copy notes, as before; the silk is tidied at the routing stage. Each
+All DRC items left are silkscreen warnings and library-copy notes; the silk was not tidied at the routing stage (`power/README.md` leaves it). Each
 script, run twice in a row, gives the same place for every footprint (checked on 2026-12-06 with a dump of all positions; the
 cause of POWER's earlier alternation between two results is in `control/splitlib.py`'s docstring: float noise in footprint
 offsets read back from the board file, now rounded).
 
 The compact outlines (section 4) raised the fill to about 70 % of the usable area on all three boards, from 58 / 46 / 73 % on
 100 x 50 mm (POWER / DRIVES / CONTROL). The routing demand stayed close to the 100 x 50 mm figures: POWER peak 0.39 and 95th
-percentile 0.19 (was 0.44 / 0.14), DRIVES 0.54 / 0.35 (0.55 / 0.28), CONTROL 0.49 / 0.32 (0.46 / 0.31); the 2.00 mm header made
+percentile 0.19 at the placement stage (was 0.44 / 0.14; 0.48 / 0.16 after its parts were placed again for routing), DRIVES 0.54 / 0.35 on its one signal layer (0.55 / 0.28; 0.22 / 0.17 on two), CONTROL 0.49 / 0.32 (0.46 / 0.31); the 2.00 mm header made
 seam C's courtyard 290 mm2 smaller on POWER and CONTROL. Every part found a place with its clearances and the fan-out rings of
 U12 and U10 are clear. DRIVES' one signal layer was then the tightest by the 95th percentile (0.35; 0.17 on its two signal layers since 2026-12-06); CONTROL remains the board with
 the most connections. For comparison: the stacked version gave POWER 0.33 / 0.16, DRIVES 0.51 / 0.24, CONTROL 0.54 / 0.31
@@ -395,9 +411,9 @@ stacked version:
 
 **Verdict:**
 
-- POWER: holds on 76 x 46 mm, 4 layers, one side; routing demand low. The 4 layers are for the solid ground under the
-  charger's switch nodes (C3) and the VSYS plane, not for routing room. The tight points are the charger's power stage (C1..C5)
-  and its single ground pin; both are placement-compatible.
+- POWER: holds on 76 x 46 mm, 4 layers, one side; routed with every connection, DRC 0 unconnected and 0 errors; routing demand
+  low. The 4 layers are for the solid ground under the charger's switch nodes (C3) and the VSYS plane, not for routing room
+  (no track on In1 or In2). The tight points were the charger's power stage (C1..C5) and its single ground pin.
 - DRIVES: 71 x 44 mm, 4 layers and one side: 69 % fill with the side brush, no fine-pitch part (no fan-out vias). On 2 layers
   (the bottom a whole ground plane, one signal layer at a routing demand of 0.54 peak and 0.35 at the 95th percentile) it routed
   on 2026-12-06 with 35 jumps under the plane, 152 mm in all, above the guide of 15 to 20; so it went to 4 layers the same day,
@@ -405,9 +421,10 @@ stacked version:
   0.17), the motor outputs all on top. Routed with Freerouting: every connection, no DRC error, In1 one piece over 84 % of the
   board (`drives/README.md`).
 - CONTROL: 87 x 50 mm, 4 layers and one side hold for placement (71 % of the usable area, no overlap, the supervisor's and
-  gyro's fan-out rooms kept). 4 layers because the LQFP-64 and the gyro escape to vias on every pin in the worst case, the
-  218 connections need two signal layers (peak 0.49 against two), and the bus and sensor lines want a solid ground under them.
-  If it does not route, In2 (+3V3_AON) becomes a third signal layer.
+  gyro's fan-out rooms kept) and routed (every connection, DRC 0 unconnected and 0 errors). 4 layers because the LQFP-64 and
+  the gyro escape to vias on every pin in the worst case, the 218 connections need two signal layers (peak 0.49 against two),
+  and the bus and sensor lines want a solid ground under them. It routed without a third signal layer: In2 (+3V3_AON) carries
+  only a 2-segment tie at J26 (`control/README.md`).
 - Assembly: all three single-sided, ordered "Panel by PCBWay" (rails and panel by PCBWay; the smallest board they panelise is
   not stated, open question 9), fiducials on each board's part side, every part with an LCSC number except
   holes, fiducials, test pads and the Tag-Connect pads J16; the 0.4 mm QFN (U2) is the finest pitch (open point in `PCBWAY.md`).
@@ -474,7 +491,7 @@ remove that footprint from the board file first (pcbnew `RemoveNative`) or the b
 8. B-3000R26P-0110 stock was 95 on 2026-12-05; a builder may need another maker's 2 x 13 right-angle box header of the same
    footprint.
 9. PCBWay points still open in `PCBWAY.md`: whether a 0.4 mm QFN is in their assembly range, the fiducial mask opening (1.7 mm
-   on their assembly page, 2.0 mm used here), their default 4-layer stackup. Panels: PCBWay's pages give a 50 x 50 mm minimum
+   on their assembly page, 2.0 mm used here), their default 4-layer stackup (read 2026-12-08: two pages, two different 1.6 mm builds, none named as the order default; `PCBWAY.md`). Panels: PCBWay's pages give a 50 x 50 mm minimum
    assembly panel and "no size requirement" for tab-route or stamp-hole panels, but no minimum size for one board inside a
    panel: the smallest board they will panelise for assembly is unverified (the three outlines, 71 to 87 mm by 44 to 50 mm, are
    well over any figure seen). Also not stated: the rail width and the panel they would choose, whether they add rail fiducials

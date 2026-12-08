@@ -84,8 +84,8 @@ current unverified, from the design notes.
 | +3V3_AON, +5V_VIS | class 0.3 mm | 0.5 A, 0.4 A (regulator design points) | 2.1 C, 1.2 C |
 | AON_SW, V5_SW | 0.3 mm at the pin, 0.5 mm to the inductor | 0.6 A peak (U) | 3.1 C, 1.4 C |
 
-Vias: 0.6 / 0.3 mm everywhere (PCBWay's smallest standard; no via in or touching a pad). With 20 um plating (assumed;
-PCBWay's plating thickness was not read) IPC-2221 gives about 1.6 A per via for 10 C with its outer-layer constant and 0.8 A
+Vias: 0.6 / 0.3 mm everywhere (PCBWay's smallest standard; no via in or touching a pad). With 20 um plating (assumed, inside PCBWay's
+stated 18 to 25 um; 18 um gives 1.5 A and 0.74 A, 25 um 1.9 A and 0.95 A) IPC-2221 gives about 1.6 A per via for 10 C with its outer-layer constant and 0.8 A
 with the inner one; the drawn copper keeps 1 A per via or less at the design currents. The exceptions are faults and pulses:
 the motor feed at 5 A (until F2 opens) and the fan's 5 A start pulse.
 
@@ -134,7 +134,5 @@ the outline did not move.
 - The currents marked (U), above all the system load (6 A) and the charge current: at 5 A of switch current the switch-node
   copper gives 35 C by IPC-2221 and the BAT_IC neck 28 C at 6 A; both are short necks between wide copper and the figures
   overstate them, but nothing was measured. A charge current of 3 A or less keeps the switch nodes near 13 C.
-- Via plating thickness (20 um assumed) and PCBWay's default 4-layer stackup were not read.
+- Via plating thickness: 20 um assumed, PCBWay states a range of 18 to 25 um. The 4-layer stackup is in the board file (`../PCBWAY.md`, "Stackup written into the three split boards"); which build PCBWay makes is unconfirmed.
 - The silkscreen warnings (J21 and R15, J2) are left; J1's ground pins rely on its shell pins for the way to the planes.
-- `../SPLIT.md` still describes POWER at the placement stage (section 5) and the earlier charger plan in section 8 (C2: a
-  ground tongue between SW1 and SW2 to two vias; C5); the script's C1..C5 are what is built.

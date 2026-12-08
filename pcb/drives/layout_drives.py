@@ -393,7 +393,7 @@ POWER_PARTS = [(u, f"driver {c}") for c, u in (("U6", "mot.ch_l.u"), ("U5", "mot
 DECOUPLING = [(f"mot.ch_{c}.{k}", f"mot.ch_{c}.u") for c in "lbsr" for k in ("cvm1", "cvm2", "cbulk")]
 
 
-PLATING_MM = 0.020    # copper in a via barrel: IPC-6012 class 2 average (20 um); PCBWay's figure is not in PCBWAY.md (UNVERIFIED)
+PLATING_MM = 0.020    # copper in a via barrel: 20 um assumed; PCBWay's capabilities page gives 18-25 um hole copper, normal process, no average (pcb/PCBWAY.md, read 2026-12-08)
 
 
 def via_rise(amps, drill_mm, plating=PLATING_MM, outer=False):

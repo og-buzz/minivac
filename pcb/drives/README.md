@@ -90,8 +90,7 @@ Net classes (clearance 0.2 mm on the power classes, PCBWay's 0.152 mm elsewhere)
 | Default | the rest (signals, readings) | 0.2 mm | 0.6 / 0.3 | milliamps | - |
 
 Vias where the motor supply changes layer, with the current shared equally (IPC-2221 for the barrel with the inner-layer
-constant, the conservative one; the barrel plating taken as 20 um, IPC-6012 class 2's average, UNVERIFIED: PCBWay's figure is
-not in `../PCBWAY.md`). One via carries for a 10 C rise about 0.80 A (0.3 mm hole), 0.97 A (0.4 mm), 1.14 A (0.5 mm):
+constant, the conservative one; the barrel plating taken as 20 um, inside PCBWay's stated 18 to 25 um range (no average given; 18 um gives 0.74 A per via, 20 um 0.8 A, 25 um 0.95 A at 10 C; `../PCBWAY.md`). One via carries for a 10 C rise about 0.80 A (0.3 mm hole), 0.97 A (0.4 mm), 1.14 A (0.5 mm):
 
 | Place | Vias | Current | Per via | Rise |
 |---|---|---|---|---|
@@ -139,10 +138,10 @@ rules (`layouts/default/default.kicad_dru`).
 
 ## Open
 
-- Stackup: the board file's stackup table is still the 6-layer one from the atopile build (as on CONTROL). Nothing here
-  depends on impedance; set it to PCBWay's 4-layer build before ordering. PCBWay's default 4-layer stackup was not read
-  (`../SPLIT.md`, open question 9).
-- Via plating: 20 um assumed for the current figures above; PCBWay's hole-wall copper was not read.
+- Stackup: the layout script writes a 4-layer table (0.11 / 1.13 / 0.11 mm, 35 um copper) into the board file, from one of
+  PCBWay's two published 1.6 mm 4-layer builds; which build PCBWay makes is unconfirmed (`../PCBWAY.md`). Nothing here
+  depends on impedance.
+- Via plating: 20 um assumed for the current figures above; PCBWay states 18 to 25 um (`../PCBWAY.md`), no average.
 - The bulk capacitors' ripple current was not computed (one bridge's 0.65 A taken as the bound per capacitor).
 - The bulk capacitors' vias lie 1.25 mm inward from their pads, under the capacitor's body; whether PCBWay tents vias by
   default was not read.

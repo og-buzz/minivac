@@ -147,10 +147,10 @@ Checked by the script on every run:
 
 ## Open
 
-- Stackup: the board file's stackup table is still the 6-layer JLCPCB one from the atopile build (In1 to In4, 0.0994 / 0.55 /
-  0.1164 / 0.55 / 0.0994 mm). The board uses 4 copper layers, and PCBWay's default 4-layer stackup was not read. Nothing here
-  depends on impedance, but the table should be set to PCBWay's 4-layer build before ordering. The inner copper weight
-  (PCBWay lists 1 oz) changes nothing here (the planes only).
+- Stackup: the layout script writes a 4-layer table (0.11 / 1.13 / 0.11 mm, 35 um copper) into the board file, from one of
+  PCBWay's two published 1.6 mm 4-layer builds; which build PCBWay makes is unconfirmed (`../PCBWAY.md`, "Stackup written
+  into the three split boards"). Nothing here depends on impedance. The inner copper weight (1 oz) changes nothing here
+  (the planes only).
 - I2C over +3V3_AON: 60 % of the I2C length is on B.Cu, so its nearest plane is In2 (+3V3_AON), not ground. At 100 to 400 kHz
   with these lengths this was judged harmless (the return passes to ground through the decoupling capacitors). Keeping the
   I2C on F.Cu would need a new routing run with the I2C nets held to F.Cu; it was not tried.

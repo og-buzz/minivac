@@ -105,6 +105,45 @@ NETCLASSES = [
     ("Default", 0.152, 0.127, 0.6, 0.3),
     ("Power", 0.2, 0.5, 0.8, 0.4),
 ]
+# Stackup written into the board file after every save (pcbnew's Python API cannot edit it). PCBWay's 4-layer 1.6 mm table, 1 oz outer
+# and 35 um inner copper: dielectric 1-2 and 3-4 0.11 mm, Er 4.29; centre dielectric 2-3 1.13 mm, Er 3.96
+# (https://www.pcbway.com/blog/Engineering_Technical/stackup___pcbway.html, labelled "Old version 2019", read 2026-12-08).
+# NOT stated there: prepreg type, loss tangent, a separate core thickness. PCBWay's other page
+# (https://www.pcbway.com/multi-layer-laminated-structure.html) lists many different 4-layer builds; which one is built is not fixed
+# until the order. See pcb/PCBWAY.md, "Stackup". Material names and loss tangent are therefore left out.
+STACKUP_4L = """(stackup
+			(layer "F.SilkS" (type "Top Silk Screen"))
+			(layer "F.Paste" (type "Top Solder Paste"))
+			(layer "F.Mask" (type "Top Solder Mask") (color "Black") (thickness 0.01) (material "Solder mask") (epsilon_r 3.8) (loss_tangent 0))
+			(layer "F.Cu" (type "copper") (thickness 0.035))
+			(layer "dielectric 1" (type "prepreg") (thickness 0.11) (epsilon_r 4.29))
+			(layer "In1.Cu" (type "copper") (thickness 0.035))
+			(layer "dielectric 2" (type "core") (thickness 1.13) (epsilon_r 3.96))
+			(layer "In2.Cu" (type "copper") (thickness 0.035))
+			(layer "dielectric 3" (type "prepreg") (thickness 0.11) (epsilon_r 4.29))
+			(layer "B.Cu" (type "copper") (thickness 0.035))
+			(layer "B.Mask" (type "Bottom Solder Mask") (color "Black") (thickness 0.01) (material "Solder mask") (epsilon_r 3.8) (loss_tangent 0))
+			(layer "B.Paste" (type "Bottom Solder Paste"))
+			(layer "B.SilkS" (type "Bottom Silk Screen"))
+			(copper_finish "ENIG")
+			(dielectric_constraints no)
+		)"""
+
+
+def write_stackup(path):
+    """Replace the (stackup ...) block of the board file at path by STACKUP_4L (the file is saved text, the block is balanced)."""
+    with open(path) as f:
+        t = f.read()
+    i = t.index("(stackup")
+    d = 0
+    for j in range(i, len(t)):
+        d += (t[j] == "(") - (t[j] == ")")
+        if d == 0:
+            break
+    with open(path, "w") as f:
+        f.write(t[:i] + STACKUP_4L + t[j + 1:])
+
+
 DRU_TEXT = """(version 1)
 # Custom design rules of the split boards, written by the layout script (edit splitlib.py, not this file).
 # PCBWay standard process, 1 oz outer copper (pcb/PCBWAY.md): track 0.127 mm, clearance 0.152 mm, via 0.60/0.30 mm, ring 0.15 mm.
@@ -571,11 +610,13 @@ class Layout:
         if save:
             self.write_rules()
             b.Save(self.board_file)
+            write_stackup(self.board_file)
             self.saved = self.board_file
         else:
             os.makedirs(os.path.join(self.here, "build"), exist_ok=True)
             self.saved = os.path.join(self.here, "build", "trial.kicad_pcb")
             b.Save(self.saved)
+            write_stackup(self.saved)
 
     def copper_layers(self):
         n = self.board.GetCopperLayerCount()
