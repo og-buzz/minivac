@@ -17,11 +17,12 @@ Charger (BQ25798, U2) layout rules, from TI's layout guidance as carried in pcb/
 and the copper in route_table() keep them:
   C1  U2 turned 180 degrees: its power pins (VSYS 25, SW2 26, GND 27, SW1 28, PMID 29) face the rear, the inductor L2 sits behind it,
       SW1 and SW2 run straight back to L2's pads; the PMID capacitors sit right of that path at pin 29, the SYS capacitors left of it
-      at pin 25, so both loops (PMID - high-side switch - GND, SYS - low-side - GND) are short and close on the top layer.
+      at pin 25 (the 0.1 uF C24 and the 10 uF C19 behind it, so L2's pads start 9.8 mm behind the pin ends), so both loops
+      (PMID - high-side switch - GND, SYS - low-side - GND) are short and close on the top layer.
   C2  Ground: GND pins 10, 11 and 27 are joined on the top layer under U2's body (inner pad ends; no pins there) and go down to the
       In1 ground plane through five vias under the body (NO via on any pad, PCBWay rule); pin 27 has no tongue between SW1 and
       SW2. Each PMID, SYS, BAT, VBUS, REGN capacitor has its own ground via at its ground pad, not under the switch nodes; the
-      PMID and SYS 0.1 uF (C16, C24) two each. That island is closed on top (signal pins on three sides, SW1 and SW2 0.2 mm apart
+      PMID and SYS 0.1 uF (C16, C24) two each, the SYS 10 uF C19 three. That island is closed on top (signal pins on three sides, SW1 and SW2 0.2 mm apart
       round pin 27), so the capacitors' grounds meet it through In1.
   C3  Nothing sensitive under or beside the switch nodes: the corridor between U2's rear pins and L2 takes no part; the bottom
       layer under SW1, SW2 and L2 is a ground pour that the router treats as copper, so only the two BTST return links (SW nets
@@ -46,7 +47,8 @@ import splitroute as R  # noqa: E402
 
 SIZE = (76.0, 46.0)                      # outline W x H (mm); panelised by PCBWay (pcb/SPLIT.md, section 4)
 UX, UY = 34.0, 18.0                      # charger U2: J21 (seam C) centred in front of it, its front side 6.8 mm behind J21's courtyard
-LY = UY + 10.5                           # charger inductor L2's centre: its pads' front ends 6.6 mm behind U2's rear pin ends
+LY = UY + 13.7                           # charger inductor L2's centre: its pads' front ends 9.8 mm behind U2's rear pin ends, room
+                                         # for a SYS 10 uF at pin 25 (3.2 mm further back than until 2026-12-08)
 
 
 def u(dx, dy):
@@ -61,7 +63,9 @@ def make_cfg(W, H):
     keep_sw = (UX - 1.4, UY + 2.6, UX + 1.4, LY - 3.8)    # C3: between U2's rear pins and L2, between the SYS and PMID copper
     keep_sig = (UX - 2.6, UY - 6.5, UX + 2.4, UY - 2.8)   # C5: in front of U2, kept for the I2C, QON and CE lines to J21
     keep_set = (19.3, 11.2, UX - 2.5, UY - 0.5)           # C5: the setting parts' rows and their lines to U2's left pins
-    keep_pwr = [(UX - 5.0, UY + 2.4, UX - 1.6, UY + 5.8),   # the SYS copper and its vias (route_table)
+    keep_pwr = [(UX - 5.0, UY + 2.4, UX - 1.6, LY - 3.8),   # the SYS copper, its vias and the SYS 10 uF C19 (route_table)
+                (UX + 1.4, UY + 4.4, UX + 4.1, LY - 3.6),   # right of SW1 in front of L2: kept empty, as when L2 stood there
+                (38.4, 26.3, 41.3, 31.8),                   # C19's place until 2026-12-08: kept empty
                 (UX + 1.6, UY + 2.4, UX + 12.2, UY + 4.4),  # the PMID copper
                 (UX + 2.4, UY - 4.2, UX + 24.0, UY + 2.4),  # the VBUS copper, U2 to the fuse F1
                 (UX - 10.2, UY - 0.2, UX - 2.2, UY + 2.6)]  # the BAT_IC copper, Q1 to U2
@@ -104,7 +108,11 @@ def make_cfg(W, H):
             # charger power stage (C1..C5 above)
             "chg.u1": (UX, UY, 180),
             "chg.l1": (UX, LY, 180),
-            "chg.csys_hf": u(-2.0, 3.7) + (270,),              # SYS 0.1 uF at pin 25, ground by its own via
+            # SYS (pin 25): the 0.1 uF C24 across the island right behind the BAT copper, its VSYS pad toward the pin; the 10 uF C19
+            # behind it on the island, its VSYS pad toward the pin, its ground pad toward L2 (both boxes touch C9's, U2's, Q1's and
+            # L2's; that is what sets LY)
+            "chg.csys_hf": (30.51, 21.31, 180),
+            "chg.csys1": (31.465, 25.025, 270),
             "chg.cpmid_hf": u(2.0, 3.7) + (270,),                # PMID 0.1 uF at pin 29
             "chg.cpmid1": u(5.5, 4.9) + (270,),                  # PMID 10 uF, on the PMID copper right of SW1
             "chg.cpmid2": u(8.33, 4.9) + (270,),
@@ -121,11 +129,10 @@ def make_cfg(W, H):
             "chg.rprog": (31.4, 12.25, 0),
             "chg.cbatp": (20.6, 14.24, 0), "chg.rilim_top": (23.67, 14.24, 180), "chg.rilim_bot": (27.12, 14.24, 180),
             "chg.rbatp": (21.4, 17.5, 270),
-            # the 10 uF on VSYS (all the same part, CL31A106KAHNNNE): no 1206 fits at U2's SYS pin 25 (BAT capacitors C8, C9 on
-            # its left, L2 behind, the SW2 copper on its right; README.md, "Open"), so the two nearest places hold SYS capacitors
-            # C19, C20 on a VSYS pour with three vias to In2; each regulator's own 10 uF (C2 for U1, C81 for U15) sits on its
-            # VIN pin's copper, 5.4 and 4.8 mm from the pin; SYS capacitors C22, C23 take the places the search gave C2 and C81
-            "chg.csys1": (39.85, 29.2, 270), "chg.csys2": (44.6, 27.7, 0),
+            # the other 10 uF on VSYS (all the same part, CL31A106KAHNNNE): C20 right of L2 on a VSYS pour with two vias; each
+            # regulator's own 10 uF (C2 for U1, C81 for U15) sits on its VIN pin's copper, 5.4 and 4.8 mm from the pin; SYS
+            # capacitors C22, C23 take the places the search gave C2 and C81
+            "chg.csys2": (44.6, 27.7, 0),
             "aon.cin1": (17.155, 41.57, 270),                    # on a track from F2's VSYS pour, which also feeds U1's VIN
             "vis5.cin1": (43.11, 34.45, 90),                     # on a track to C83 and U15's VIN
             "chg.csys4": (50.76, 28.55, 0), "chg.csys5": (58.36, 26.2, 0),
@@ -147,7 +154,7 @@ def make_cfg(W, H):
             "aon.rbst": (24.65, H - 10.07, 90), "aon.cbst": (26.75, H - 10.12, 270),
             "aon.rfbt": (28.0, H - 12.9, 180), "aon.rfbb": (28.0, H - 14.9, 0), "aon.css": (28.0, H - 17.0, 0),
             "aon.cout1": (31.45, H - 4.7, 90), "aon.cout2": (34.3, H - 4.7, 90),
-            "vis5.cout1": (38.55, H - 4.7, 90), "vis5.cout2": (38.55, H - 10.6, 90),
+            "vis5.cout1": (38.55, H - 4.7, 90), "vis5.cout2": (39.55, H - 11.3, 90),   # C85 right of L2's box
             "vis5.rbst": (51.34, H - 10.8, 90), "vis5.cbst": (51.59, H - 6.8, 90), "vis5.rfbt": (48.84, H - 13.8, 270),
             "vis5.rfbb": (52.09, H - 14.05, 0), "vis5.css": (46.34, H - 14.05, 90), "vis5.rpd": (53.86, H - 10.8, 90),
             # fuses: VSYS (pad 1) from the In2 plane through vias, so each fuse sits at the lead it feeds
@@ -158,7 +165,8 @@ def make_cfg(W, H):
             "chg.led1": (38.25, 12.3, 0), "chg.rled": (41.75, 12.3, 180),
             # test pads, each at the copper it serves
             "tp_bat": (23.67, 20.0, 0), "tp_pack_pos": (15.6, 30.55, 0), "tp_vbus": (53.0, 15.4, 0), "tp_vsys": (52.0, H - 2.6, 0),
-            "tp_3v3_aon": (32.4, H - 10.6, 0), "tp_5v_vis": (35.3, H - 10.6, 0), "tp_gnd1": (9.6, H - 2.6, 0),
+            "tp_3v3_aon": (32.4, H - 9.2, 0), "tp_5v_vis": (35.3, H - 9.2, 0),   # behind L2
+            "tp_gnd1": (9.6, H - 2.6, 0),
             "tp_mon_alert": (15.6, 33.15, 0),
             "tp_ntc": (9.0, 37.65, 0),                           # the NTC test pad, behind the NTC lead J2
         },
@@ -201,11 +209,10 @@ KEEP_POURS = [(20.4, 17.7, 28.0, 21.6), (20.4, 21.6, 24.0, 25.6),   # BAT, Q1 to
 # a ground via beside each ground pad that the routing leaves without one (address, pad, via x, y, bends of the link)
 GND_VIAS = [("chg.rt2", 2, 19.43, 12.75), ("chg.rilim_bot", 2, 26.21, 13.35), ("chg.cbatp", 2, 21.16, 15.03),
             ("chg.cbat1", 2, 25.07, 27.04), ("chg.cbat2", 2, 27.9, 27.04), ("chg.cpmid1", 2, 39.5, 25.69),
-            ("chg.cpmid2", 2, 42.33, 23.29), ("chg.cpmid3", 2, 45.16, 23.29), ("chg.csys1", 2, 39.85, 32.15),
-            ("chg.csys2", 2, 45.95, 29.08),
+            ("chg.cpmid2", 2, 42.33, 23.29), ("chg.cpmid3", 2, 45.16, 23.29), ("chg.csys2", 2, 45.95, 29.08),
             ("chg.csnub", 2, 53.69, 12.65), ("chg.d_ntc", 2, 11.1, 30.85), ("mon.cvs", 2, 24.74, 30.81),
             ("mon.u1", 7, 20.98, 32.48, [(21.2, 32.0)]), ("aon.u1", 4, 21.61, 37.66), ("vis5.u1", 4, 48.1, 37.11),
-            ("vis5.css", 2, 46.18, 30.36), ("vis5.cout1", 2, 38.32, 40.99), ("vis5.cout2", 2, 37.16, 33.01),
+            ("aon.rfbb", 2, 29.5, 30.3), ("vis5.css", 2, 46.18, 30.36), ("vis5.cout1", 2, 38.32, 40.99), ("vis5.cout2", 2, 39.55, 31.7),
             ("vis5.cin2", 2, 54.9, 21.95), ("vis5.rpd", 2, 54.76, 34.45)]
 
 
@@ -267,30 +274,39 @@ def charger_copper():
     tracks.append(("CHG_STAT", "F.Cu", 0.15, [u(1.35, 1.57), u(1.14, 0.65)]))
     via("CHG_STAT", *u(1.14, 0.65))
     # switch nodes: SW2 (pin 26) and SW1 (pin 28) straight back from the pins, widening to L2's pads (pad 2 SW2 left, pad 1 SW1
-    # right); 0.2 mm apart behind GND pin 27, which has its ground under the body
+    # right); 0.2 mm apart behind GND pin 27, which has its ground under the body. SW2's outer edge turns 0.5 mm later than
+    # SW1's, to keep 0.2 mm from C19's ground pad beside it
     L = LY - UY
     pour("SW2", "CHG_SW2", [u(-0.65, 1.95), u(-0.1, 1.95), u(-0.1, L - 3.5), u(-1.7, L - 1.9), u(-1.7, L - 1.1), u(-3.9, L - 1.1),
-                            u(-3.9, L - 2.0), u(-1.4, L - 4.5), u(-1.4, 3.2), u(-0.65, 3.2)])
+                            u(-3.9, L - 2.0), u(-1.4, L - 4.0), u(-1.4, 3.2), u(-0.65, 3.2)])
     pour("SW1", "CHG_SW1", [u(0.1, 1.95), u(0.65, 1.95), u(0.65, 3.2), u(1.4, 3.2), u(1.4, L - 4.5), u(3.9, L - 2.0),
                             u(3.9, L - 1.1), u(1.7, L - 1.1), u(1.7, L - 1.9), u(0.1, L - 3.5)])
-    # SYS (pin 25): out behind the SDRV corner, then left of SW2: the 0.1 uF (C24) and nine vias to the In2 plane
-    pour("VSYS at U2", "VSYS", [u(-1.05, 1.95), u(-0.8, 1.95), u(-0.8, 3.0), u(-1.6, 3.0), u(-1.6, 5.6), u(-5.0, 5.6),
+    # SYS (pin 25): out behind the SDRV corner, then left of SW2 over the island (DS 8.4.1 rule 1): the 0.1 uF C24 first, the
+    # 10 uF C19 behind it, both VSYS pads toward the pin; nine vias to the In2 plane in two columns left of C19, none between
+    # the pin and the capacitors (the ground return under them in In1 stays whole)
+    pour("VSYS at U2", "VSYS", [u(-1.05, 1.95), u(-0.8, 1.95), u(-0.8, 3.0), u(-1.6, 3.0), u(-1.6, 7.61), u(-5.0, 7.61),
                                 u(-5.0, 2.85), u(-2.2, 2.85), u(-2.2, 2.4), u(-1.05, 2.4)])
-    for dx in (-4.55, -3.7, -2.85):
-        for dy in (3.3, 4.2, 5.1):
-            via("VSYS", *u(dx, dy))
-    via("GND", *u(-2.0, 4.85))                     # C24's ground: two vias, the second at the island's rear edge, where it
-    via("GND", *u(-2.0, 5.67))                     # also meets the top ground pour left of SW2
-    tracks.append(("GND", "F.Cu", 0.3, [R.P("chg.csys_hf", 2), u(-2.0, 4.85), u(-2.0, 5.67)]))
+    for x in (29.3, 30.12):
+        for y in (22.91, 23.71, 24.51, 25.31):
+            via("VSYS", x, y)
+    via("VSYS", 31.05, 22.2)
+    via("GND", 29.3, 21.31)                        # C24's ground: two vias, left of and behind its ground pad
+    via("GND", 30.09, 22.06)
+    tracks.append(("GND", "F.Cu", 0.3, [R.P("chg.csys_hf", 2), (29.3, 21.31)]))
+    tracks.append(("GND", "F.Cu", 0.3, [R.P("chg.csys_hf", 2), (30.09, 22.06)]))
+    # C19's ground pad: a top pour joined to C9's ground pad on its left, three vias to In1 (two left, one behind toward L2,
+    # outside L2's body and 0.3 mm from SW2's edge)
+    pour("GND at C19", "GND", [(28.5, 25.81), (32.35, 25.81), (32.35, 27.45), (31.5, 28.2), (28.5, 28.2)])
+    for x, y in ((29.3, 26.6), (30.12, 26.6), (31.5, 27.85)):
+        via("GND", x, y)
     # PMID (pin 29): out behind the STAT corner, then right of SW1: the 0.1 uF (C16) and the three 10 uF
     pour("PMID", "CHG_PMID", [u(0.85, 1.95), u(1.1, 1.95), u(1.1, 2.4), u(2.0, 2.4), u(2.0, 2.6), u(12.2, 2.6), u(12.2, 4.3),
                               u(1.6, 4.3), u(1.6, 3.0), u(0.85, 3.0)])
     via("GND", *u(2.0, 4.85))                      # C16's ground, two vias
     via("GND", *u(2.0, 5.67))
     tracks.append(("GND", "F.Cu", 0.3, [R.P("chg.cpmid_hf", 2), u(2.0, 4.85), u(2.0, 5.67)]))
-    # the SYS 10 uF nearest to pin 25 (C19, C20, right of L2): both VSYS pads on one pour, two vias to In2 between them besides
-    # the routed one under C19 (C19's ground has its own via, GND_VIAS)
-    pour("VSYS at C19, C20", "VSYS", [(38.9, 26.8), (43.85, 26.8), (43.85, 28.6), (38.9, 28.6)])
+    # the SYS 10 uF C20 right of L2: its VSYS pad on a pour with two vias to In2 (its ground has its own via, GND_VIAS)
+    pour("VSYS at C20", "VSYS", [(40.9, 26.8), (43.85, 26.8), (43.85, 28.6), (40.9, 28.6)])
     via("VSYS", 41.49, 27.25)
     via("VSYS", 41.49, 28.1)
     # BAT (pins 22, 23) to Q1's sources and, behind Q1, to the BAT capacitors C8, C9
@@ -405,7 +421,7 @@ def feeds_copper(W, H):
     pour("GND under charger SW", "GND", [(29.6, 19.9), (38.4, 19.9), (38.4, LY + 3.9), (29.6, LY + 3.9)], layer="B.Cu")
     # and on top round L2's body, behind the SW copper and along both sides of it (its edges parallel to the SW copper, so the
     # fill leaves no slivers): no other net passes beside or under L2
-    pour("GND round L2", "GND", [(29.3, UY + 5.6), (29.9, UY + 5.6), (29.9, LY - 0.9), (38.1, LY - 0.9), (38.1, UY + 5.0),
+    pour("GND round L2", "GND", [(29.3, UY + 7.81), (29.9, UY + 7.81), (29.9, LY - 0.9), (38.1, LY - 0.9), (38.1, UY + 5.0),
                                  (38.7, UY + 5.0), (38.7, LY + 3.9), (29.3, LY + 3.9)])
     pour("GND under L1", "GND", [(19.9, 37.5), (30.1, 37.5), (30.1, H - 0.8), (19.9, H - 0.8)], layer="B.Cu")
     pour("GND under L3", "GND", [(39.9, 37.5), (50.1, 37.5), (50.1, H - 0.8), (39.9, H - 0.8)], layer="B.Cu")
