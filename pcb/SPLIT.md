@@ -69,7 +69,7 @@ that the plug and the cable lie beyond the edge and add no height over the board
 
 | Seam | Boards | Board connectors | Family, why | Pins | Cable |
 |---|---|---|---|---|---|
-| A | POWER - DRIVES | J20 (POWER), J22 (DRIVES): Molex 43045-0400, LCSC C122413 | Micro-Fit 3.0, 3.0 mm, locking wire-to-board power connector: motor current, latch, polarised housing; 8.5 A per contact as listed (LCSC) against 1.15 A | 2 x 2 | 2 x 20 AWG, 60 to 150 mm |
+| A | POWER - DRIVES | J20 (POWER), J22 (DRIVES): Molex 43045-0400, LCSC C122413 | Micro-Fit 3.0, 3.0 mm, locking wire-to-board power connector: motor current, latch, polarised housing; 8.5 A per contact as listed (LCSC) against 1.15 A | 2 x 2 | 4 x 20 AWG (two VMOT, two GND: every cavity wired), 60 to 150 mm |
 | B | DRIVES - CONTROL | J23 (DRIVES), J25 (CONTROL): Ckmtw B-3000R26P-0110, LCSC C146626 | Shrouded IDC box header, 2.54 mm, centre key: logic and readings at milliamps, one flat cable for 26 lines, sockets pressed in a vice | 2 x 13 | 26-way 1.27 mm flat cable, 28 AWG, 60 to 150 mm |
 | C | POWER - CONTROL | J21 (POWER), J26 (CONTROL): Xunda XDJN200-2-10-W-5.7-G0, LCSC C22371480 | Box header like B's, but 2.00 mm pitch: a cable C socket cannot mate with B's 2.54 mm headers, nor B's with C's (below) | 2 x 10 | 20-way 1.0 mm flat cable, 30 AWG (assumed), 60 to 150 mm |
 
@@ -325,8 +325,8 @@ database on 2026-12-05 (part number, pin count, rating as listed there). The fla
 | Cable | Part | Maker, part number | LCSC | Quantity |
 |---|---|---|---|---|
 | A | Receptacle housing, Micro-Fit 3.0, 2 x 2, with latch | Molex 43025-0400 | C122417 | 2 |
-| A | Crimp terminal, female, tin, 20..24 AWG | Molex 43030-0001 | C259786 | 4 (plus spares) |
-| A | Stranded wire, 20 AWG, red and black | any | | 2 x 60..150 mm |
+| A | Crimp terminal, female, tin, 20..24 AWG | Molex 43030-0001 | C259786 | 8 (plus spares) |
+| A | Stranded wire, 20 AWG, red and black | any | | 4 x 60..150 mm (2 red, 2 black); all four cavities are wired, so that one failed crimp does not leave the motor return to cables B and C |
 | B | IDC socket, 2 x 13, 2.54 mm, with strain relief | Ckmtw I-1010326P-B000 | C146595 | 2 |
 | B | Flat cable, 26-way, 1.27 mm pitch, 28 AWG | for example 3M 3365/26 (UNVERIFIED: not in a parts source available here) | | 60..150 mm |
 | C | IDC socket, 2 x 10, 2.00 mm | Ckmtw I-1012220P-B000 | C146591 | 2 |

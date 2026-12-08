@@ -40,7 +40,7 @@ net classes in `default.kicad_pro` change from run to run (KiCad writes them so)
 
 ## Copper (state of 2026-12-06)
 
-Four layers, PCBWay's standard 4-layer build: 1.6 mm, 1 oz outer copper (`../PCBWAY.md` lists inner copper from 1 oz for 4 to
+Four layers, 1.6 mm, 1 oz outer copper, stackup 0.11 / 1.13 / 0.11 mm as written into the board file (which of PCBWay's 4-layer builds is made is not confirmed, see `../PCBWAY.md`) (`../PCBWAY.md` lists inner copper from 1 oz for 4 to
 10 layers; the planes are the only inner copper, so the weight changes nothing here). 4 layers since 2026-12-06, so that the
 motor drivers have an unbroken ground plane; it was 2 layers with 35 jumps through the bottom ground plane before.
 
@@ -71,12 +71,12 @@ capacitor). Drawn in this order:
    connections unrouted (the crossing pairs at J6, J7 and J27); its fallback strategy routed everything, the optimizer ran
    5 passes; 3.4 minutes in all. The `source` line of `layout_routed.json` has the whole command;
 3. ground pours on F.Cu and B.Cu, and ground stitching vias on a 5 mm grid wherever a via fits inside the ground copper of both
-   outer layers (CONTROL uses 2.5 mm; here each ground via is also a 1.2 mm hole in the In2 VMOT plane, and the outer pours
-   have the In1 ground under them anyway).
+   outer layers (CONTROL uses 2.5 mm; here each ground via is also a 1.2 mm hole in the In2 VMOT plane, and F.Cu's pour has the In1 ground
+   0.11 mm under it; B.Cu's nearest plane is In2 VMOT).
 
 The planes' thermal relief gap is 0.3 mm (KiCad's default 0.5 mm, which `splitlib.py` leaves, merged J23's ground-pin reliefs
 with the anti-pads of the neighbouring pins into 7 x 5 mm holes in the In1 ground). It is set in `layout_drives.py`, which wraps
-the engine's `build()`; the shared engine is unchanged.
+the engine's `build()`; the shared engine now also gives through-hole ground pins thermal reliefs in the outer pours (2026-12-08).
 
 Net classes (clearance 0.2 mm on the power classes, PCBWay's 0.152 mm elsewhere); temperature rise by IPC-2221, outer layer,
 1 oz, for the narrowest track:
@@ -96,7 +96,7 @@ constant, the conservative one; the barrel plating taken as 20 um, inside PCBWay
 |---|---|---|---|---|
 | each driver's VM pin with its 0.1 uF and 10 uF (U6, U5, U7; U18) | 3 x 0.8 / 0.4 | 0.65 A (U18 0.33 A); 5 A if the driver fails | 0.22 A (0.11 A); 1.67 A | under 1 C; 34 C until the fuse opens |
 | each bulk capacitor's VMOT pad (C49, C44, C92, C67) | 2 x 1.0 / 0.5 | ripple current not computed; one bridge's 0.65 A taken as the bound | 0.33 A | 1 C |
-| J22 pins 1, 2 (VMOT in) | through-hole pins, 1.02 mm holes | 2.3 A | 1.15 A per pin, 0.29 A per spoke | not computed (spokes 0.5 mm long) |
+| J22 pins 1, 2 (VMOT in) | through-hole pins, 1.02 mm holes | 2.3 A | 1.15 A per pin, 0.29 A per spoke | not computed (spokes 0.5 mm wide across a 0.3 mm gap) |
 | motor outputs | none: no motor output changes layer | | | |
 
 Ground at the drivers: six 0.6 / 0.3 vias each (0.11 A per via at 0.65 A), plus the F.Cu pour, which is solid on the thermal
@@ -160,6 +160,6 @@ rules (`layouts/default/default.kicad_dru`).
   over the solid In1 plane, no motor copper would change.
 - Unverified as before: the DRV8231A's overcurrent trip, the side-brush motor's stall current (motor not chosen), the PH
   connectors' contact rating, the current mirror's error at 0.3 A.
-- Hand-soldering: both outer ground pours are solid on J22's and J23's ground pins (the engine's default; on 2 layers the
-  bottom plane kept spokes), and In1 joins them through spokes. These pins will take a hot iron; `"connect": "tht_thermal"`
-  on the B.Cu pour would give them spokes, not tried (spokes in a pour between tracks can end on starved islands).
+- Hand-soldering: since 2026-12-08 the through-hole ground pins of J22 and J23 have thermal reliefs in both outer pours
+  (0.3 mm gap, four 0.5 mm spokes, the engine's default); where a relief would be starved the pour is kept off the pin
+  and In1 carries it (J23 pin 3 on B.Cu). Not yet soldered on a real board.
