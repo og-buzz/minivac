@@ -84,6 +84,21 @@ def make_cfg(W, H):
         "order": [
             "sup.c_vdd_a", "sup.c_vdd_b", "sup.c_vref", "sup.c_nrst", "sns.u3", "sns.c_imu1", "sns.c_imu2", "sup", "mot", "sns.u1", "sns.cin1", "sns.cout1", "sns.cout2",
             "sns.u3", "sns.u4", "sns.u5", "sns.u6", "sns.u7", "sns.u8", "sns.u9", "sns", "vf", "r_.*", "c_vs", "tp_.*"],
+        # Review fixes of 2026-12-08 (README.md, "Review fixes"): ESD clamps at the connectors they protect, so that the track from
+        # the connector pin meets the clamp first; the NRST capacitor at the supervisor's pin; the throttle clamp beside the 1 k.
+        # Moved after the greedy placement, so that every other part keeps the place the routing was made for.
+        "moves": {
+            "sns.u7": (8.12, 22.8, 180),        # D17, drop sensors J12 and J11: right of J11, below J15 (no room nearer J12)
+            "sns.u6": (12.35, 23.12, 90),       # D16, 0.1 mm right to make room for D17
+            "vf.d2": (27.7, 40.4, 270),         # D9, fan signal: in front of J19 pins 2 and 3
+            "vf.d3": (33.9, 38.85, 270),        # D10, second button: in front of J17 pin 1
+            "sup.c_nrst": (54.1, 23.3, 90),     # C71, 100 nF at U12 pin 12 (NRST), in line with the pin, beyond the pad end
+            "sns.c_esd7": (7.4, 27.2, 270),     # C89, D17's 100 nF, below it in R72's place
+            "sns.c_esd6": (9.6, 27.2, 270),     # C88, D16's 100 nF (its old place is D17's), beside C89
+            "sns.r_dc_scl": (12.5, 28.8, 180),  # R72, DROP_C_SCL pull-up, out of their way, between R73 and R77
+            "sns.c_imu2": (30.7, 36.4, 270),    # C62 at U10, turned, its supply pad 2 mm from the gyro (was 3.3), to make room for D10
+            "vf.d_thr": (15.9, 34.7, 0),        # D20, FAN_THR clamp, beside the MCU side of the 1 k R106 (was 57 mm away)
+        },
         "anchors": {
             "sup.c_vdd_a": "sup.u1", "sup.c_vdd_b": "sup.u1", "sup.c_vref": "sup.u1",
             "sns.c_imu1": "sns.u3", "sns.c_imu2": "sns.u3", "sns.c_mux": "sns.u2", "sns.cin1": "sns.u1", "sns.cout1": "sns.u1",
@@ -163,6 +178,58 @@ def supply_tables():
     for addr, pin, net, dx, dy in DECAP_VIAS:
         tracks.append((net, "F.Cu", 0.3, [R.P(addr, pin), R.P(addr, pin, dx, dy)]))
         vias.append((net, R.P(addr, pin, dx, dy), 0.6, 0.3))
+    t, v = clamp_tables()
+    return tracks + t, vias + v
+
+
+D17, D16, D9, D10 = "sns.u7", "sns.u6", "vf.d2", "vf.d3"
+J11, J12, J19, J17 = "sns.j_dc", "sns.j_dl", "vf.j_fansig", "vf.j_btn"
+
+
+def clamp_tables():
+    """Copper drawn by script before the router, locked (review fixes of 2026-12-08, README.md):
+    - ESD clamps: the track from each protected connector pin runs to the clamp pin first; the router goes on from the clamp.
+      Each clamp's ground pin has its own via beside it (0.3 mm track, 0.6 / 0.3 via).
+    - D17 (turned 180 degrees: drop-left pins 3, 2, 1 on top toward J12, drop-centre pins 4, 5, 6 below): J11's SCL and SDA
+      run down between J11 and D17 to pins 4 and 6 from below (SDA under pins 4 and 5); J12's SCL down to pin 3 from above
+      and J12's SDA, which must cross it, on B.Cu (a via at each end); the supply pin 5 under the body to D16 pin 5 and down between the
+      two arrays to their 100 nF capacitors C88 and C89. Pin 4 is walled in by those lines, so its way on to U9 starts with
+      a via under D17's body.
+    - D9 and D10 straight from J19 pins 2, 3 and J17 pin 1.
+    - C71 (NRST, 100 nF) straight from U12 pin 12, its ground via beyond it."""
+    F, S1, RAIL, G = "F.Cu", 0.15, 0.3, 0.3
+    tracks = [
+        ("GND", F, G, [R.P(D17, "2"), R.P(D17, "2", 0, -1.25)]),
+        ("DROP_C_SCL", F, S1, [R.P(J11, "4"), R.P(J11, "4", 1.55, 0), R.P(D17, "4", -0.67, 0.35), R.P(D17, "4")]),
+        ("DROP_C_SCL", F, S1, [R.P(D17, "4"), R.P(D17, "4", 0, -1.15)]),
+        ("DROP_C_SDA", F, S1, [R.P(J11, "3"), R.P(J11, "3", 1.05, 0), R.P(D17, "6", -3.07, 1.15), R.P(D17, "6", 0, 1.15),
+                               R.P(D17, "6")]),
+        ("DROP_L_SCL", F, S1, [R.P(J12, "4"), R.P(J12, "4", 2.0, 0), R.P(D17, "3", -0.22, -0.75), R.P(D17, "3")]),
+        ("DROP_L_SDA", F, S1, [R.P(J12, "3"), R.P(J12, "3", 1.35, 0)]),
+        ("DROP_L_SDA", "B.Cu", S1, [R.P(J12, "3", 1.35, 0), R.P(J12, "3", 1.35, 4.58), R.P(D17, "1", 1.13, -1.75),
+                                    R.P(D17, "1", 1.13, -0.15)]),
+        ("DROP_L_SDA", F, S1, [R.P(D17, "1", 1.13, -0.15), R.P(D17, "1")]),
+        ("+3V3_SNS", F, RAIL, [R.P(D17, "5"), R.P(D17, "5", 0, -1.15), R.P(D16, "5", -1.2, -0.32), R.P(D16, "5", -1.2, 0),
+                               R.P(D16, "5")]),
+        ("+3V3_SNS", F, RAIL, [R.P(D16, "5", -1.2, 0), R.P("sns.c_esd6", "1", 0.4, -0.8), R.P("sns.c_esd6", "1"),
+                               R.P("sns.c_esd7", "1")]),
+        ("FAN_THR_OUT", F, S1, [R.P(J19, "2"), R.P(D9, "1", 0, 2.6), R.P(D9, "1")]),
+        ("FAN_TLM_IN", F, S1, [R.P(J19, "3"), R.P(D9, "2", 0, 2.6), R.P(D9, "2")]),
+        ("GND", F, G, [R.P(D9, "3"), R.P(D9, "3", 0, -1.05)]),
+        ("QON_LEAD", F, S1, [R.P(J17, "1"), R.P(D10, "1", 0, 0.65), R.P(D10, "1")]),
+        ("GND", F, G, [R.P(D10, "3"), R.P(D10, "3", 0, -1.05)]),
+        ("NRST", F, S1, [R.P(U12, "12"), R.P("sup.c_nrst", "1")]),
+        ("GND", F, G, [R.P("sup.c_nrst", "2"), R.P("sup.c_nrst", "2", 0, -0.83)]),
+    ]
+    vias = [
+        ("GND", R.P(D17, "2", 0, -1.25), 0.6, 0.3),
+        ("GND", R.P(D9, "3", 0, -1.05), 0.6, 0.3),
+        ("GND", R.P(D10, "3", 0, -1.05), 0.6, 0.3),
+        ("GND", R.P("sup.c_nrst", "2", 0, -0.83), 0.6, 0.3),
+        ("DROP_L_SDA", R.P(J12, "3", 1.35, 0), 0.6, 0.3),
+        ("DROP_L_SDA", R.P(D17, "1", 1.13, -0.15), 0.6, 0.3),
+        ("DROP_C_SCL", R.P(D17, "4", 0, -1.15), 0.6, 0.3),
+    ]
     return tracks, vias
 
 
@@ -171,7 +238,7 @@ DECAP_VIAS = [
     ("sup.c_vdd_b", "1", "+3V3_AON", 0.0, -0.9),       # C73, 4.7 uF at U12
     ("sns.c_imu1", "1", "+3V3_AON", 1.55, -0.35),      # C61 at the IMU (gyro) U10
     ("sns.c_imu1", "2", "GND", 0.95, 0.0),
-    ("sns.c_imu2", "1", "+3V3_AON", 0.9, 0.0),         # C62 at U10
+    ("sns.c_imu2", "1", "+3V3_AON", 1.0, 0.0),         # C62 at U10
     ("sns.c_mux", "1", "+3V3_AON", 0.0, 0.95),         # C63 at the I2C mux U9
     ("sns.c_bar2", "2", "GND", 0.1, 0.9),              # C57 at the barometer U11
     ("sns.cin1", "1", "+3V3_AON", 0.95, 0.0),          # C64, input of the sensor-rail switch U17
@@ -180,6 +247,11 @@ DECAP_VIAS = [
     ("vf.cbuf", "1", "+3V3_AON", 0.0, -0.95),          # C75 at the fan-signal buffer U13
     ("vf.u_tlm", "3", "GND", -0.8, 0.0),               # U13's ground pin
     ("sns.u1", "2", "GND", 0.0, 1.05),                 # U17's ground pin
+    # after the full re-route of 2026-12-08 (review fixes): ground pads of C62, C63, C56, C75 left 1.9 to 4.1 mm from a via
+    ("sns.c_imu2", "2", "GND", 0.95, 0.55),            # C62
+    ("sns.c_mux", "2", "GND", 0.0, 1.0),               # C63
+    ("sns.c_bar1", "2", "GND", 1.0, 0.0),              # C56 at the barometer U11
+    ("vf.cbuf", "2", "GND", -0.55, -0.95),             # C75
 ]
 
 
@@ -196,8 +268,16 @@ def route_table():
         "pours": [],
         "gnd_pour_layers": ["F.Cu", "B.Cu"],
         "stitch": {"pitch": 2.5, "dia": 0.6, "drill": 0.3, "margin": 0.1},
+        # review of 2026-12-08 (the router's copy only): keepaway: the reset line and the thermostat input routed 0.25 mm
+        # from other nets (the rule is 0.152 mm; 0.25 still lets a track leave a 0.5 mm pitch pin of U12); apart: the reset
+        # line 0.5 mm from the PWM lines (motor driver inputs, buzzer); join_at: the router joins each protected connector
+        # line at its clamp, and NRST at C71, never onto the table copper before it
         "router": {"layer_cost": {"F.Cu": 1.0, "In1.Cu": 1000.0, "In2.Cu": 1000.0, "B.Cu": 1.0}, "via_cost": 40,
-                   "plane_via_cost": 5, "ripup_cost": 100, "passes": 40, "optimizer": True},
+                   "plane_via_cost": 5, "ripup_cost": 100, "passes": 40, "optimizer": True,
+                   "keepaway": {"NRST": 0.25, "FAN_THR": 0.25},
+                   "apart": [(["NRST"], [f"MOT_{m}_IN{k}" for m in "BLRS" for k in (1, 2)] + ["BUZZ"], 0.5)],
+                   "join_at": [(J11, "3", D17, "6"), (J11, "4", D17, "4"), (J12, "3", D17, "1"), (J12, "4", D17, "3"),
+                               (J19, "2", D9, "1"), (J19, "3", D9, "2"), (J17, "1", D10, "1"), (U12, "12", "sup.c_nrst", "1")]},
         "currents": [("+5V_VIS", 0.4, "camera module peak"), ("+3V3_SNS", 0.245, "sensor rail budget"),
                      ("+3V3_AON", 0.43, "all of the rail, J26 to the plane")],
     }
