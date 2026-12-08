@@ -278,8 +278,9 @@ sensor leads (open question 1).
 - DRIVES: 4 layers since 2026-12-06, In1 solid GND with no track, In2 VMOT plane, all parts on top. Routed on 2026-12-06
   (`drives/README.md`): every connection, no DRC error, In1 one piece over 84 % of the board, In2 one piece over 81 %. The
   2-layer version before it (B.Cu a ground plane) routed with 35 jumps under the plane (152 mm in all).
-- CONTROL: 4 layers, In1 GND (8 pieces, the largest 3599 mm2, 83 % of the board), In2 +3V3_AON plane (its only track is the
-  +3V3_AON tie at J26, 2 segments), all parts on top; routed, 1997 track segments (F.Cu 1367, B.Cu 628) and 472 vias.
+- CONTROL: 4 layers, In1 GND (8 pieces, the largest 3572 mm2, 82 % of the board), In2 +3V3_AON plane (its only track is the
+  +3V3_AON tie at J26, 2 segments), all parts on top; routed (again in full on 2026-12-08, after the review fixes in
+  `control/README.md`), 2080 track segments (F.Cu 1458, B.Cu 620) and 453 vias.
 - Every board: four M3 holes with a copper keep-out of 3.5 mm radius (rule areas on every copper layer) and no part within
   4.0 mm of a hole centre (the holes are unplated); three fiducials (1 mm copper, 2 mm mask opening) on the top side, the dot's
   edge 5.0 mm or more from every board edge, no part within 2 mm of a fiducial centre and no fiducial within 4.0 mm of a hole

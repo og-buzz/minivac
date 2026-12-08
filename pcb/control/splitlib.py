@@ -286,7 +286,7 @@ class Part:
 
 class Layout:
     """One board's placement. cfg keys: name, here, size (W, H), layers, fixed, order, anchors, global_nets, keepouts, edge_ok, fids,
-    planes, holes (optional: default_holes)."""
+    planes, holes (optional: default_holes), moves (optional, see place_all)."""
 
     def __init__(self, cfg):
         self.cfg = cfg
@@ -495,6 +495,12 @@ class Layout:
             self.auto_place(self.parts[a], anc)
         for a in order + rest:
             place(a)
+        # "moves" (board table): parts placed as above first, so that every other part keeps the place it had, then moved to the
+        # given place (a fixed-table entry); the checks below catch an overlap. Used for changes to a routed board.
+        for addr, spec in self.cfg.get("moves", {}).items():
+            p = self.parts[addr]
+            p.x, p.y, p.rot = self.resolve(addr, spec)
+            p.how = "fixed"
         if self.failed:
             print(f"NO ROOM for {len(self.failed)} parts: {', '.join(self.failed)}")
         missing = set(self.parts) - {p.addr for p in self.placed}

@@ -25,7 +25,10 @@ and what it does not know of the board's rules:
     hole nearer than the hole-to-hole rule to a table via; every class clearance widened by ROUTER_CLEARANCE_MARGIN;
   - layer and via costs in the design file's `autoroute_settings` (the command line of 2.6.0 has no option for them): a high
     cost on the ground-plane layer keeps the signals on the top and lets them pass under other copper in short jumps only;
-    class_layers can hold a class to some layers (use_layer).
+    class_layers can hold a class to some layers (use_layer);
+  - optional, from the router table: keepaway ({net: clearance}, a class of its own), apart ([(nets, nets, clearance)], a
+    class_class rule between two groups) and join_at ([(address, pad, address, pad)]: the first pad and the table copper from it
+    to the second pad on a net of their own, cut back from the second pad, so that the router joins the net there only).
 On import the vias keep the router's diameter with the drill cut to PCBWay's 0.15 mm ring (nets in class_via_nets take their
 class's via), vias of one net too close for the hole-to-hole rule are made one, and a via a little too near another hole is
 moved by up to SPREAD_MAX.
@@ -138,6 +141,8 @@ def add_via(ctx, net, pt, dia, drill, locked=True):
     return v
 
 
+RELIEF_GAP = 0.3                  # thermal relief of a pour: gap round the pad (above the 0.25 mm pour clearance) ...
+RELIEF_SPOKE = 0.5                # ... and the width of each of its four spokes (35 um copper)
 CONNECT = {"solid": pcbnew.ZONE_CONNECTION_FULL, "thermal": pcbnew.ZONE_CONNECTION_THERMAL,
            "tht_thermal": pcbnew.ZONE_CONNECTION_THT_THERMAL}
 
@@ -161,8 +166,8 @@ def add_pour(ctx, spec, prio):
     z.SetLocalClearance(nm(spec.get("clearance", 0.25)))
     z.SetMinThickness(nm(spec.get("min_width", 0.25)))
     z.SetPadConnection(CONNECT[spec.get("connect", "solid")])
-    z.SetThermalReliefGap(nm(0.3))
-    z.SetThermalReliefSpokeWidth(nm(spec.get("spoke", 0.5)))
+    z.SetThermalReliefGap(nm(RELIEF_GAP))
+    z.SetThermalReliefSpokeWidth(nm(spec.get("spoke", RELIEF_SPOKE)))
     z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
     z.SetAssignedPriority(prio)
     ctx.b.Add(z)
@@ -217,14 +222,75 @@ def fill(board):
 
 def gnd_pours(ctx, cfg, rc):
     """Ground pours over the whole board on the layers named in rc["gnd_pour_layers"] (lowest priority), 0.5 mm inside the
-    outline like the planes. Solid on every pad: a through-hole ground pin keeps its thermal spokes in the plane (splitlib's),
-    and spokes in a pour between tracks end on small islands that KiCad reports as starved."""
+    outline like the planes. Surface-mount pads and vias join them solid; through-hole pads by thermal reliefs (RELIEF_GAP,
+    four RELIEF_SPOKE spokes), so that a ground pin's barrel fills when it is soldered from below, as on In1."""
     W, H = cfg["size"]
     m = 0.5
     for layer in rc.get("gnd_pour_layers", []):
         add_pour(ctx, {"name": f"GND pour {layer}", "net": rc.get("gnd", "GND"), "layer": layer,
-                       "rect": (m, m, W - m, H - m), "connect": "solid", "clearance": rc.get("gnd_pour_clearance", 0.25),
-                       "min_width": 0.25}, 1)
+                       "rect": (m, m, W - m, H - m), "connect": "tht_thermal",
+                       "clearance": rc.get("gnd_pour_clearance", 0.25), "min_width": 0.25}, 1)
+
+
+def _starved_reliefs(board, cfg):
+    """KiCad's own verdict (its DRC run on the board in memory, report in the board's build folder): the through-hole pads whose
+    thermal relief reaches a pour by fewer spokes than the board's min_resolved_spokes (2), spokes onto a scrap of pour that
+    hangs on that pin alone not counted. [(reference, pad number, layer name)]"""
+    rpt = os.path.join(cfg["here"], "build", "relief_drc.rpt")
+    os.makedirs(os.path.dirname(rpt), exist_ok=True)
+    pcbnew.WriteDRCReport(board, rpt, pcbnew.EDA_UNITS_MM, False)
+    with open(rpt) as f:
+        text = f.read()
+    out = []
+    for block in text.split("\n[")[1:]:
+        if block.startswith("starved_thermal]"):
+            lay = re.search(r"\(layer ([^;]+);", block)
+            pad = re.search(r"PTH pad (\S+) \[[^]]*\] of (\S+)", block)
+            if not (lay and pad):
+                sys.exit("relief: could not read the DRC report " + rpt)
+            out.append((pad.group(2), pad.group(1), lay.group(1)))
+    return out
+
+
+def _pour_keepout(ctx, pad, lname, gap):
+    """A rule area on one layer that keeps the pours off a pad and its relief gap (tracks, vias and pads allowed)."""
+    shape = pcbnew.SHAPE_POLY_SET()
+    pad.TransformShapeToPolygon(shape, LAYER[lname], nm(gap), nm(0.005), pcbnew.ERROR_OUTSIDE)
+    shape.Simplify()
+    z = pcbnew.ZONE(ctx.b)
+    z.SetIsRuleArea(True)
+    z.SetLayer(LAYER[lname])
+    z.SetDoNotAllowCopperPour(True)
+    z.SetDoNotAllowTracks(False)
+    z.SetDoNotAllowVias(False)
+    z.SetDoNotAllowPads(False)
+    z.SetDoNotAllowFootprints(False)
+    z.SetZoneName(f"{OWN}no pour at {pad.GetParentFootprint().GetReference()}.{pad.GetNumber()}")
+    o = shape.Outline(0)
+    ol = z.Outline()
+    ol.NewOutline()
+    for k in range(o.PointCount()):
+        ol.Append(o.CPoint(k).x, o.CPoint(k).y)
+    ctx.b.Add(z)
+
+
+def relieve(ctx, cfg):
+    """After the fill: a through-hole pin whose relief is starved on a pour (above; a pin among other nets' pins and tracks, which
+    can put one spoke only into the pour, or onto a scrap of it) is not joined to that pour at all: a keep-out round the pin and
+    its gap on that layer, then the fill again (the scrap that hung on the pin goes with it). Such a pin stays joined through its
+    other layers: the In1 plane's spokes, the other outer pour where that has its spokes, its tracks. Returns ["J26.1 B.Cu", ...]."""
+    done = []
+    for _ in range(3):
+        starved = _starved_reliefs(ctx.b, cfg)
+        if not starved:
+            break
+        for ref, num, lname in starved:
+            fp = ctx.b.FindFootprintByReference(ref)
+            pad = next(p for p in fp.Pads() if p.GetNumber() == num)
+            _pour_keepout(ctx, pad, lname, RELIEF_GAP)
+            done.append(f"{ref}.{num} {lname}")
+        fill(ctx.b)
+    return done
 
 
 def _filled(board, net, layer):
@@ -322,7 +388,8 @@ def build(board, cfg, routed=True, finish=True, routed_file=None):
         fill(board)
         ns = stitch(ctx, cfg, rc)
     fill(board)
-    return {"table_tracks": nt, "table_vias": nv, "routed_tracks": rt, "routed_vias": rv, "stitch_vias": ns}
+    kept_off = relieve(ctx, cfg) if finish else []
+    return {"table_tracks": nt, "table_vias": nv, "routed_tracks": rt, "routed_vias": rv, "stitch_vias": ns, "kept_off": kept_off}
 
 
 # ------------------------------------------------------------------------------------------------ autorouter
@@ -356,7 +423,10 @@ def _strokes(poly, width=0.3, step=0.2):
 
 def _router_copy(cfg, out):
     """A copy of the board in `out` with the table copper only (no stored routes, no ground pours or stitching), each pour
-    replaced by locked strokes of its filled copper, the class clearances widened by ROUTER_CLEARANCE_MARGIN. Returns the path."""
+    replaced by locked strokes of its filled copper, the class clearances widened by ROUTER_CLEARANCE_MARGIN (and the router
+    table's "keepaway" nets given their own clearance, its "apart" groups classes of their own, its "join_at" copper on nets
+    of its own). Returns the path."""
+    rc = cfg["route"]
     here = cfg["here"]
     src = os.path.join(here, "layouts", "default")
     os.makedirs(out, exist_ok=True)
@@ -368,12 +438,33 @@ def _router_copy(cfg, out):
         d = json.load(f)
     for c in d["net_settings"]["classes"]:
         c["clearance"] = round(c["clearance"] + ROUTER_CLEARANCE_MARGIN, 3)
+    # router "keepaway": {net: clearance}: in the router's copy only, the net gets a class of its own with this clearance, so
+    # that other nets are kept that far from it (the board's own classes and DRC rules are not changed)
+    for net, cl in rc["router"].get("keepaway", {}).items():
+        c = dict(next(c for c in d["net_settings"]["classes"] if c["name"] == "Default"))
+        c.update({"name": "KA_" + re.sub(r"\W", "_", net), "clearance": cl, "priority": 0})
+        d["net_settings"]["classes"].append(c)
+        d["net_settings"]["netclass_patterns"].insert(0, {"netclass": c["name"], "pattern": net})
+    # router "apart": [(nets, nets, clearance)]: the two groups of nets kept that far from each other (and only from each
+    # other); a net without a keepaway class goes into a class of its group (Default's clearance), and _inject_settings
+    # writes the clearance between the classes as a class_class rule
+    for i, (ga, gb, _cl) in enumerate(rc["router"].get("apart", [])):
+        for side, group in (("A", ga), ("B", gb)):
+            own = [n for n in group if n not in rc["router"].get("keepaway", {})]
+            if own:
+                c = dict(next(c for c in d["net_settings"]["classes"] if c["name"] == "Default"))
+                c.update({"name": f"AP{i}{side}", "priority": 0})
+                d["net_settings"]["classes"].append(c)
+                for n in own:
+                    d["net_settings"]["netclass_patterns"].insert(0, {"netclass": c["name"], "pattern": n})
     with open(pro, "w") as f:
         json.dump(d, f, indent=2)
     pcb = os.path.join(out, "ar.kicad_pcb")
     b = pcbnew.LoadBoard(pcb)
     build(b, cfg, routed=False, finish=False)
     ctx = Ctx(b)
+    for ea, ep, aa, ap in rc["router"].get("join_at", []):
+        _join_at(ctx, P(ea, ep), P(aa, ap), rc["router"].get("keepaway", {}))
     _pad_keepouts(b)
     n = 0
     for z in list(b.Zones()):
@@ -388,6 +479,91 @@ def _router_copy(cfg, out):
         b.RemoveNative(z)
     b.Save(pcb)
     return pcb, n
+
+
+JOIN_EPS = 0.01       # mm: two table copper ends this close are joined (join_at); also added to its cut-back gap
+
+
+def _join_at(ctx, entry, at, keepaway):
+    """Router copy only (router "join_at": [(address, pad, address, pad)]): the pad `entry` and the table copper that leaves it,
+    up to the pad `at`, go on a net of their own, so that the router joins the rest of the net at `at` and never onto that
+    copper; e.g. a connector pin whose line must meet its ESD clamp before anything else. The table copper is followed by its
+    ends (a track end or a via on the pad, ends that meet on one layer, a via at a track end), not through `at`. Near `at` that
+    copper is cut back, so that it keeps the router's clearance from the pad: the router does not start from a pad that
+    other-net copper overlaps, and the gap is too narrow for another net's track."""
+    b = ctx.b
+    p0, p1 = ctx.pad(entry.addr, entry.pad), ctx.pad(at.addr, at.pad)
+    net = p0.GetNetname()
+    if p1.GetNetname() != net:
+        sys.exit(f"router join_at: {entry} and {at} are not on one net")
+    eps = nm(JOIN_EPS)
+
+    def ends(t):
+        if t.GetClass() == "PCB_VIA":
+            return [(t.GetPosition(), None)]
+        return [(t.GetStart(), t.GetLayer()), (t.GetEnd(), t.GetLayer())]
+
+    def on(p, e):
+        pos, lay = e
+        return (lay is None or p.IsOnLayer(lay)) and p.HitTest(pos)
+
+    def meet(e, f):
+        return abs(e[0].x - f[0].x) <= eps and abs(e[0].y - f[0].y) <= eps and (e[1] is None or f[1] is None or e[1] == f[1])
+
+    items = [t for t in b.GetTracks() if t.GetNetname() == net]
+    group = [t for t in items if any(on(p0, e) for e in ends(t))]
+    rest = [t for t in items if not any(t is g for g in group)]
+    i = 0
+    while i < len(group):
+        mine = [e for e in ends(group[i]) if not on(p1, e)]
+        for u in list(rest):
+            if any(meet(e, f) for e in mine for f in ends(u) if not on(p1, f)):
+                group.append(u)
+                rest = [r for r in rest if r is not u]
+        i += 1
+    if not any(on(p1, e) for t in group for e in ends(t)):
+        sys.exit(f"router join_at: no table copper leads from {entry} to {at}")
+    ni = pcbnew.NETINFO_ITEM(b, "JOIN_" + net)
+    b.Add(ni)
+    p0.SetNet(ni)
+    for t in group:
+        t.SetNet(ni)
+    gap = max(S.RULES["min_clearance"] + ROUTER_CLEARANCE_MARGIN, keepaway.get(net, 0.0)) + JOIN_EPS
+
+    def dist(lay, pos):     # mm from the pad's copper on that layer
+        return mm(int(math.sqrt(p1.GetEffectivePolygon(lay, pcbnew.ERROR_INSIDE).SquaredDistance(pos))))
+
+    todo = [(t, k) for t in group if t.GetClass() != "PCB_VIA" for k, e in enumerate(ends(t)) if on(p1, e)]
+    gone = []
+    while todo:
+        t, k = todo.pop()
+        if any(t is g for g in gone):
+            continue
+        lay, need = t.GetLayer(), gap + mm(t.GetWidth()) / 2
+        near, far = (t.GetStart(), t.GetEnd()) if k == 0 else (t.GetEnd(), t.GetStart())
+        if dist(lay, far) < need:           # all of it too near: removed, and the copper met at its far end is cut next
+            gone.append(t)
+            for u in group:
+                if any(u is g for g in gone):
+                    continue
+                if u.GetClass() == "PCB_VIA":
+                    if meet((u.GetPosition(), None), (far, lay)):
+                        sys.exit(f"router join_at: a table via too near {at}")
+                    continue
+                todo += [(u, k2) for k2, e in enumerate(ends(u)) if meet(e, (far, lay))]
+            continue
+        lo, hi = 0.0, 1.0                   # fraction of the way from far to near: dist >= need at lo, < need at hi
+        for _ in range(30):
+            m = (lo + hi) / 2
+            q = pcbnew.VECTOR2I(int(far.x + m * (near.x - far.x)), int(far.y + m * (near.y - far.y)))
+            lo, hi = (m, hi) if dist(lay, q) >= need else (lo, m)
+        q = pcbnew.VECTOR2I(int(far.x + lo * (near.x - far.x)), int(far.y + lo * (near.y - far.y)))
+        if k == 0:
+            t.SetStart(q)
+        else:
+            t.SetEnd(q)
+    for t in gone:
+        b.RemoveNative(t)
 
 
 def _rule_area(board, poly, vias_only, name):
@@ -474,8 +650,25 @@ def _inject_settings(dsn, cfg, rc):
         s = s[:m.end()] + "".join(f"        (use_layer {L})\n" for L in lays) + s[m.end():]
     i = s.index("  (placement")
     j = s.rindex("  )\n", 0, i)          # the end of the structure scope
+    s = s[:j] + block + s[j:]
+    # router "apart" (see _router_copy): class_class rules at the end of the network scope
+    rules = ""
+    for i, (ga, gb, cl) in enumerate(ar.get("apart", [])):
+        def classes(group, side):
+            out = ["KA_" + re.sub(r"\W", "_", n) for n in group if n in ar.get("keepaway", {})]
+            return out + ([f"AP{i}{side}"] if any(n not in ar.get("keepaway", {}) for n in group) else [])
+        for ca in classes(ga, "A"):
+            for cb in classes(gb, "B"):
+                if not re.search(r"\(class " + re.escape(ca) + r" ", s) or not re.search(r"\(class " + re.escape(cb) + r" ", s):
+                    sys.exit(f"autoroute: class {ca} or {cb} not in the design file")
+                rules += f"    (class_class (classes {ca} {cb})\n      (rule (clearance {int(round(cl * 1000))}))\n    )\n"
+    if rules:
+        if "(unit um)" not in s:
+            sys.exit("autoroute: the design file is not in um")
+        k = s.rindex("  )\n", 0, s.index("  (wiring"))     # the end of the network scope
+        s = s[:k] + rules + s[k:]
     with open(dsn, "w") as f:
-        f.write(s[:j] + block + s[j:])
+        f.write(s)
 
 
 MERGE_GAP = 0.2       # copper gap up to which two vias of one net are joined
@@ -834,5 +1027,7 @@ def run(lay, cfg):
     print(f"route: {counts['table_tracks']} table track segments and {counts['table_vias']} table vias, "
           f"{counts['routed_tracks']} stored track segments and {counts['routed_vias']} stored vias, "
           f"{counts['stitch_vias']} stitching vias")
+    print(f"ground pours: through-hole pads by thermal reliefs ({RELIEF_GAP} mm gap, {RELIEF_SPOKE} mm spokes); kept off a pour "
+          f"where the relief was starved: " + (", ".join(counts["kept_off"]) or "none"))
     print("\n".join(lines))
     return stats
