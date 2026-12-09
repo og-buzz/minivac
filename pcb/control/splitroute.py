@@ -28,7 +28,18 @@ and what it does not know of the board's rules:
     class_layers can hold a class to some layers (use_layer);
   - optional, from the router table: keepaway ({net: clearance}, a class of its own), apart ([(nets, nets, clearance)], a
     class_class rule between two groups) and join_at ([(address, pad, address, pad)]: the first pad and the table copper from it
-    to the second pad on a net of their own, cut back from the second pad, so that the router joins the net there only).
+    to the second pad on a net of their own, cut back from the second pad, so that the router joins the net there only);
+  - optional, reroute ([net, ...]) and reroute_in ([(x0, y0, x1, y1), ...]): a local re-route. Only these nets are routed again;
+    the stored routes of every other net go into the copy as LOCKED copper (fixed for the router, like the table copper) and
+    are written back unchanged with the new routes. With reroute_in, a listed net keeps (fixed) its copper that lies wholly
+    outside the boxes, and the router only joins its pieces again; afterwards copper of the listed nets that leads nowhere is
+    pruned (_prune). An entry may be (net, [boxes]) to give that net boxes of its own. join_at and leg entries of nets not in
+    the list are left out (their copper is fixed anyway);
+  - optional, leg ([(address, pad, address, pad)]): the router draws the line from the first pad (a connector pin) to the
+    second (its clamp) as a net of its own (JOIN_<net>, both pads on it), and the rest of the net from the table copper that
+    leaves the second pad (a short stub, cut back from the pad in the copy), so the clamp comes first on the line; on import
+    the JOIN_ copper goes back on its net;
+  - class_layers {"*": [...]} holds every class of the design file to those layers.
 On import the vias keep the router's diameter with the drill cut to PCBWay's 0.15 mm ring (nets in class_via_nets take their
 class's via), vias of one net too close for the hole-to-hole rule are made one, and a via a little too near another hole is
 moved by up to SPREAD_MAX.
@@ -425,7 +436,7 @@ def _router_copy(cfg, out):
     """A copy of the board in `out` with the table copper only (no stored routes, no ground pours or stitching), each pour
     replaced by locked strokes of its filled copper, the class clearances widened by ROUTER_CLEARANCE_MARGIN (and the router
     table's "keepaway" nets given their own clearance, its "apart" groups classes of their own, its "join_at" copper on nets
-    of its own). Returns the path."""
+    of its own, its "keepouts" as rule areas). Returns the path."""
     rc = cfg["route"]
     here = cfg["here"]
     src = os.path.join(here, "layouts", "default")
@@ -448,12 +459,15 @@ def _router_copy(cfg, out):
     # router "apart": [(nets, nets, clearance)]: the two groups of nets kept that far from each other (and only from each
     # other); a net without a keepaway class goes into a class of its group (Default's clearance), and _inject_settings
     # writes the clearance between the classes as a class_class rule
+    made = set()
     for i, (ga, gb, _cl) in enumerate(rc["router"].get("apart", [])):
         for side, group in (("A", ga), ("B", gb)):
             own = [n for n in group if n not in rc["router"].get("keepaway", {})]
-            if own:
+            name = _apart_class(rc["router"], i, side)
+            if own and name not in made:          # a group that repeats an earlier one shares its class
+                made.add(name)
                 c = dict(next(c for c in d["net_settings"]["classes"] if c["name"] == "Default"))
-                c.update({"name": f"AP{i}{side}", "priority": 0})
+                c.update({"name": name, "priority": 0})
                 d["net_settings"]["classes"].append(c)
                 for n in own:
                     d["net_settings"]["netclass_patterns"].insert(0, {"netclass": c["name"], "pattern": n})
@@ -463,9 +477,33 @@ def _router_copy(cfg, out):
     b = pcbnew.LoadBoard(pcb)
     build(b, cfg, routed=False, finish=False)
     ctx = Ctx(b)
+    reroute = reroute_nets(rc["router"])
+    if reroute:
+        for n in reroute:
+            ctx.net(n)                      # exits if a listed net is not on the board
+        kept = kept_routes(rc)
+        for net, layer, w, x0, y0, x1, y1 in kept["tracks"]:
+            add_track(ctx, net, layer, w, (x0, y0), (x1, y1), locked=True)
+        for net, x, y, dia, drill in kept["vias"]:
+            add_via(ctx, net, (x, y), dia, drill, locked=True)
     for ea, ep, aa, ap in rc["router"].get("join_at", []):
+        if reroute and ctx.pad(ea, ep).GetNetname() not in reroute:
+            continue
         _join_at(ctx, P(ea, ep), P(aa, ap), rc["router"].get("keepaway", {}))
+    for ea, ep, aa, ap in rc["router"].get("leg", []):
+        if reroute and ctx.pad(ea, ep).GetNetname() not in reroute:
+            continue
+        _leg(ctx, P(ea, ep), P(aa, ap), rc["router"].get("keepaway", {}))
     _pad_keepouts(b)
+    # router "keepouts": [(x0, y0, x1, y1)]: board-local rectangles that no new track or via may enter (in the router's copy
+    # only; copper already there, kept or table, stays), e.g. a connector's pin field whose anti-pads open the plane below
+    for x0, y0, x1, y1 in rc["router"].get("keepouts", []):
+        ps = pcbnew.SHAPE_POLY_SET()
+        ps.NewOutline()
+        for pt in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            q = S.pt(*pt)
+            ps.Append(q.x, q.y)
+        _rule_area(b, ps, vias_only=False, name="router keep-out (table)")
     n = 0
     for z in list(b.Zones()):
         if not z.GetZoneName().startswith(OWN):
@@ -481,7 +519,164 @@ def _router_copy(cfg, out):
     return pcb, n
 
 
+def _inside(boxes, x, y):
+    return any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in boxes)
+
+
+def reroute_nets(ar):
+    """{net: boxes} of the router table's "reroute" list: a plain name takes "reroute_in" (or [] = all of its copper), a
+    (net, boxes) entry its own boxes."""
+    out = {}
+    for e in ar.get("reroute") or ():
+        if isinstance(e, str):
+            out[e] = ar.get("reroute_in") or []
+        else:
+            out[e[0]] = list(e[1])
+    return out
+
+
+def kept_routes(rc):
+    """A local re-route (router "reroute"): the stored routes that stay. Every net not in the list keeps all of its copper; a
+    listed net keeps the copper that lies wholly outside its boxes (if it has any; else none of it), so that the router only
+    joins the pieces again inside the boxes."""
+    d = load_routed(rc["routed_file"])
+    rr = reroute_nets(rc["router"])
+
+    def keep_t(t):
+        return t[0] not in rr or (rr[t[0]] and not _inside(rr[t[0]], t[3], t[4]) and not _inside(rr[t[0]], t[5], t[6]))
+
+    def keep_v(v):
+        return v[0] not in rr or (rr[v[0]] and not _inside(rr[v[0]], v[1], v[2]))
+    return {"tracks": [t for t in d["tracks"] if keep_t(t)], "vias": [v for v in d["vias"] if keep_v(v)],
+            "source": d.get("source", "")}
+
+
+def _prune(b, tracks, vias, nets):
+    """After a local re-route: stored copper of the re-routed nets that leads nowhere (a track end on no pad, via or other
+    track of its net; a via with track ends on fewer than two layers and no pad; a track shorter than PRUNE_MIN; a track
+    lying wholly on another of its net and layer) is removed,
+    again and again until none is left; a track that other copper meets between its ends is cut back to the last such point
+    instead. A track end that only overlaps a track of its own net (it lies along it, or that track also takes the other end
+    of the short bit: where kept and new copper meet, not a junction) counts as leading nowhere unless it is that track's end.
+    The table copper on the board counts as copper to end on but is never removed. Returns the number of items removed or
+    cut."""
+    def seg_d(p, a, c):
+        dx, dy = c[0] - a[0], c[1] - a[1]
+        l2 = dx * dx + dy * dy
+        u = 0.0 if l2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2))
+        return math.hypot(a[0] + u * dx - p[0], a[1] + u * dy - p[1])
+    nets = set(nets) - {z.GetNetname() for z in b.Zones() if z.GetLayer() in (pcbnew.In1_Cu, pcbnew.In2_Cu)}   # planes
+
+    def joins(p, o, t, q0, q1, w):
+        """Does the end p of track t (other end o) join the track q0-q1 of width w? Not if it only overlaps it: p lies along
+        it running the same way, or the track also takes t's other end (a short bit lying across one track, or across the
+        joint of two, with nothing else at p), unless p is the track's own end."""
+        if seg_d(p, q0, q1) > w / 2 + 1e-4:
+            return False
+        if min(math.hypot(p[0] - q0[0], p[1] - q0[1]), math.hypot(p[0] - q1[0], p[1] - q1[1])) <= PRUNE_MIN:
+            return True
+        d1, d2 = (t[5] - t[3], t[6] - t[4]), (q1[0] - q0[0], q1[1] - q0[1])
+        n1, n2 = math.hypot(*d1), math.hypot(*d2)
+        if n1 > 0 and n2 > 0 and abs(d1[0] * d2[1] - d1[1] * d2[0]) <= 1e-3 * n1 * n2:
+            return False
+        return seg_d(o, q0, q1) > w / 2 + 1e-4
+
+    def real(n):
+        return n[5:] if n.startswith("JOIN_") else n
+    rec_t = collections.Counter((t[0], t[1], round(t[2], 4)) + tuple(sorted(((round(t[3], 4), round(t[4], 4)),
+                                                                            (round(t[5], 4), round(t[6], 4))))) for t in tracks)
+    rec_v = collections.Counter((v[0], round(v[1], 4), round(v[2], 4)) for v in vias)
+    fixed_t, fixed_v = collections.defaultdict(list), collections.defaultdict(list)     # table copper on the board
+    for t in b.GetTracks():
+        n = real(t.GetNetname())
+        if n not in nets:
+            continue
+        if t.GetClass() == "PCB_VIA":
+            k = (n,) + _key_via(t)[1:]
+            if rec_v[k]:
+                rec_v[k] -= 1
+            else:
+                fixed_v[n].append((k[1], k[2], mm(t.GetWidth(pcbnew.F_Cu)) / 2))
+        else:
+            k = (n,) + _key_track(t)[1:]
+            if rec_t[k]:
+                rec_t[k] -= 1
+            else:
+                fixed_t[n].append((LAYER_NAME.get(t.GetLayer()), k[3], k[4], k[2]))
+    pads = collections.defaultdict(list)
+    for f in b.GetFootprints():
+        for p in f.Pads():
+            pads[real(p.GetNetname())].append(p)
+    removed = 0
+    while True:
+        gone, cut = set(), 0
+        for i, t in enumerate(tracks):
+            n = t[0]
+            if n not in nets:
+                continue
+            a, c = (t[3], t[4]), (t[5], t[6])
+            if math.hypot(c[0] - a[0], c[1] - a[1]) < PRUNE_MIN:
+                gone.add(("t", i))
+                continue
+            # a track lying wholly on another of its net and layer, as wide or wider (kept and new copper drawn twice)
+            if any(j != i and ("t", j) not in gone and u[0] == n and u[1] == t[1] and u[2] >= t[2] - 1e-6 and
+                   seg_d(a, (u[3], u[4]), (u[5], u[6])) <= 1e-3 and seg_d(c, (u[3], u[4]), (u[5], u[6])) <= 1e-3
+                   for j, u in enumerate(tracks)):
+                gone.add(("t", i))
+                continue
+            for p in (a, c):
+                if any(math.hypot(p[0] - v[1], p[1] - v[2]) <= v[3] / 2 + 1e-4 for v in vias if v[0] == n) or \
+                        any(math.hypot(p[0] - x, p[1] - y) <= r + 1e-4 for x, y, r in fixed_v[n]):
+                    continue
+                if any(q.IsOnLayer(LAYER[t[1]]) and q.HitTest(S.pt(*p)) for q in pads[n]):
+                    continue
+                o = c if p == a else a
+                if any(j != i and u[0] == n and u[1] == t[1] and joins(p, o, t, (u[3], u[4]), (u[5], u[6]), u[2])
+                       for j, u in enumerate(tracks)) or \
+                        any(lay == t[1] and joins(p, o, t, q0, q1, w) for lay, q0, q1, w in fixed_t[n]):
+                    continue
+                # a dangling end: the track is cut back to the last point where other copper of its net meets it (a tail
+                # beyond a junction), or removed if nothing meets it between its ends
+                dx, dy = p[0] - o[0], p[1] - o[1]
+                l2 = dx * dx + dy * dy
+                us = [((q[0] - o[0]) * dx + (q[1] - o[1]) * dy) / l2 for q in
+                      [(u[3], u[4]) for j, u in enumerate(tracks) if j != i and u[0] == n and u[1] == t[1]] +
+                      [(u[5], u[6]) for j, u in enumerate(tracks) if j != i and u[0] == n and u[1] == t[1]] +
+                      [(v[1], v[2]) for v in vias if v[0] == n] + [(x, y) for x, y, r in fixed_v[n]]
+                      if seg_d(q, o, p) <= t[2] / 2 + 1e-4]
+                us = [u for u in us if 1e-3 < u < 1 - 1e-3]
+                if us:
+                    q = (round(o[0] + max(us) * dx, 4), round(o[1] + max(us) * dy, 4))
+                    if p == a:
+                        t[3], t[4] = q
+                    else:
+                        t[5], t[6] = q
+                    cut += 1
+                else:
+                    gone.add(("t", i))
+                break
+        for i, v in enumerate(vias):
+            n = v[0]
+            if n not in nets:
+                continue
+            lays = {t[1] for t in tracks if t[0] == n and any(math.hypot(p[0] - v[1], p[1] - v[2]) <= v[3] / 2 + 1e-4
+                                                              for p in ((t[3], t[4]), (t[5], t[6])))}
+            lays |= {lay for lay, q0, q1, w in fixed_t[n] if any(math.hypot(p[0] - v[1], p[1] - v[2]) <= v[3] / 2 + 1e-4
+                                                                 for p in (q0, q1))}
+            on_pad = any(q.HitTest(S.pt(v[1], v[2])) for q in pads[n])
+            if len(lays) + (1 if on_pad else 0) < 2:
+                gone.add(("v", i))
+        removed += cut
+        if not gone and not cut:
+            return removed
+        removed += len(gone)
+        tracks[:] = [t for i, t in enumerate(tracks) if ("t", i) not in gone]
+        vias[:] = [v for i, v in enumerate(vias) if ("v", i) not in gone]
+
+
 JOIN_EPS = 0.01       # mm: two table copper ends this close are joined (join_at); also added to its cut-back gap
+PRUNE_MIN = 0.005     # mm: after a local re-route, a stored track shorter than this is removed (the router leaves such bits
+                      # where new copper meets kept copper; the copper on either side overlaps, so nothing is cut off)
 
 
 def _join_at(ctx, entry, at, keepaway):
@@ -528,7 +723,47 @@ def _join_at(ctx, entry, at, keepaway):
     p0.SetNet(ni)
     for t in group:
         t.SetNet(ni)
-    gap = max(S.RULES["min_clearance"] + ROUTER_CLEARANCE_MARGIN, keepaway.get(net, 0.0)) + JOIN_EPS
+    _cut_back(b, group, p1, max(S.RULES["min_clearance"] + ROUTER_CLEARANCE_MARGIN, keepaway.get(net, 0.0)) + JOIN_EPS, at)
+
+
+def _leg(ctx, entry, at, keepaway):
+    """Router copy only (router "leg": [(address, pad, address, pad)]): both pads go on a net of their own (JOIN_<net>), so the
+    router draws the line from `entry` (a connector pin) to `at` (its clamp) by itself; the rest of the net is joined to the
+    table copper that leaves `at` (a stub), cut back here so that it keeps the router's clearance from the pad."""
+    b = ctx.b
+    p0, p1 = ctx.pad(entry.addr, entry.pad), ctx.pad(at.addr, at.pad)
+    net = p0.GetNetname()
+    if p1.GetNetname() != net:
+        sys.exit(f"router leg: {entry} and {at} are not on one net")
+    stub = [t for t in b.GetTracks() if t.GetNetname() == net and t.GetClass() != "PCB_VIA"
+            and any(p1.IsOnLayer(t.GetLayer()) and p1.HitTest(e) for e in (t.GetStart(), t.GetEnd()))]
+    if not stub:
+        sys.exit(f"router leg: no table copper (a stub) leaves {at}")
+    ni = b.FindNet("JOIN_" + net)
+    if ni is None:
+        ni = pcbnew.NETINFO_ITEM(b, "JOIN_" + net)
+        b.Add(ni)
+    p0.SetNet(ni)
+    p1.SetNet(ni)
+    group = [t for t in b.GetTracks() if t.GetNetname() == net]
+    _cut_back(b, group, p1, max(S.RULES["min_clearance"] + ROUTER_CLEARANCE_MARGIN, keepaway.get(net, 0.0)) + JOIN_EPS, at)
+
+
+def _cut_back(b, group, p1, gap, at):
+    """The copper of `group` that ends on the pad p1 cut back (and removed where all of it is too near) to `gap` from it."""
+    eps = nm(JOIN_EPS)
+
+    def ends(t):
+        if t.GetClass() == "PCB_VIA":
+            return [(t.GetPosition(), None)]
+        return [(t.GetStart(), t.GetLayer()), (t.GetEnd(), t.GetLayer())]
+
+    def on(p, e):
+        pos, lay = e
+        return (lay is None or p.IsOnLayer(lay)) and p.HitTest(pos)
+
+    def meet(e, f):
+        return abs(e[0].x - f[0].x) <= eps and abs(e[0].y - f[0].y) <= eps and (e[1] is None or f[1] is None or e[1] == f[1])
 
     def dist(lay, pos):     # mm from the pad's copper on that layer
         return mm(int(math.sqrt(p1.GetEffectivePolygon(lay, pcbnew.ERROR_INSIDE).SquaredDistance(pos))))
@@ -628,6 +863,17 @@ def _pad_keepouts(board):
     return n
 
 
+def _apart_class(ar, i, side):
+    """The router class of group `side` ("A" or "B") of the router's apart entry i: AP<i><side>, or the class of the first
+    earlier group with the same nets (a net can be in one class only, so two entries that share a group share its class)."""
+    ka = ar.get("keepaway", {})
+    groups = [(j, s, frozenset(n for n in g if n not in ka)) for j, (ga, gb, _c) in enumerate(ar.get("apart", []))
+              for s, g in (("A", ga), ("B", gb))]
+    mine = next(g for j, s, g in groups if (j, s) == (i, side))
+    j, s, _g = next(t for t in groups if t[2] == mine)
+    return f"AP{j}{s}"
+
+
 def _inject_settings(dsn, cfg, rc):
     """Write Freerouting's autoroute_settings into the structure scope of the design file: trace costs per layer, via costs."""
     ar = rc["router"]
@@ -644,10 +890,12 @@ def _inject_settings(dsn, cfg, rc):
         s = f.read()
     # layers a class may use (router "class_layers": {class: [layer, ...]}): a use_layer line in the class's circuit
     for cls, lays in ar.get("class_layers", {}).items():
-        m = re.search(r"\(class " + re.escape(cls) + r" [^\n]*\n\s*\(circuit\n", s)
-        if not m:
-            sys.exit(f"autoroute: class {cls} not in the design file")
-        s = s[:m.end()] + "".join(f"        (use_layer {L})\n" for L in lays) + s[m.end():]
+        names = re.findall(r"\(class (\S+) ", s) if cls == "*" else [cls]
+        for c in names:
+            m = re.search(r"\(class " + re.escape(c) + r" [^()]*\(circuit\n", s)      # the net list may run over several lines
+            if not m:
+                sys.exit(f"autoroute: class {c} not in the design file")
+            s = s[:m.end()] + "".join(f"        (use_layer {L})\n" for L in lays) + s[m.end():]
     i = s.index("  (placement")
     j = s.rindex("  )\n", 0, i)          # the end of the structure scope
     s = s[:j] + block + s[j:]
@@ -656,7 +904,7 @@ def _inject_settings(dsn, cfg, rc):
     for i, (ga, gb, cl) in enumerate(ar.get("apart", [])):
         def classes(group, side):
             out = ["KA_" + re.sub(r"\W", "_", n) for n in group if n in ar.get("keepaway", {})]
-            return out + ([f"AP{i}{side}"] if any(n not in ar.get("keepaway", {}) for n in group) else [])
+            return out + ([_apart_class(ar, i, side)] if any(n not in ar.get("keepaway", {}) for n in group) else [])
         for ca in classes(ga, "A"):
             for cb in classes(gb, "B"):
                 if not re.search(r"\(class " + re.escape(ca) + r" ", s) or not re.search(r"\(class " + re.escape(cb) + r" ", s):
@@ -781,6 +1029,8 @@ def autoroute(cfg, out, passes=None, reuse=False):
            f"--router.copper_to_edge_clearance_um={int(round(1000 * (S.RULES['min_copper_edge_clearance'] + 0.05)))}",
            "--router.autorouter.via_in_pad=false", "--router.autorouter.via_touching_pad=false",
            "--router.automatic_neckdown=false"]
+    if ar.get("optimizer_passes"):          # a local re-route: the optimizer goes over the whole board, about 4 minutes a pass
+        cmd.append(f"--router.optimizer.max_passes={int(ar['optimizer_passes'])}")
     if ar.get("ignore_classes"):
         cmd.append("--router.autorouter.ignore_net_classes=" + ",".join(ar["ignore_classes"]))
     t0 = time.time()
@@ -818,9 +1068,10 @@ def _import(cfg, b, ses, before_t, before_v, src):
                 continue
             d = round(mm(t.GetWidth(pcbnew.F_Cu)), 4)
             dr = min(round(mm(t.GetDrillValue()), 4), round(d - 2 * S.RULES["min_via_annular_width"], 4))
-            if t.GetNetname() in rc.get("class_via_nets", ()):
-                d, dr = next((vd, vdr) for _n, _c, _w, vd, vdr, nets in cfg["netclasses"] if t.GetNetname() in nets)
-            vias.append([t.GetNetname(), k[1], k[2], d, dr])
+            name = re.sub(r"^JOIN_", "", t.GetNetname())          # router "leg": its copper back on its net
+            if name in rc.get("class_via_nets", ()):
+                d, dr = next((vd, vdr) for _n, _c, _w, vd, vdr, nets in cfg["netclasses"] if name in nets)
+            vias.append([name, k[1], k[2], d, dr])
         else:
             k = _key_track(t)
             if before_t[k]:
@@ -829,7 +1080,7 @@ def _import(cfg, b, ses, before_t, before_v, src):
             if t.GetLength() == 0:
                 continue
             a, c = S.rel(t.GetStart()), S.rel(t.GetEnd())
-            tracks.append([t.GetNetname(), LAYER_NAME[t.GetLayer()], round(mm(t.GetWidth()), 4),
+            tracks.append([re.sub(r"^JOIN_", "", t.GetNetname()), LAYER_NAME[t.GetLayer()], round(mm(t.GetWidth()), 4),
                            round(a[0], 4), round(a[1], 4), round(c[0], 4), round(c[1], 4)])
     tracks, vias, merged = _merge_vias(tracks, vias)
     holes = [(S.rel(t.GetPosition()), mm(t.GetDrillValue()) / 2) for t in b.GetTracks()
@@ -839,6 +1090,25 @@ def _import(cfg, b, ses, before_t, before_v, src):
     moved = _spread_vias(tracks, vias, holes)
     if moved:
         print(f"moved {moved} vias by less than {SPREAD_MAX} mm to keep {S.RULES['min_hole_to_hole']} mm between holes")
+    if rc["router"].get("reroute"):                # a local re-route: the kept stored routes of the other nets go back in
+        kept = kept_routes(rc)
+        stray = collections.Counter(r[0] for r in tracks + vias if r[0] not in reroute_nets(rc["router"]))
+        if stray:                                  # the router's links where it does not see that kept copper meets (a joint
+            # that is not end to end): a second path of a net that is whole on the board, so it is left out (the DRC finds
+            # any connection that is really open)
+            print("local re-route: new copper of nets not in the list left out (they are whole on the board): "
+                  + ", ".join(f"{n} {k}" for n, k in sorted(stray.items())))
+            tracks = [r for r in tracks if r[0] in reroute_nets(rc["router"])]
+            vias = [r for r in vias if r[0] in reroute_nets(rc["router"])]
+        print(f"local re-route of {len(rc['router']['reroute'])} nets: {len(tracks)} new track segments and {len(vias)} new "
+              f"vias; {len(kept['tracks'])} track segments and {len(kept['vias'])} vias of the other nets kept")
+        tracks, vias = kept["tracks"] + tracks, kept["vias"] + vias
+        # every net, not only the re-routed ones: the router's links on other nets (above) and the bits left where new copper
+        # met kept copper in earlier runs are cleaned up too
+        pruned = _prune(b, tracks, vias, {r[0] for r in tracks + vias})
+        if pruned:
+            print(f"local re-route: {pruned} stored track segments and vias that led nowhere removed or cut back")
+        src = f"{src}; re-routed only the nets in 'reroute', the other stored routes kept; before: {kept['source'].split('; before: ')[0]}"
     tracks.sort()
     vias.sort()
     if merged:

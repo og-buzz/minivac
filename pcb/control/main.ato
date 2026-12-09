@@ -171,6 +171,19 @@ module App:
     c_vs = new YAGEO_CC0603KRX7R9BB104_package
     n_vsys_sns ~ r_vs_b.1; r_vs_b.2 ~ gnd
     n_vsys_sns ~ c_vs.1; c_vs.2 ~ gnd
+
+    # Return-current capacitors (review of 2026-12-09, finding 3, approved by the owner): the left part of the board had no
+    # +3V3_AON-to-GND capacitor, so a fast or sensitive signal that changes layer there (F.Cu runs over the In1 ground plane,
+    # B.Cu under the In2 +3V3_AON plane) had no short way for its return current from one plane to the other. Three 100 nF,
+    # each with a via to each plane at its pads (layout_control.py, DECAP_VIAS): c_ret1 below the seam connector J25, c_ret2
+    # in the right half by the bumper resistors, c_ret3 at the sensor clamps of the lower left corner. Not in pcb/board (an addition of
+    # the split, split_equiv.py). YAGEO CC0603KRX7R9BB104 (100 nF, 50 V, X7R; LCSC C14663), as the other 100 nF here.
+    c_ret1 = new YAGEO_CC0603KRX7R9BB104_package
+    c_ret2 = new YAGEO_CC0603KRX7R9BB104_package
+    c_ret3 = new YAGEO_CC0603KRX7R9BB104_package
+    v3v3_aon ~ c_ret1.1; c_ret1.2 ~ gnd
+    v3v3_aon ~ c_ret2.1; c_ret2.2 ~ gnd
+    v3v3_aon ~ c_ret3.1; c_ret3.2 ~ gnd
     sup.qon_rd.override_net_name = "SUP_QON_RD"
     sup.qon_pull.override_net_name = "SUP_QON_PULL"
     sup.buzz_pz.override_net_name = "SUP_BUZZ_PZ"

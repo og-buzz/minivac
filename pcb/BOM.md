@@ -134,6 +134,14 @@ It is a JLCPCB extended part (assembly fee per extended part type); no basic 10 
 | UNI-ROYAL 0603WAF1003T5E | C25803 | Chip Resistor - Surface Mount, 100kΩ ±1%, footprint R0603 | 1 | $0.0020 (from 100) | $0.0020 (100+) | 6,359,600 |  |
 | YAGEO CC0603KRX7R9BB104 | C14663 | Multilayer Ceramic Capacitors MLCC - SMD/SMT, 100nF 50V ±10%, footprint C0603 | 1 | $0.0052 (from 100) | $0.0052 (100+) | 4,200 |  |
 
+## Split boards (pcb/power, pcb/drives, pcb/control)
+
+Not priced line by line here: each split board's part list is the BOM that `ato build` writes in its folder
+(`build/builds/default/default.bom.csv`), the main board's parts shared out over the three boards plus the additions listed in
+`control/split_equiv.py` (ADDITIONS). On 2026-12-09 CONTROL gained three 100 nF return-current capacitors, C97, C98 and C99
+(YAGEO CC0603KRX7R9BB104, C14663, the part priced in the main board's table above at $0.0052 from 100): about $0.016 more per
+robot. That part was not looked up again.
+
 ## Hand-made items: not an LCSC part
 
 These have a footprint in the board but no supplier number (the `supplier_partno` in their `.ato` is a placeholder, not an LCSC number). Nothing was looked up for them.

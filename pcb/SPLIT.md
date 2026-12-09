@@ -17,7 +17,7 @@ all three boards are routed on 4 layers, and the three layout scripts report 0 u
 |---|---|---|---|---|---|
 | POWER | 76 x 46 (was 100 x 50) | 4 (In1 GND, In2 VSYS) | top only | 96 + 9 = 105 | 62 % of the board, 70 % of the usable area |
 | DRIVES | 71 x 44 (was 100 x 50) | 4 (In1 GND, In2 VMOT; 2 until 2026-12-06) | top only | 49 + 20 = 69 | 60 % / 69 % |
-| CONTROL | 87 x 50 (was 100 x 50) | 4 (In1 GND, In2 +3V3_AON) | top only | 123 + 9 = 132 | 64 % / 71 % |
+| CONTROL | 87 x 50 (was 100 x 50) | 4 (In1 GND, In2 +3V3_AON) | top only | 123 + 12 = 135 | 65 % / 72 % |
 
 The outlines were 100 x 50 mm only because that is PCBWay's smallest board for assembly without a panel; since 2026-12-06 the
 boards are to be ordered "Panel by PCBWay" and each has the smallest outline that keeps every part, the holes and room to route
@@ -278,9 +278,9 @@ sensor leads (open question 1).
 - DRIVES: 4 layers since 2026-12-06, In1 solid GND with no track, In2 VMOT plane, all parts on top. Routed on 2026-12-06
   (`drives/README.md`): every connection, no DRC error, In1 one piece over 84 % of the board, In2 one piece over 81 %. The
   2-layer version before it (B.Cu a ground plane) routed with 35 jumps under the plane (152 mm in all).
-- CONTROL: 4 layers, In1 GND (8 pieces, the largest 3572 mm2, 82 % of the board), In2 +3V3_AON plane (its only track is the
-  +3V3_AON tie at J26, 2 segments), all parts on top; routed (again in full on 2026-12-08, after the review fixes in
-  `control/README.md`), 2080 track segments (F.Cu 1458, B.Cu 620) and 453 vias.
+- CONTROL: 4 layers, In1 GND (8 pieces, the largest 3547 mm2, 82 % of the board), In2 +3V3_AON plane (its only track is the
+  +3V3_AON tie at J26, 2 segments), all parts on top; routed (again in full on 2026-12-08, then locally for the review fixes
+  of 2026-12-09, `control/README.md`), 2160 track segments (F.Cu 1446, B.Cu 712) and 484 vias.
 - Every board: four M3 holes with a copper keep-out of 3.5 mm radius (rule areas on every copper layer) and no part within
   4.0 mm of a hole centre (the holes are unplated); three fiducials (1 mm copper, 2 mm mask opening) on the top side, the dot's
   edge 5.0 mm or more from every board edge, no part within 2 mm of a fiducial centre and no fiducial within 4.0 mm of a hole
@@ -377,10 +377,10 @@ From the layout scripts' checks (run them to reproduce) and `control/escape_tria
 
 | | POWER | DRIVES | CONTROL |
 |---|---|---|---|
-| Parts placed, overlaps | 98 + holes, fiducials; 0 | 62; 0 | 125; 0 |
+| Parts placed, overlaps | 98 + holes, fiducials; 0 | 62; 0 | 128; 0 (125 before the three return-current capacitors of 2026-12-09) |
 | Outline | 76 x 46 mm | 71 x 44 mm | 87 x 50 mm |
-| Fill of the top side (courtyards) | 2150 mm2: 62 % of the board, 70 % of the usable area | 1889 mm2: 60 % / 69 % | 2785 mm2: 64 % / 71 % |
-| Ratsnest (planes left out; POWER re-placed at the routing stage, the others as placed) | GND, VSYS out: 123 connections, 782 mm | GND, VMOT out: 80 connections, 808 mm (2 layers, GND out: 97, 853 mm) | GND, +3V3_AON out: 218 connections, 2640 mm |
+| Fill of the top side (courtyards) | 2150 mm2: 62 % of the board, 70 % of the usable area | 1889 mm2: 60 % / 69 % | 2808 mm2: 65 % / 72 % |
+| Ratsnest (planes left out; POWER re-placed at the routing stage, the others as placed) | GND, VSYS out: 123 connections, 782 mm | GND, VMOT out: 80 connections, 808 mm (2 layers, GND out: 97, 853 mm) | GND, +3V3_AON out: 218 connections, 2600 mm |
 | Straight-line crossings (different nets) | 130 (110 pairs of nets) | 131 (104 pairs of nets); 2 layers: 120 without the VMOT pour (101) | 774 (685 pairs of nets) |
 | Routing demand (RUDY) against the signal layers | peak 0.48, 95th percentile 0.16 (2 layers) | peak 0.22, 95th percentile 0.17 (2 layers; 1 layer before 2026-12-06: 0.54 / 0.35) | peak 0.49 at the supervisor's front left corner, 95th percentile 0.32 (2 layers) |
 | DRC (all three: 0 unconnected items, 0 errors) | 7 warnings: silk_overlap 2 (J21, R15), silk_over_copper 2 (J2), silk_edge_clearance 2 (J1), lib_footprint_mismatch 1 (J1) | 8 warnings: silk_over_copper 4, silk_overlap 4 (causes as at the placement stage: silk of J5 clipped by solder mask, silk of C41 over J23's silk; not re-checked) | 5 warnings: silk_over_copper 4, lib_footprint_mismatch 1 (causes as at the placement stage: silk of J17 and J25, J16's library copy; not re-checked) |
@@ -441,7 +441,9 @@ board: parts by designator (address, maker part number, LCSC number, footprint a
 set of designator.pad they join. Known changes are checked, not skipped: the three spare supervisor nets that now carry the side
 brush must hold the same pad under the new name, and the three nets between added parts only must touch nothing else. It also
 measures each seam connector's pin pitch on the boards and fails if two seams share a pitch (so that no cable's socket fits
-another seam's header). Result (2026-12-06, after seam C's change to the 2.00 mm header; the pinout is unchanged):
+another seam's header). CONTROL's three return-current capacitors C97, C98, C99 (2026-12-09) are declared additions, and
+the check requires each to have pad 1 on +3V3_AON, pad 2 on GND and the 100 nF part (CC0603KRX7R9BB104, C14663). Result
+(2026-12-09; the parts, seams and nets as on 2026-12-06):
 
     old board: 268 footprints (holes aside), 174 nets
     parts: 268 of 268 old footprints found once each
@@ -450,7 +452,7 @@ another seam's header). Result (2026-12-06, after seam C's change to the 2.00 mm
     known changes: 3 old spare-pin nets renamed, same pads: SUP_NC_PA2 -> MOT_S_ISNS (U12.19); SUP_NC_PB13 -> MOT_S_IN1 (U12.33); SUP_NC_PB15 -> MOT_S_IN2 (U12.35)
     added nets (only between added parts): MOT_S_A, MOT_S_B, MOT_S_IPROPI
     seam connectors (pitch measured on the boards, all different): A Molex_Micro-Fit_3.0_43045-0400_2x02_P3.00mm_Horizontal 3.0 mm; B IDC-Header_2x13_P2.54mm_Horizontal 2.54 mm; C XDJN200-2-10-W_2x10_P2.00mm_Horizontal 2.0 mm
-    RESULT: equal. The union of the three netlists, joined through the cable pinouts, is the old board's netlist: 171 old nets unchanged, 3 spare-pin nets renamed to the side-brush lines (same pads); the only additions are the cable connectors, fiducials, mounting holes and the side-brush channel listed in ADDITIONS, with the nets in ADDED_NETS.
+    RESULT: equal. The union of the three netlists, joined through the cable pinouts, is the old board's netlist: 171 old nets unchanged, 3 spare-pin nets renamed to the side-brush lines (same pads); the only additions are the cable connectors, fiducials, mounting holes, the side-brush channel and CONTROL's three +3V3_AON-GND return-current capacitors listed in ADDITIONS, with the nets in ADDED_NETS.
 
 The script was also run on a copy of the DRIVES board with two pins of J23 swapped (15 and 16): it reported 8 differences and
 exited 1. Run on the boards as they were before the seam C change (both flat-cable seams at 2.54 mm), it reports "seams B and C

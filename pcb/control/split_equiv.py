@@ -40,11 +40,17 @@ SEAMS = {
 # The side-brush channel added on the DRIVES board (pcb/drives/motor_drive.ato, ch_s and j_side): driver, its five capacitors, four
 # resistors and the 2-pin lead.
 SIDE_BRUSH = {"U18", "C92", "C93", "C94", "C95", "C96", "R120", "R121", "R122", "R123", "J27"}
-# Footprints that exist only on the new boards: the cable connectors, three fiducials and four mounting holes per board, the side brush.
+# Three 100 nF return-current capacitors added on CONTROL (review of 2026-12-09, pcb/control/main.ato c_ret1..3): each must have
+# pad 1 on +3V3_AON and pad 2 on GND (checked below, RETURN_CAP_PADS), the 100 nF part of the old board's other 100 nF.
+RETURN_CAPS = {"C97", "C98", "C99"}
+RETURN_CAP_PADS = {"1": {"+3V3_AON"}, "2": {"GND"}}
+RETURN_CAP_PART = ("CC0603KRX7R9BB104", "C14663")
+# Footprints that exist only on the new boards: the cable connectors, three fiducials and four mounting holes per board, the side brush,
+# the return-current capacitors.
 ADDITIONS = {
     "power": {"J20", "J21", "FID1", "FID2", "FID3", "H1", "H2", "H3", "H4"},
     "drives": {"J22", "J23", "FID1", "FID2", "FID3", "H1", "H2", "H3", "H4"} | SIDE_BRUSH,
-    "control": {"J25", "J26", "FID1", "FID2", "FID3", "H1", "H2", "H3", "H4"},
+    "control": {"J25", "J26", "FID1", "FID2", "FID3", "H1", "H2", "H3", "H4"} | RETURN_CAPS,
 }
 # Old spare-pin nets of the supervisor that carry the side brush now (old name -> new name); their supervisor pad must be the same.
 RENAMED = {"SUP_NC_PB13": "MOT_S_IN1", "SUP_NC_PB15": "MOT_S_IN2", "SUP_NC_PA2": "MOT_S_ISNS"}
@@ -105,6 +111,14 @@ def main():
         for ref in refs:
             if ref not in new[b]:
                 errors.append(f"addition {ref} missing on {b}")
+    for ref in sorted(RETURN_CAPS):
+        n = new["control"].get(ref)
+        if n is None:
+            continue                                # reported above as a missing addition
+        if n["pads"] != RETURN_CAP_PADS:
+            errors.append(f"return-current capacitor {ref}: pads {n['pads']}, not {RETURN_CAP_PADS}")
+        if (n["mpn"], n["lcsc"]) != RETURN_CAP_PART:
+            errors.append(f"return-current capacitor {ref}: part {n['mpn']} / {n['lcsc']}, not {RETURN_CAP_PART}")
     counts = {b: len([r for r in parts if r not in ADDITIONS[b]]) for b, parts in new.items()}
 
     # ---- 2. seams
@@ -237,7 +251,8 @@ def main():
         sys.exit(1)
     print(f"RESULT: equal. The union of the three netlists, joined through the cable pinouts, is the old board's netlist: "
           f"{matched} old nets unchanged, {len(renamed_ok)} spare-pin nets renamed to the side-brush lines (same pads); the only additions "
-          "are the cable connectors, fiducials, mounting holes and the side-brush channel listed in ADDITIONS, with the nets in ADDED_NETS.")
+          "are the cable connectors, fiducials, mounting holes, the side-brush channel and CONTROL's three +3V3_AON-GND return-current "
+          "capacitors listed in ADDITIONS, with the nets in ADDED_NETS.")
 
 
 if __name__ == "__main__":

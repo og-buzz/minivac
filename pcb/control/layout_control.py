@@ -93,11 +93,18 @@ def make_cfg(W, H):
             "vf.d2": (27.7, 40.4, 270),         # D9, fan signal: in front of J19 pins 2 and 3
             "vf.d3": (33.9, 38.85, 270),        # D10, second button: in front of J17 pin 1
             "sup.c_nrst": (54.1, 23.3, 90),     # C71, 100 nF at U12 pin 12 (NRST), in line with the pin, beyond the pad end
-            "sns.c_esd7": (7.4, 27.2, 270),     # C89, D17's 100 nF, below it in R72's place
+            "sns.c_esd7": (7.4, 26.55, 270),    # C89, D17's 100 nF, below it in R72's place; 2026-12-09: 0.65 mm up, fed
+                                                # straight down from D17 pin 5 (2.2 mm of copper, was 9.0)
             "sns.c_esd6": (9.6, 27.2, 270),     # C88, D16's 100 nF (its old place is D17's), beside C89
             "sns.r_dc_scl": (12.5, 28.8, 180),  # R72, DROP_C_SCL pull-up, out of their way, between R73 and R77
             "sns.c_imu2": (30.7, 36.4, 270),    # C62 at U10, turned, its supply pad 2 mm from the gyro (was 3.3), to make room for D10
             "vf.d_thr": (15.9, 34.7, 0),        # D20, FAN_THR clamp, beside the MCU side of the 1 k R106 (was 57 mm away)
+            "sns.c_esd8": (8.45, 37.3, 270),    # C90, D18's 100 nF, under D18's supply pin (1.9 mm of copper, was 5.5)
+            # 2026-12-09, finding 3: the +3V3_AON-GND return-current capacitors (main.ato c_ret1..3, DECAP_VIAS)
+            "c_ret1": (39.25, 16.85, 0),        # C97, below the seam connector J25, above U12's upper left corner
+            "c_ret2": (69.2, 34.2, 0),          # C98, right half, between the bumper resistors R68, R69 and TP11 (left
+                                                # of U12 it sat on the reset line's way from J16 to U12)
+            "c_ret3": (8.9, 41.7, 270),         # C99, the lower left corner, beside the clamps D18 and D19
         },
         "anchors": {
             "sup.c_vdd_a": "sup.u1", "sup.c_vdd_b": "sup.u1", "sup.c_vref": "sup.u1",
@@ -184,6 +191,13 @@ def supply_tables():
 
 D17, D16, D9, D10 = "sns.u7", "sns.u6", "vf.d2", "vf.d3"
 J11, J12, J19, J17 = "sns.j_dc", "sns.j_dl", "vf.j_fansig", "vf.j_btn"
+D5, D18, D19, D2 = "sns.u5", "sns.u8", "sns.u9", "vf.u_esd"
+J8, J9, J10, J13, J14, J15, J4 = "sns.j_bd", "sns.j_bl", "sns.j_br", "sns.j_dr", "sns.j_flow", "sns.j_tof", "vf.j_cam"
+# router "leg" (review of 2026-12-09): connector pin -> clamp pin, drawn by the router as a net of its own
+LEGS = [(J8, "3", D5, "6"), (J8, "4", D5, "4"), (J10, "3", D5, "3"),
+        (J13, "3", D18, "1"), (J13, "4", D18, "3"), (J14, "3", D18, "6"), (J14, "4", D18, "4"),
+        (J14, "5", D19, "1"), (J14, "6", D19, "3"),
+        (J15, "3", D16, "1"), (J15, "4", D16, "3"), (J15, "5", D16, "6"), (J15, "6", D16, "4")]
 
 
 def clamp_tables():
@@ -191,37 +205,110 @@ def clamp_tables():
     - ESD clamps: the track from each protected connector pin runs to the clamp pin first; the router goes on from the clamp.
       Each clamp's ground pin has its own via beside it (0.3 mm track, 0.6 / 0.3 via).
     - D17 (turned 180 degrees: drop-left pins 3, 2, 1 on top toward J12, drop-centre pins 4, 5, 6 below): J11's SCL and SDA
-      run down between J11 and D17 to pins 4 and 6 from below (SDA under pins 4 and 5); J12's SCL down to pin 3 from above
-      and J12's SDA, which must cross it, on B.Cu (a via at each end); the supply pin 5 under the body to D16 pin 5 and down between the
-      two arrays to their 100 nF capacitors C88 and C89. Pin 4 is walled in by those lines, so its way on to U9 starts with
-      a via under D17's body.
-    - D9 and D10 straight from J19 pins 2, 3 and J17 pin 1.
-    - C71 (NRST, 100 nF) straight from U12 pin 12, its ground via beyond it."""
-    F, S1, RAIL, G = "F.Cu", 0.15, 0.3, 0.3
+      run down between J11 and D17 to pins 4 and 6 from below (SDA on B.Cu under pins 4 and 5 since 2026-12-09, a via at each
+      end); J12's SCL down to pin 3 from above and J12's SDA, which must cross it, on B.Cu (a via at each end); the supply pin
+      5 straight down to its 100 nF C89 (2026-12-09; before, under the body to D16 pin 5 and round to C89, 9.0 mm), D16's
+      pin 5 down the gap between the two arrays to its C88. Pin 4 is walled in by those lines, so its way on to U9 starts
+      with a via under D17's body.
+    - D9 and D10 straight from J19 pins 2, 3 and J17 pin 1; D2 (camera lead) from J4 pin 3 (2026-12-09).
+    - C71 (NRST, 100 nF) straight from U12 pin 12, its ground via beyond it.
+    - Review of 2026-12-09: the stubs and ground vias of D5, D16, D18 and D19 (below; the router draws their connector legs,
+      LEGS), D18 pin 5 straight down to its C90, D19 pin 5 straight up to its C91 (2.25 mm, as before the review; the
+      router's re-route of the sensor supply had taken it 83 mm round); J9's bumper lead to D5 pin 1 and J14's INT line
+      to D19 pin 6 (join_at); the reset line from J16 to C71 (below)."""
+    F, B, S1, RAIL, G = "F.Cu", "B.Cu", 0.15, 0.3, 0.3
     tracks = [
         ("GND", F, G, [R.P(D17, "2"), R.P(D17, "2", 0, -1.25)]),
         ("DROP_C_SCL", F, S1, [R.P(J11, "4"), R.P(J11, "4", 1.55, 0), R.P(D17, "4", -0.67, 0.35), R.P(D17, "4")]),
         ("DROP_C_SCL", F, S1, [R.P(D17, "4"), R.P(D17, "4", 0, -1.15)]),
-        ("DROP_C_SDA", F, S1, [R.P(J11, "3"), R.P(J11, "3", 1.05, 0), R.P(D17, "6", -3.07, 1.15), R.P(D17, "6", 0, 1.15),
-                               R.P(D17, "6")]),
+        ("DROP_C_SDA", F, S1, [R.P(J11, "3"), R.P(J11, "3", 1.05, 0), R.P(D17, "6", -3.07, 1.15)]),
+        ("DROP_C_SDA", "B.Cu", S1, [R.P(D17, "6", -3.07, 1.15), R.P(D17, "6", 0, 1.15)]),
+        ("DROP_C_SDA", F, S1, [R.P(D17, "6", 0, 1.15), R.P(D17, "6")]),
         ("DROP_L_SCL", F, S1, [R.P(J12, "4"), R.P(J12, "4", 2.0, 0), R.P(D17, "3", -0.22, -0.75), R.P(D17, "3")]),
         ("DROP_L_SDA", F, S1, [R.P(J12, "3"), R.P(J12, "3", 1.35, 0)]),
         ("DROP_L_SDA", "B.Cu", S1, [R.P(J12, "3", 1.35, 0), R.P(J12, "3", 1.35, 4.58), R.P(D17, "1", 1.13, -1.75),
                                     R.P(D17, "1", 1.13, -0.15)]),
         ("DROP_L_SDA", F, S1, [R.P(D17, "1", 1.13, -0.15), R.P(D17, "1")]),
-        ("+3V3_SNS", F, RAIL, [R.P(D17, "5"), R.P(D17, "5", 0, -1.15), R.P(D16, "5", -1.2, -0.32), R.P(D16, "5", -1.2, 0),
-                               R.P(D16, "5")]),
-        ("+3V3_SNS", F, RAIL, [R.P(D16, "5", -1.2, 0), R.P("sns.c_esd6", "1", 0.4, -0.8), R.P("sns.c_esd6", "1"),
-                               R.P("sns.c_esd7", "1")]),
+        ("+3V3_SNS", F, RAIL, [R.P(D17, "5"), R.P(D17, "5", 0, 1.0), R.P("sns.c_esd7", "1")]),
+        ("+3V3_SNS", F, RAIL, [R.P(D16, "5"), R.P(D16, "5", -1.2, 0), R.P("sns.c_esd6", "1", 0.4, -0.8), R.P("sns.c_esd6", "1")]),
+        ("+3V3_SNS", F, RAIL, [R.P(D18, "5"), R.P("sns.c_esd8", "1")]),
+        ("+3V3_SNS", F, RAIL, [R.P(D19, "5"), R.P("sns.c_esd9", "1")]),        # D19 pin 5 straight up to its C91
         ("FAN_THR_OUT", F, S1, [R.P(J19, "2"), R.P(D9, "1", 0, 2.6), R.P(D9, "1")]),
         ("FAN_TLM_IN", F, S1, [R.P(J19, "3"), R.P(D9, "2", 0, 2.6), R.P(D9, "2")]),
         ("GND", F, G, [R.P(D9, "3"), R.P(D9, "3", 0, -1.05)]),
         ("QON_LEAD", F, S1, [R.P(J17, "1"), R.P(D10, "1", 0, 0.65), R.P(D10, "1")]),
         ("GND", F, G, [R.P(D10, "3"), R.P(D10, "3", 0, -1.05)]),
         ("NRST", F, S1, [R.P(U12, "12"), R.P("sup.c_nrst", "1")]),
+        # review of 2026-12-09: the camera lead's RX line straight from J4 pin 3 to its clamp D2 pin 3 (before, D2 sat on a
+        # 0.8 mm stub off the line to R104); the router goes on from the clamp pin (join_at)
+        ("VIS_MOD_RX", F, S1, [R.P(J4, "3"), R.P(D2, "3", 0, -0.9), R.P(D2, "3")]),
+        # review of 2026-12-09: R69 and R68 on the left bumper lead joined directly (the router left that link open)
+        ("BUMP_L_LEAD", F, S1, [R.P("sns.r_bl", "1"), R.P("sns.r_bl", "1", 0, 1.613), R.P("sns.r_bl_pd", "1")]),
         ("GND", F, G, [R.P("sup.c_nrst", "2"), R.P("sup.c_nrst", "2", 0, -0.83)]),
     ]
-    vias = [
+    # review of 2026-12-09 (README.md): the router draws each protected line from its connector pin to the clamp pin itself
+    # (router "leg"); the rest of the line leaves the clamp pin by a short stub drawn here, so the clamp is first on the line.
+    # Clamp ground pins get a via of their own within 1.3 mm.
+    vias = []
+    V = "via"
+    # A stub must reach well beyond the pad (the router's copy cuts it back about 0.27 mm from the pad edge), and the rest of
+    # the line must have pins of its own to join: the router does not join a stub that has none. Where the rest is one pin
+    # (FLOW_INT_L: R81) or is joined already (BUMP_L_LEAD: R68 and R69, below), the connector-to-clamp line is drawn here
+    # instead (the router's line of the first run) and the router joins the rest at the clamp pin (join_at).
+    stubs = [  # (net, array, pin, dx, dy[, V]): a 0.15 mm stub from the clamp pin to the pin centre + (dx, dy) [and a via there]
+        ("BARO_D_SDA", D5, "6", 0, 0.75), ("BARO_D_SCL", D5, "4", 0, -0.75),
+        ("BUMP_R_LEAD", D5, "3", 0, -0.75),
+        # D16 (ToF): the top-right, top-left and bottom-left pins go on by vias under the body (B.Cu), the bottom-right one down
+        ("TOF_SCL", D16, "3", -1.15, 0, V), ("TOF_INT_L", D16, "6", 1.15, 0, V),
+        ("TOF_SDA", D16, "1", 0, 0.7),
+        # D18 (right drop sensor, flow SPI): SCL and SCK by vias under the body, SDA to the right, MOSI to the left
+        ("DROP_R_SCL", D18, "3", 0, 1.15, V), ("FLOW_SCK_L", D18, "6", 0, -1.15, V), ("DROP_R_SDA", D18, "1", 0.75, 0),
+        ("FLOW_MOSI_L", D18, "4", -0.75, 0),
+        # D19 (flow): MISO by a via under the body, CS to the right, INT up
+        ("FLOW_MISO_L", D19, "1", 0, -1.15, V), ("FLOW_CS_L", D19, "3", 0.75, 0),
+        # D17 pin 6 (J11's SDA): walled in below and beside by the lines to it and to C88, C89; on by a via under the body
+        ("DROP_C_SDA", D17, "6", 0, -1.15, V),
+    ]
+    for net, a, pin, dx, dy, *via in stubs:
+        tracks.append((net, F, S1, [R.P(a, pin), R.P(a, pin, dx, dy)]))
+        if via:
+            vias.append((net, R.P(a, pin, dx, dy), 0.6, 0.3))
+    tracks += [
+        ("BUMP_L_LEAD", F, S1, [R.P(J9, "3"), R.P(J9, "3", 0, -1.0337), R.P(J9, "3", -0.3937, -1.4274), R.P(D5, "1", -0.7937, 0),
+                                R.P(D5, "1")]),
+        ("FLOW_INT_L", F, S1, [R.P(J14, "7"), R.P(J14, "7", 0, -1.0337), R.P(D19, "6", -0.6837, 0), R.P(D19, "6")]),
+    ]
+    # the reset line from the debug pads to its capacitor C71 at U12 (2026-12-09): the router's line of the board before
+    # this review, kept by script. Re-routed with NRST's 0.25 mm keep-away and its 0.5 mm from the PWM lines, the router
+    # found only a way round the board's front edge (about 100 mm in place of 35). J16 pin 3 to a via in the pocket between
+    # the pads and the plane vias of J16's pins 1 and 5; on F.Cu and B.Cu below U12's left pins; through U12's middle on
+    # F.Cu; under U12's corner; up to C71 pin 1. (U12 pin 12 to C71 is the router's, join_at; TP23 the router's too.)
+    J16, C71 = "sup.j_dbg", "sup.c_nrst"
+    tracks += [
+        ("NRST", F, S1, [R.P(J16, "3"), R.P(J16, "3", 1.0664, 0), R.P(J16, "3", 1.1406, -0.0742)]),
+        ("NRST", F, S1, [R.P(J16, "3", 1.1406, -0.0742), R.P(J16, "3", 2.2706, 1.0558), R.P(J16, "3", 4.7258, 1.0558)]),
+        ("NRST", B, S1, [R.P(J16, "3", 4.7258, 1.0558), R.P(C71, "1", -14.0325, 2.8358), R.P(C71, "1", -11.871, 0.6743),
+                         R.P(C71, "1", -11.1485, 0.6742)]),
+        ("NRST", F, S1, [R.P(C71, "1", -11.1485, 0.6742), R.P(C71, "1", -10.1507, -0.3236), R.P(C71, "1", -5.3734, -0.3236),
+                         R.P(C71, "1", -5.2967, -0.2469)]),
+        ("NRST", B, S1, [R.P(C71, "1", -5.2967, -0.2469), R.P(C71, "1", -2.2196, -3.324), R.P(C71, "1", -1.7842, -3.324)]),
+        ("NRST", F, S1, [R.P(C71, "1", -1.7842, -3.324), R.P(C71, "1", -0.7321, -3.324), R.P(C71, "1", 0.6631, -1.9288),
+                         R.P(C71, "1", 0.6631, -0.5138), R.P(C71, "1", 0.5967, -0.4474), R.P(C71, "1", 0.5967, 0),
+                         R.P(C71, "1")]),
+    ]
+    # D16 pin 4 (TOF_LPN_L) to its via under the body, bent between D16 pin 5's corner and TOF_SCL's via
+    tracks.append(("TOF_LPN_L", F, S1, [R.P(D16, "4"), R.P(D16, "4", 0.742, 0.454), R.P(D16, "4", 1.15, 0.95)]))
+    vias.append(("TOF_LPN_L", R.P(D16, "4", 1.15, 0.95), 0.6, 0.3))
+    gvias = [  # (array, ground pin, dx, dy): a 0.3 mm track to a 0.6 / 0.3 ground via at the pin centre + (dx, dy)
+        (D5, "2", -1.15, 0),                    # under D5's body, between its two rows of pins
+        (D16, "2", 1.1, -0.52),                 # right of D16, above Q4
+        (D18, "2", 0, 1.15), (D19, "2", 0, -1.15),          # under the body
+        (J15, "2", 0, 1.275),                   # the ToF connector's ground pin, under its body
+        ("sns.c_esd7", "2", 0.95, 0), ("sns.c_esd8", "2", 0, 0.95),        # C89 and C90 (moved to their arrays)
+    ]
+    for a, pin, dx, dy in gvias:
+        tracks.append(("GND", F, G, [R.P(a, pin), R.P(a, pin, dx, dy)]))
+    vias += [(("GND", R.P(a, pin, dx, dy), 0.6, 0.3)) for a, pin, dx, dy in gvias] + [
         ("GND", R.P(D17, "2", 0, -1.25), 0.6, 0.3),
         ("GND", R.P(D9, "3", 0, -1.05), 0.6, 0.3),
         ("GND", R.P(D10, "3", 0, -1.05), 0.6, 0.3),
@@ -229,12 +316,21 @@ def clamp_tables():
         ("DROP_L_SDA", R.P(J12, "3", 1.35, 0), 0.6, 0.3),
         ("DROP_L_SDA", R.P(D17, "1", 1.13, -0.15), 0.6, 0.3),
         ("DROP_C_SCL", R.P(D17, "4", 0, -1.15), 0.6, 0.3),
+        ("DROP_C_SDA", R.P(D17, "6", -3.07, 1.15), 0.6, 0.3),     # 2026-12-09: under D17's lower pins on B.Cu
+        ("DROP_C_SDA", R.P(D17, "6", 0, 1.15), 0.6, 0.3),
     ]
+    vias += [("NRST", p, 0.6, 0.3) for p in (R.P(J16, "3", 1.1406, -0.0742), R.P(J16, "3", 4.7258, 1.0558),
+                                             R.P(C71, "1", -11.1485, 0.6742), R.P(C71, "1", -5.2967, -0.2469),
+                                             R.P(C71, "1", -1.7842, -3.324))]
     return tracks, vias
 
 
 # (part, pad, net, dx, dy): a 0.6/0.3 via at the pad centre + (dx, dy) mm, on the plane net, joined by 0.3 mm F.Cu
 DECAP_VIAS = [
+    # review of 2026-12-09, finding 3: each return-current capacitor with a via to each plane at its pads (pad 1 +3V3_AON)
+    ("c_ret1", "1", "+3V3_AON", -0.95, 0.0), ("c_ret1", "2", "GND", 0.95, 0.0),        # C97
+    ("c_ret2", "1", "+3V3_AON", -0.95, 0.0), ("c_ret2", "2", "GND", 0.95, 0.0),        # C98
+    ("c_ret3", "1", "+3V3_AON", -0.95, 0.0), ("c_ret3", "2", "GND", -0.95, 0.0),       # C99
     ("sup.c_vdd_b", "1", "+3V3_AON", 0.0, -0.9),       # C73, 4.7 uF at U12
     ("sns.c_imu1", "1", "+3V3_AON", 1.55, -0.35),      # C61 at the IMU (gyro) U10
     ("sns.c_imu1", "2", "GND", 0.95, 0.0),
@@ -255,6 +351,79 @@ DECAP_VIAS = [
 ]
 
 
+# review of 2026-12-09, finding 4: the motor-current and supply sense lines (to U12's ADC) kept 0.45 mm (three track widths) from
+# the motor PWM inputs and the buzzer line in the router's copy. CC2_SNS is left out: its U12 pin 29 sits beside MOT_R_IN2's
+# pin 28 (0.5 mm pitch), so the rule could not be met where they leave the pins.
+SENSE = ["MOT_L_ISNS", "MOT_R_ISNS", "MOT_B_ISNS", "MOT_S_ISNS", "VSYS_SNS", "CC1_SNS"]
+PWM = [f"MOT_{m}_IN{k}" for m in "BLRS" for k in (1, 2)] + ["BUZZ"]
+
+# The local re-routes of the review of 2026-12-09 (splitroute.py, router "reroute"): in each run only the listed nets were
+# routed again, each inside its boxes (board-local mm), all other stored copper fixed. Kept as a record, in the order they
+# ran; the router table holds the last (REROUTE), and only the autoroute command uses it. The "source" line of
+# layout_routed.json keeps the last two runs' options. The first run (not listed): finding 4's MOT_L_ISNS and MOT_B_IN1
+# above U12, and the FLOW_INT and SNS_EN clean-ups. The main run below had the optimizer on (2 passes); the others off.
+def _reroute(*groups):
+    out = {}
+    for box, nets in groups:
+        for n in nets:
+            out.setdefault(n, []).append(box)
+    return sorted(out.items())
+
+
+REROUTE_MAIN = _reroute(
+    ((0.5, 15.9, 24.5, 49.5), [            # the left clamps D16, D18, D19 with their connectors J13, J14, J15; C89, C90, C99
+        "+3V3_SNS", "DROP_C_SCL", "DROP_C_SDA", "DROP_L_SCL", "DROP_L_SDA", "DROP_R_SCL", "DROP_R_SDA", "ENC_L_A_CN",
+        "ENC_L_B_CN", "FAN_THR", "FAN_THR_OUT", "FAN_TLM_BUF", "FAN_TLM_IN", "FLOW_CS", "FLOW_CS_L", "FLOW_INT", "FLOW_INT_L",
+        "FLOW_MISO_L", "FLOW_MOSI_L", "FLOW_SCK_L", "MOT_L_IN1", "MOT_L_IN2", "QON_LEAD", "SNS_DIS_D", "SNS_DIS_G", "SNS_EN",
+        "SPI_MISO", "SPI_MOSI", "SPI_SCK", "TOF_INT", "TOF_INT_L", "TOF_LPN", "TOF_LPN_L", "TOF_SCL", "TOF_SDA"]),
+    ((51.5, 33.5, 72.0, 49.5), [           # D5 with its connectors J8, J9, J10 (not SDA and SCL)
+        "BARO_D_SDA", "BARO_D_SCL", "BUMP_L_LEAD", "BUMP_R_LEAD", "MUX6_SDA", "MUX6_SCL", "MUX_RST", "BARO_B_SCL",
+        "BARO_B_SDA", "CAM_LED", "VIS_RX", "VIS_TX", "ENC_L_A", "ENC_L_B", "ENC_R_B", "+3V3_SNS"]),
+    ((36.6, 15.8, 41.9, 18.0), ["CC2_SNS", "MON_ALERT", "MOT_B_ISNS", "MOT_R_IN1", "MOT_R_IN2", "MOT_R_ISNS",  # C97
+                                "SW_FAULT"]),
+    ((35.3, 24.7, 37.6, 27.3), ["DBG_TX", "NRST"]),                      # C98's first place (it moved later, below)
+    ((73.0, 29.3, 85.5, 34.6), ["VIS_MOD_RX"]),         # the camera lead's RX line, on from its clamp D2 (clamp_tables)
+    # ground copper left from the old places of C89, C90 and of D16's and D18's ground lines (new vias in clamp_tables)
+    ((7.0, 27.6, 9.3, 28.2), ["GND"]), ((6.6, 36.6, 7.4, 38.4), ["GND"]), ((8.2, 32.2, 10.6, 34.0), ["GND"]),
+    ((12.3, 22.9, 15.6, 28.0), ["GND"]),
+)
+# then fix-ups: the D5 corner again (its left bumper lead and the flow sensor's INT line now drawn to their clamps by
+# script, join_at; the bumper lead's rest had been left open), the sensor supply round D19 that had taken the place of
+# D19's stub, and the ground track that crossed D5's stub
+REROUTE_FIX = _reroute(
+    ((51.5, 33.5, 72.0, 49.5), ["BARO_D_SDA", "BARO_D_SCL", "BUMP_L_LEAD", "BUMP_R_LEAD", "MUX6_SDA", "MUX6_SCL", "MUX_RST",
+                                "BARO_B_SCL", "BARO_B_SDA", "CAM_LED", "VIS_RX", "VIS_TX", "ENC_L_A", "ENC_L_B", "ENC_R_B",
+                                "+3V3_SNS"]),
+    ((61.3, 40.4, 64.1, 44.3), ["GND"]),
+    ((0.5, 15.9, 24.5, 49.5), ["FLOW_INT_L"]),
+    ((8.5, 38.5, 17.5, 46.5), ["+3V3_SNS"]),
+)
+# two lines that the runs above had moved over the merged anti-pads of J25's pin field (the gap-crossing count, README.md)
+REROUTE_J25 = _reroute(
+    ((21.0, 9.5, 30.0, 17.2), ["MOT_L_IN1"]),
+    ((10.0, 14.6, 19.6, 16.6), ["DROP_L_SDA"]),
+)
+# the reset line, whose re-route with C98 had gone round the board's front edge (about 100 mm): C98 moved to the right
+# half, NRST's old line drawn by script (clamp_tables), the rest of NRST (TP23) routed again; and the left drop sensor's
+# I2C pair below J25, kept off J25's lower pin row (router "keepouts")
+REROUTE_NRST = _reroute(
+    ((0.5, 0.5, 86.5, 49.5), ["NRST"]),
+    ((7.0, 14.6, 24.5, 24.5), ["DROP_L_SDA", "DROP_L_SCL"]),
+)
+# D19's supply pin straight to its C91 by script again (the sensor supply's re-route had taken it 83 mm round): the INT
+# line that crossed it, the supply and C91's ground round it
+REROUTE_D19 = _reroute(
+    ((0.5, 0.5, 86.5, 49.5), ["FLOW_INT_L"]),
+    ((12.0, 37.0, 19.5, 42.2), ["+3V3_SNS"]),
+    ((13.5, 35.5, 17.5, 39.4), ["GND"]),
+)
+# and last: two encoder lines with short bits drawn twice where kept and new copper met at a box edge
+REROUTE = _reroute(
+    ((50.5, 38.5, 52.5, 40.5), ["ENC_L_B"]),
+    ((49.5, 28.5, 53.0, 32.2), ["ENC_L_A"]),
+)
+
+
 def route_table():
     """The copper of CONTROL (splitroute.py): the supply tables above, the stored routes, ground pours on both outer layers
     and stitching vias."""
@@ -271,13 +440,25 @@ def route_table():
         # review of 2026-12-08 (the router's copy only): keepaway: the reset line and the thermostat input routed 0.25 mm
         # from other nets (the rule is 0.152 mm; 0.25 still lets a track leave a 0.5 mm pitch pin of U12); apart: the reset
         # line 0.5 mm from the PWM lines (motor driver inputs, buzzer); join_at: the router joins each protected connector
-        # line at its clamp, and NRST at C71, never onto the table copper before it
+        # line at its clamp, and NRST at C71, never onto the table copper before it. Review of 2026-12-09: apart also holds the
+        # sense lines 0.45 mm from the PWM lines (SENSE, PWM); leg: the router draws the connector-to-clamp lines of D5, D16,
+        # D18 and D19 itself (LEGS); class_layers keeps every signal off the planes' layers; optimizer_passes caps the
+        # optimizer (it goes over the whole board; on, 2 passes, for REROUTE_MAIN, off for the short runs after it);
+        # keepouts: rectangles no new copper may enter
         "router": {"layer_cost": {"F.Cu": 1.0, "In1.Cu": 1000.0, "In2.Cu": 1000.0, "B.Cu": 1.0}, "via_cost": 40,
-                   "plane_via_cost": 5, "ripup_cost": 100, "passes": 40, "optimizer": True,
+                   "plane_via_cost": 5, "ripup_cost": 100, "passes": 40, "optimizer": False,
                    "keepaway": {"NRST": 0.25, "FAN_THR": 0.25},
-                   "apart": [(["NRST"], [f"MOT_{m}_IN{k}" for m in "BLRS" for k in (1, 2)] + ["BUZZ"], 0.5)],
+                   "apart": [(["NRST"], PWM, 0.5), (SENSE, PWM, 0.45)],
+                   "class_layers": {"*": ["F.Cu", "B.Cu"]},     # no signal on the planes' layers
+                   "optimizer_passes": 2,
+                   "reroute": REROUTE,
+                   # J25's lower pin row (pads 1.7 mm, their anti-pads open In1 beside a track that runs along the row): no
+                   # new line along it (the I2C pair of the last run)
+                   "keepouts": [(12.9, 13.0, 19.6, 15.9)],
                    "join_at": [(J11, "3", D17, "6"), (J11, "4", D17, "4"), (J12, "3", D17, "1"), (J12, "4", D17, "3"),
-                               (J19, "2", D9, "1"), (J19, "3", D9, "2"), (J17, "1", D10, "1"), (U12, "12", "sup.c_nrst", "1")]},
+                               (J19, "2", D9, "1"), (J19, "3", D9, "2"), (J17, "1", D10, "1"), (U12, "12", "sup.c_nrst", "1"),
+                               (J4, "3", D2, "3"), (J9, "3", D5, "1"), (J14, "7", D19, "6")],
+                   "leg": LEGS},
         "currents": [("+5V_VIS", 0.4, "camera module peak"), ("+3V3_SNS", 0.245, "sensor rail budget"),
                      ("+3V3_AON", 0.43, "all of the rail, J26 to the plane")],
     }
