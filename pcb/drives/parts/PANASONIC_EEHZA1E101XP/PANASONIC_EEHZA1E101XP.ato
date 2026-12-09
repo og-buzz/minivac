@@ -1,0 +1,17 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component PANASONIC_EEHZA1E101XP_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C264047", date="2026-12-03T18:02:00.453858+00:00", checksum="98a7da3cf2e76687271c4b173159e818135e24494d44942f39a3ca29ee726b5e">
+
+    trait is_atomic_part<manufacturer="PANASONIC", partnumber="EEHZA1E101XP", footprint="CAP-SMD_BD6.3-L6.6-W6.6-FD.kicad_mod", symbol="EEHZA1E101XP.kicad_sym", model="CAP-SMD_BD6.3-L6.6-W6.6-FD.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C264047", manufacturer="PANASONIC", partno="EEHZA1E101XP">
+    trait has_designator_prefix<prefix="C">
+
+    # pins
+    pin 1
+    pin 2

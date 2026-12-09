@@ -1,0 +1,28 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Texas_Instruments_INA228AIDGSR_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C2887910", date="2026-12-03T02:23:49.211997+00:00", checksum="6e11bcc94f04eab5019151ad113854aa23d0482465eeee46efc526caf64c4970">
+
+    trait is_atomic_part<manufacturer="Texas Instruments", partnumber="INA228AIDGSR", footprint="VSSOP-10_3x3mm_P0.5mm.kicad_mod", symbol="INA228AIDGSR.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C2887910", manufacturer="Texas Instruments", partno="INA228AIDGSR">
+    trait has_designator_prefix<prefix="U">
+
+    # Footprint: the STOCK KiCad 9 file VSSOP-10_3x3mm_P0.5mm, copied here (parts/README.md). Pad numbers equal the
+    # manufacturer's pin numbers, so the pin map below is the one atopile generated for the supplier footprint.
+
+    # pins
+    signal A0 ~ pin 2
+    signal A1 ~ pin 1
+    signal ALERT ~ pin 3
+    signal GND ~ pin 7
+    signal INneg ~ pin 9
+    signal INpos ~ pin 10
+    signal SCL ~ pin 5
+    signal SDA ~ pin 4
+    signal VBUS ~ pin 8
+    signal VS ~ pin 6

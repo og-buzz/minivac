@@ -1,0 +1,120 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import Electrical
+
+from "parts/Korean_Hroparts_Elec_TYPE_C_31_M_12/Korean_Hroparts_Elec_TYPE_C_31_M_12.ato" import Korean_Hroparts_Elec_TYPE_C_31_M_12_package
+from "parts/Littelfuse_0451005_MRL/Littelfuse_0451005_MRL.ato" import Littelfuse_0451005_MRL_package
+from "parts/Texas_Instruments_TVS2200DRVR/Texas_Instruments_TVS2200DRVR.ato" import Texas_Instruments_TVS2200DRVR_package
+from "parts/Texas_Instruments_ESD2CAN24DBZRQ1/Texas_Instruments_ESD2CAN24DBZRQ1.ato" import Texas_Instruments_ESD2CAN24DBZRQ1_package
+from "parts/UNI_ROYAL_0603WAF4702T5E/UNI_ROYAL_0603WAF4702T5E.ato" import UNI_ROYAL_0603WAF4702T5E_package
+from "parts/UNI_ROYAL_0603WAF5101T5E/UNI_ROYAL_0603WAF5101T5E.ato" import UNI_ROYAL_0603WAF5101T5E_package
+
+# Charge input: USB Type-C receptacle used for power only -> fuse -> surge clamp -> VBUS (charger).
+#
+# Sources: TI BQ25798 datasheet SLUSDV2C (rev. June 2026) https://www.ti.com/lit/ds/symlink/bq25798.pdf
+# ("BQ DS"); USB Type-C Cable and Connector Specification (section numbers below are from memory:
+# UNVERIFIED); Littelfuse 0451 series data as printed in the supplier listing only; TI TVS2200 datasheet SLVSED5C.
+#
+# Highest input this port is designed for: 20 V (a faulty / non-compliant source; a compliant
+# source gives a plain 5.1 k sink only 5 V). BQ DS 6.3: VBUS recommended 3.6..24 V;
+# BQ DS 6.1: VBUS absolute maximum 30 V (converter not switching), -2 V minimum.
+#   TVS TI TVS2200DRVR (SLVSED5C, rev. Aug 2023, https://www.ti.com/lit/ds/symlink/tvs2200.pdf):
+#   stand-off VRWM 22 V (Section 7.6), breakdown VBR 24.6 / 25.9 / 27.6 V at 1 mA, clamp VCLAMP
+#   27.7 V max at 24 A and 28 V max at 40 A (8/20 us, VIN = 0 V before the surge), 28.35 V max at
+#   35 A from VRWM at 125 C; leakage 62 nA max at 22 V, 27 C. Every clamp figure is below the BQ25798's
+#   30 V absolute maximum (BQ DS 6.1); the stand-off of 22 V is above the 20 V the port is designed
+#   for, and VBR min 24.6 V is above the charger's 24 V recommended maximum (BQ DS 6.3).
+#   The surge ratings are 40 A (8/20 us) and 5 A (10/1000 us) (7.1).
+#
+# Order: receptacle VBUS -> fuse -> VBUS (charger) with the TVS from VBUS to GND on the charger side
+# of the fuse, so that a fault in the TVS or a reverse source current is cleared by the fuse.
+#
+# Interface:
+#   power_out  hv = VBUS after protection, lv = GND
+#   cc1, cc2   the receptacle's CC lines at the connector (each with its own 5.1 k pull-down and an
+#              ESD diode channel that stands off 24 V); they are NOT for the supervisor
+#   cc1_sns, cc2_sns   the same lines after 47 k in series: the pins for the supervisor's ADC/comparator
+#              (REVIEW-power.md finding 10)
+# D+, D-, SBU: NOT routed (left open on the receptacle), see report.
+# Internal net for naming from outside: vbus_raw (receptacle VBUS before the fuse).
+
+module ChargeInput:
+    """
+    USB Type-C power-only input with fuse and surge clamp.
+    """
+    power_out = new ElectricPower
+    cc1 = new Electrical
+    cc2 = new Electrical
+    cc1_sns = new Electrical    # CC1 through 47 k, for the supervisor
+    cc2_sns = new Electrical
+    vbus_raw = new Electrical
+
+    # Port limit: 20 V; the design promise towards the charger is 5..20 V
+    assert power_out.voltage within 4.5V to 20V
+
+    # USBC1: Korean Hroparts TYPE-C-31-M-12, LCSC C165948, 16-pin USB 2.0 Type-C receptacle,
+    # SMD right angle, listing: 20 V 5 A (VBUS pads A4/B9 and B4/A9, GND pads A1/B12 and B1/A12)
+    j1 = new Korean_Hroparts_Elec_TYPE_C_31_M_12_package
+
+    # All four VBUS pads and all four GND pads are joined by the part's own pin definition
+    # (A4B9 + B4A9; A1B12 + B1A12).
+    j1.VBUS ~ vbus_raw
+    j1.GND ~ power_out.lv
+    j1.EH ~ power_out.lv      # shell pads (1..4) to GND
+
+    # CC pull-downs: Rd 5.1 k on each of CC1 and CC2, separate resistors (USB Type-C spec, sink CC
+    # termination Rd = 5.1 k to ground; a sink-only device must have an Rd on both CC pins so
+    # either plug orientation is detected).
+    # rcc1, rcc2: UNI-ROYAL 0603WAF5101T5E, C23186, 0603, 5.1 kohm +/-1 %, 100 mW, 75 V
+    rcc1 = new UNI_ROYAL_0603WAF5101T5E_package
+    rcc2 = new UNI_ROYAL_0603WAF5101T5E_package
+    j1.CC1 ~ cc1; cc1 ~ rcc1.1; rcc1.2 ~ power_out.lv
+    j1.CC2 ~ cc2; cc2 ~ rcc2.1; rcc2.2 ~ power_out.lv
+
+    # D+ (A6, B6), D- (A7, B7), SBU1/SBU2 (A8, B8): left open on purpose (no part on those pins).
+
+    # F1 (fuse, soldered): Littelfuse 0451005.MRL, LCSC C48467, 2410 (6.1 x 2.5 mm), one-time, very fast acting,
+    # 5 A, 125 V (listing). Figures read from the Littelfuse 451/453 datasheet (as used in motor_drive.ato, FUSE DS): 12.5 mohm cold, I2t 5.566 A2s (8 ms),
+    # 4 h minimum at 100 %, 5 s maximum at 200 %. Here: USB-C power at 3 A is 60 % of 5 A (under the 75 % of the datasheet's 25 % continuous derating);
+    # a faulty 20 V source or a TVS that fails short is cleared by this fuse (interrupting rating 50 A at 125 V per datasheet), as before.
+    # Soldered (changed 2026-12-05): from 2026-12-03 the fuse was pushed into a holder (Littelfuse 01550900M); now it is soldered to the
+    #   board again and placed by the assembler. Part folder parts/Littelfuse_0451005_MRL (stock KiCad footprint Fuse_Littelfuse-NANO2-451_453,
+    #   Littelfuse's recommended pad layout: pads 1.96 x 3.15 mm, 2.95 mm gap). Pins 1 and 2 are the end caps, no polarity.
+    f1 = new Littelfuse_0451005_MRL_package
+    vbus_raw ~ f1.1; f1.2 ~ power_out.hv
+
+    # D1: TI TVS2200DRVR, LCSC C523793, WSON-6 2 x 2 mm (DRV), unidirectional 22 V stand-off surge clamp.
+    # Pins as TVS2200 DS Table 6-1 and Figure 9-1 (Section 9.2, "TVS2200 Application"): the three IN
+    # pins (4, 5, 6) to the protected supply, the three GND pins (1, 2, 3) and the exposed thermal pad
+    # (7, "GND" in Table 6-1) to ground. The fuse F1 stays between the receptacle and the clamp.
+    d1 = new Texas_Instruments_TVS2200DRVR_package
+    power_out.hv ~ d1.IN
+    d1.GND ~ power_out.lv
+
+    # CC protection (REVIEW-power.md finding 10, 4.3). The 5.1 k pull-downs above stay directly on CC1/CC2.
+    # desd: TI ESD2CAN24DBZRQ1 (ESD2CAN24-Q1, SLVSFW5D, rev. March 2026, https://www.ti.com/lit/ds/symlink/esd2can24-q1.pdf), LCSC C5736151,
+    #   SOT-23 (DBZ), two channels in one package, BIDIRECTIONAL, pins IO 1 and IO 2 (one channel each) and GND 3 (Table 4-1).
+    #   DS 5.7: VRWM +/-24 V (above the 21 V a faulty 20 V source puts on CC); breakdown 25.5 .. 35.5 V at 10 mA; clamp 37 V max at 5.7 A (8/20 us),
+    #   35 V max at 16 A (TLP); leakage 5 nA typ, 50 nA max at +/-24 V (under 1 nA at 25 C below VRWM, DS graph); line capacitance 3 pF typ, 5 pF max (VIO = 0 V, 1 MHz).
+    #   Being bidirectional it does not conduct for any CC voltage between -24 V and +24 V, so a positive 20 V on CC stays below its stand-off.
+    #   CC1 on pin 1, CC2 on pin 2, GND on pin 3. The manufacturer's data sheet of the first choice, Nexperia PESD24VS1UB,115, could not be downloaded
+    #   (nexperia.com refused the requests), so that part was replaced by this one, whose data sheet was read. (The TI ESD751DYAR is not in the part service.)
+    #   The part file was edited by hand: the generated file tied pins 1 and 2 into one signal.
+    desd = new Texas_Instruments_ESD2CAN24DBZRQ1_package
+    cc1 ~ desd.IO1; cc2 ~ desd.IO2; desd.GND ~ power_out.lv
+    # rsns1, rsns2: UNI-ROYAL 0603WAF4702T5E, C25819, 0603, 47 kohm +/-1 %, 100 mW, 75 V: CC line -> supervisor net.
+    #   Was 100 k. The supervisor's analogue inputs allow at most 50 kohm of source resistance (STM32G0B1 data sheet DS13560, ADC
+    #   characteristics, RAIN max 50 k), and the 47 nF it fits at each pin stays.
+    #   Effect on the 5.1 k: the pin is an analogue input drawing leakage only (up to about 0.07 uA, DS13560 Table 55), so the 47 k carries
+    #   no load current in normal use. The source's Rp pushes 80 uA / 180 uA / 330 uA into the 5.1 k (0.41 V / 0.92 V / 1.68 V at the
+    #   CC pin); 0.07 uA through 47 k is 3.3 mV, under 1 % of the lowest level, and the 5.1 k is not changed by the divider branch
+    #   (its 47 k branch to a high-impedance pin is not a divider). Settling: 47 k x 47 nF = 2.2 ms (was 4.7 ms with 100 k).
+    #   If CC is shorted to 20 V (a faulty source), the ESD diode at CC stands off 24 V, the 5.1 k takes (20 V / 5.1 k) = 3.9 mA (20 mW),
+    #   and the current into the supervisor's pin, with its switchable protection diode to VDD enabled (SPEC.md: firmware enables it),
+    #   is about (20 V - 3.3 V - 0.6 V) / 47 k = 0.34 mA (was 0.16 mA with 100 k). UNVERIFIED: that 0.34 mA is below the data sheet's
+    #   injection limit for that pin (check DS13560 Table 22, Table 56); with the diode off the pin would be driven far above VDD.
+    rsns1 = new UNI_ROYAL_0603WAF4702T5E_package
+    rsns2 = new UNI_ROYAL_0603WAF4702T5E_package
+    cc1 ~ rsns1.1; rsns1.2 ~ cc1_sns
+    cc2 ~ rsns2.1; rsns2.2 ~ cc2_sns

@@ -1,0 +1,170 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import ElectricLogic
+import Electrical
+
+# Every part is a ready-made component from parts/ (made once with `ato create part`),
+# so a build needs neither the network nor the atopile sign-in.
+from "parts/Texas_Instruments_TPS62933DRLR/Texas_Instruments_TPS62933DRLR.ato" import Texas_Instruments_TPS62933DRLR_package
+from "parts/COILANK_INTERNATIONAL_APS0650M4R7A/COILANK_INTERNATIONAL_APS0650M4R7A.ato" import COILANK_INTERNATIONAL_APS0650M4R7A_package
+from "parts/Samsung_Electro_Mechanics_CL31A106KAHNNNE/Samsung_Electro_Mechanics_CL31A106KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+from "parts/Samsung_Electro_Mechanics_CL31A226KAHNNNE/Samsung_Electro_Mechanics_CL31A226KAHNNNE.ato" import Samsung_Electro_Mechanics_CL31A226KAHNNNE_package
+from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
+from "parts/YAGEO_CC0603JRX7R9BB333/YAGEO_CC0603JRX7R9BB333.ato" import YAGEO_CC0603JRX7R9BB333_package
+from "parts/UNI_ROYAL_0603WAF0000T5E/UNI_ROYAL_0603WAF0000T5E.ato" import UNI_ROYAL_0603WAF0000T5E_package
+from "parts/UNI_ROYAL_0603WAF1002T5E/UNI_ROYAL_0603WAF1002T5E.ato" import UNI_ROYAL_0603WAF1002T5E_package
+from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
+from "parts/Vishay_Intertech_TNPW060331K2BEEA/Vishay_Intertech_TNPW060331K2BEEA.ato" import Vishay_Intertech_TNPW060331K2BEEA_package
+
+# Always-on 3.3 V rail from the 3S Li-ion battery, and its switched variant.
+#
+# Source for every external value: TI TPS62933 datasheet SLUSEA4D (rev. Aug 2022),
+# https://www.ti.com/lit/ds/symlink/tps62933.pdf, referred to below as "DS".
+# Design point: VIN 8..14 V (3S pack 9.0..12.6 V), VOUT 3.3 V, IOUT 0.5 A
+# continuous, fsw 500 kHz (RT floating, DS Table 9-1).
+#
+# Parts: ready-made components, no solver check of values. Each line says the
+# part's value, tolerance, rating and package; the numbers were read from the
+# supplier's description line (`ato create part` prints it) and checked by hand.
+# Pins of a ready-made two-pin part are `.1` and `.2`; between nets a and b: `a ~ p.1; p.2 ~ b`
+# (`a ~> p ~> b` fails: the generated component has no `can_bridge` trait).
+#
+# Net names: none are set here, because the module is used twice and a name set
+# inside it would be the same name in both instances (KiCad joins nets by name).
+# main.ato names the nets of each instance.
+
+module Regulator3V3:
+    """
+    TPS62933 buck, 8..14 V in, 3.3 V out, 0.5 A (the IC is rated 3 A).
+
+    Interface:
+      power_in   battery side; power_in.hv = battery plus, power_in.lv = ground
+      power_out  3.3 V rail; power_out.lv is the same ground as power_in.lv
+      enable     EN pin. Left unconnected: always on, the EN pin has an
+                 internal pull-up (DS 9.3.6). Pull it below 1.1 V (open-drain
+                 or GPIO low) to switch the rail off. Never drive it above 5.5 V.
+    Internal nets for naming from outside: sw, bst, bst_cap_node, fb, ss, rt; enable.line.
+    """
+    power_in = new ElectricPower
+    power_out = new ElectricPower
+    enable = new ElectricLogic
+
+    # ground is common (non-isolated buck)
+    power_in.lv ~ power_out.lv
+
+    # what the module promises / needs
+    assert power_in.voltage within 8V to 14V
+    assert power_out.voltage within 3.2V to 3.4V
+    power_out.max_current = 0.5A
+
+    # EN is logic referenced to the output rail (the MCU on the rail drives it)
+    enable.reference ~ power_out
+
+    # U1: TI TPS62933DRLR, LCSC C3200405, SOT-583-8, buck 3.8..30 V in, 3 A
+    u1 = new Texas_Instruments_TPS62933DRLR_package
+
+    # --- power path -----------------------------------------------------
+    sw = new Electrical
+    bst = new Electrical
+    bst_cap_node = new Electrical
+    fb = new Electrical
+    ss = new Electrical
+    rt = new Electrical     # only the RT pin: a named net so it does not get an odd generated name
+
+    u1.VIN ~ power_in.hv
+    u1.GND ~ power_in.lv
+    u1.SW ~ sw
+    u1.BST ~ bst
+    u1.FB ~ fb
+    u1.SS ~ ss
+    u1.EN ~ enable.line
+    u1.RT ~ rt
+    # RT left open (no part on net `rt`): 500 kHz (DS Table 9-1, "Floating")
+
+    # Input capacitors, DS 10.2.2.9: 10 uF decoupling plus 0.1 uF at the VIN pin
+    # for high frequency. Rating must exceed the maximum VIN (14 V): 25 V used.
+    # DS Figure 10-1 uses 2 x 10 uF + 100 nF; 3.45 uF effective each at 24 V,
+    # so at 14 V and X5R/X7R expect roughly 5 uF effective each.
+    # cin1, cin2: Samsung CL31A106KAHNNNE, C9807, 1206, 10 uF +/-10 %, 25 V, X5R
+    cin1 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    cin2 = new Samsung_Electro_Mechanics_CL31A106KAHNNNE_package
+    # cin_hf: YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF +/-10 %, 50 V, X7R
+    cin_hf = new YAGEO_CC0603KRX7R9BB104_package
+    power_in.hv ~ cin1.1; cin1.2 ~ power_in.lv
+    power_in.hv ~ cin2.1; cin2.2 ~ power_in.lv
+    power_in.hv ~ cin_hf.1; cin_hf.2 ~ power_in.lv
+
+    # Inductor: DS Table 10-2, VOUT 3.3 V, fsw 500 kHz -> 4.7 uH.
+    # Cross-check with DS Eq. 16 for 3 A, K = 0.4, VIN max 14 V:
+    #   L >= (14-3.3)/(500k*0.4*3) * 3.3/14 = 4.2 uH, so 4.7 uH is the right value.
+    # Saturation current should be at least IHS_LIMIT, 5.8 A max (DS 10.2.2.7).
+    # l1: COILANK APS0650M4R7A, C47327217, 7.7 x 6.6 mm, 4.7 uH +/-20 %,
+    #     Isat 10.1 A, Irms 7.07 A, DCR 24.7 mohm (picker's data, BOM json)
+    l1 = new COILANK_INTERNATIONAL_APS0650M4R7A_package
+    sw ~ l1.1; l1.2 ~ power_out.hv
+
+    # Bootstrap capacitor, DS 10.2.2.5: 0.1 uF X5R or better, >= 16 V, BST to SW.
+    # Series resistor R4 < 10 ohm to soften the SW spike; Figure 10-1 uses 0 ohm.
+    # cbst: YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF +/-10 %, 50 V, X7R
+    cbst = new YAGEO_CC0603KRX7R9BB104_package
+    # rbst: UNI-ROYAL 0603WAF0000T5E, C21189, 0603, 0 ohm (jumper), 1 %
+    rbst = new UNI_ROYAL_0603WAF0000T5E_package
+    bst ~ rbst.1; rbst.2 ~ bst_cap_node
+    bst_cap_node ~ cbst.1; cbst.2 ~ sw
+
+    # Soft start, DS 10.2.2.4 and Eq. 6: 33 nF gives about 5 ms; at least 6.8 nF,
+    # the SS pin must not float.
+    # css: YAGEO CC0603JRX7R9BB333, C327162, 0603, 33 nF +/-5 %, 50 V, X7R
+    css = new YAGEO_CC0603JRX7R9BB333_package
+    ss ~ css.1; css.2 ~ power_in.lv
+
+    # Feedback divider, DS Eq. 14 with RFBB = 10 k (DS 9.3.4 recommends 10 k):
+    #   RFBT = (VOUT - 0.8) / 0.8 * 10 k = 31.25 k, and DS Table 10-2 lists
+    #   31.3 k / 10.0 k for 3.3 V. 31.2 k (E192, 0.1 %) gives 3.296 V.
+    # rfbt: Vishay Intertech TNPW060331K2BEEA, C4212132, 0603, 31.2 kohm +/-0.1 %
+    rfbt = new Vishay_Intertech_TNPW060331K2BEEA_package
+    # rfbb: UNI-ROYAL 0603WAF1002T5E, C25804, 0603, 10 kohm +/-1 %, 100 mW
+    rfbb = new UNI_ROYAL_0603WAF1002T5E_package
+    power_out.hv ~ rfbt.1; rfbt.2 ~ fb
+    fb ~ rfbb.1; rfbb.2 ~ power_out.lv
+
+    # Output capacitors, DS 10.2.2.8 and Table 10-2: 3.3 V / 500 kHz wants 40 uF
+    # typical, 15 uF minimum EFFECTIVE. 2 x 22 uF 1206 as in DS Figure 10-1
+    # (rated >= 10 V, X5R). The 25 V part is used (CL31A226KAHNNNE): less DC-bias
+    # loss at 3.3 V than a 10 V part, same footprint. Check the derating still.
+    # cout1, cout2: Samsung CL31A226KAHNNNE, C12891, 1206, 22 uF +/-10 %, 25 V, X5R
+    cout1 = new Samsung_Electro_Mechanics_CL31A226KAHNNNE_package
+    cout2 = new Samsung_Electro_Mechanics_CL31A226KAHNNNE_package
+    power_out.hv ~ cout1.1; cout1.2 ~ power_out.lv
+    power_out.hv ~ cout2.1; cout2.2 ~ power_out.lv
+
+
+module Regulator3V3Switched from Regulator3V3:
+    """
+    The same regulator with a pull-down on EN: the rail is OFF when `enable`
+    floats, ON when `enable` is driven above 1.28 V (a 3.3 V logic high).
+
+    Pull-down resistor value (all numbers from DS section 8.5, Table "Electrical
+    Characteristics", ENABLE (EN PIN) block, and section 8.1 / 8.3):
+      EN pull-up current  Ip = 0.7 uA typ at VEN = 1.0 V (no min or max given)
+      VEN_FALL (disable)  1.1 V min, 1.17 V typ
+      VEN_RISE (enable)   1.21 V typ, 1.28 V max
+      EN voltage          recommended max 5.5 V (8.3 and 9.3.6), absolute max 6 V (8.1)
+    EN floating: the pull-up current flows into R, so VEN = Ip * R.
+      R = 100 kohm: VEN = 0.7 uA * 100 k = 0.07 V typ. Against VEN_FALL min 1.1 V
+      this holds until Ip reaches 1.1 V / 100 k = 11 uA, 15 times the typical
+      0.7 uA, so the regulator stays off even if the true Ip (not bounded by the
+      datasheet) or board leakage is several times larger. The 1 % tolerance
+      (99 k..101 k) changes nothing.
+    EN driven to 3.3 V logic high: the pin is at 3.3 V (3.135 V with a 5 % low
+      rail), above VEN_RISE max 1.28 V by 1.85 V and below 5.5 V by 2.2 V.
+      Extra load on the driver: 3.3 V / 100 k = 33 uA, only while the rail is on.
+      If the driver is a weak pull-up instead of a push-pull output, a pull-up of
+      100 k gives 3.3 V * 100 k / (100 k + 100 k) = 1.65 V, still above 1.28 V.
+    A smaller R wastes current when on; a larger R (1 M: 0.7 V typ, only 1.6 times
+    margin) loses the margin when off. 100 k keeps both.
+    """
+    # rpd: UNI-ROYAL 0603WAF1003T5E, C25803, 0603, 100 kohm +/-1 %, 100 mW, 75 V
+    rpd = new UNI_ROYAL_0603WAF1003T5E_package
+    enable.line ~ rpd.1; rpd.2 ~ power_out.lv

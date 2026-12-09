@@ -1,0 +1,39 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+
+# Hand-completed component (NOT written by `ato create part`): the part service listed C130026 twice and
+# `ato create part -a` aborts on a double match. Supplier number C130026 (489 in stock when looked up, 2026-12-03).
+# Footprint: the STOCK KiCad 9 file Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm (same file as the BQ7791501 here).
+# Pin names and numbers: TI TCA9548A data sheet SCPS207H, Table 4-1 and Figure 4-1 (PW package, TSSOP-24).
+# The symbol file is a copy of the BQ7791501's (24 pins; never drawn in this flow).
+component Texas_Instruments_TCA9548APWR_package:
+    trait is_atomic_part<manufacturer="Texas Instruments", partnumber="TCA9548APWR", footprint="TSSOP-24_4.4x7.8mm_P0.65mm.kicad_mod", symbol="TCA9548APWR.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C130026", manufacturer="Texas Instruments", partno="TCA9548APWR">
+    trait has_designator_prefix<prefix="U">
+
+    # pins
+    signal A0 ~ pin 1
+    signal A1 ~ pin 2
+    signal RESET ~ pin 3
+    signal SD0 ~ pin 4
+    signal SC0 ~ pin 5
+    signal SD1 ~ pin 6
+    signal SC1 ~ pin 7
+    signal SD2 ~ pin 8
+    signal SC2 ~ pin 9
+    signal SD3 ~ pin 10
+    signal SC3 ~ pin 11
+    signal GND ~ pin 12
+    signal SD4 ~ pin 13
+    signal SC4 ~ pin 14
+    signal SD5 ~ pin 15
+    signal SC5 ~ pin 16
+    signal SD6 ~ pin 17
+    signal SC6 ~ pin 18
+    signal SD7 ~ pin 19
+    signal SC7 ~ pin 20
+    signal A2 ~ pin 21
+    signal SCL ~ pin 22
+    signal SDA ~ pin 23
+    signal VCC ~ pin 24

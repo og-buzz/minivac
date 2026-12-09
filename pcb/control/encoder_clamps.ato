@@ -1,0 +1,56 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import Electrical
+
+from "parts/UNI_ROYAL_0603WAF1001T5E/UNI_ROYAL_0603WAF1001T5E.ato" import UNI_ROYAL_0603WAF1001T5E_package
+from "parts/Diodes_Incorporated_BAT54S_7_F/Diodes_Incorporated_BAT54S_7_F.ato" import Diodes_Incorporated_BAT54S_7_F_package
+
+# Encoder-line protection on the CONTROL board (three-board split, pcb/SPLIT.md).
+# On the old single board these eight parts were inside DriveMotorPort (pcb/board/motor_drive.ato): per drive-motor port a 1 kohm series
+# resistor on each encoder line and a BAT54S clamp on the SUPERVISOR side of it. They protect the supervisor's FT pins, which have no diode
+# to VDD (pcb/board/motor_drive.ato, "CLAMPS", REVIEW-control.md finding 5), so they now sit on the board of the pins they protect.
+# The lines arrive from the DRIVES board at the connector side of the resistors (enc_a_cn / enc_b_cn, nets ENC_x_A_CN, ENC_x_B_CN,
+# pulled up to +3V3_ENC_x there) through the seam connector J25; enc_a / enc_b go to the supervisor (ENC_x_A, ENC_x_B).
+# The instance in main.ato is called `mot` and the two ports `port_l`, `port_r`, so every part keeps its old address
+# (mot.port_l.rs_a, mot.port_l.d_a ...) and its designator. Values, parts and pin use are unchanged; the comments below are the old ones.
+#   Diodes DS11005 (BAT54S): 30 V, IO 200 mA, IFRM 300 mA, VF 0.4 V max at 10 mA, IR 2 uA at 25 V; pin 3 common = the line, pin 1 = GND,
+#   pin 2 = +3V3_AON (as read for pcb/board/motor_drive.ato).
+
+
+module EncoderClamp:
+    """
+    One drive-motor port's encoder-line protection: two 1 kohm series resistors and two BAT54S clamps.
+    Interface: power_aon (+3V3_AON, .lv = ground), enc_a_cn, enc_b_cn (from the seam, connector side), enc_a, enc_b (to the supervisor, clamped).
+    """
+    power_aon = new ElectricPower
+    enc_a = new Electrical
+    enc_b = new Electrical
+    enc_a_cn = new Electrical
+    enc_b_cn = new Electrical
+
+    # Series resistors, connector side to the supervisor pin: 1 kohm limits the current into the clamps below (cable ESD, a wire touching 12 V:
+    # (12.6 - 3.3 - 0.4) V / 1 k = 8.9 mA). With the pull-up the divider is 10 k / 1 k, no level shift to speak of
+    # (the supervisor input is a high-impedance logic input).
+    # UNI-ROYAL 0603WAF1001T5E, C21190, 0603, 1 kohm +/-1 %
+    rs_a = new UNI_ROYAL_0603WAF1001T5E_package
+    enc_a_cn ~ rs_a.1; rs_a.2 ~ enc_a
+    rs_b = new UNI_ROYAL_0603WAF1001T5E_package
+    enc_b_cn ~ rs_b.1; rs_b.2 ~ enc_b
+
+    # Clamps on the supervisor side of the series resistors: BAT54S (pin 3 = line, pin 1 = GND, pin 2 = +3V3_AON)
+    d_a = new Diodes_Incorporated_BAT54S_7_F_package
+    d_a.3 ~ enc_a; d_a.1 ~ power_aon.lv; d_a.2 ~ power_aon.hv
+    d_b = new Diodes_Incorporated_BAT54S_7_F_package
+    d_b.3 ~ enc_b; d_b.1 ~ power_aon.lv; d_b.2 ~ power_aon.hv
+
+
+module EncoderClamps:
+    """
+    Both ports' encoder-line protection. Interface: power_3v3 (+3V3_AON, GND), port_l and port_r (EncoderClamp each).
+    """
+    power_3v3 = new ElectricPower
+    port_l = new EncoderClamp
+    port_r = new EncoderClamp
+    power_3v3 ~ port_l.power_aon
+    power_3v3 ~ port_r.power_aon

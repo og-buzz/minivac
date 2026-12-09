@@ -1,0 +1,17 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component TDK_SPM6530T_2R2M_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C76855", date="2026-12-03T02:41:32.404875+00:00", checksum="c442595421e884bd31664e77cc5da40d3441072f033a6e331580267a86796551">
+
+    trait is_atomic_part<manufacturer="TDK", partnumber="SPM6530T-2R2M", footprint="IND-SMD_L7.1-W6.5-P5.60.kicad_mod", symbol="SPM6530T-2R2M.kicad_sym", model="IND-SMD_L7.1-W6.5-H3.0.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C76855", manufacturer="TDK", partno="SPM6530T-2R2M">
+    trait has_designator_prefix<prefix="L">
+
+    # pins
+    pin 2
+    pin 1

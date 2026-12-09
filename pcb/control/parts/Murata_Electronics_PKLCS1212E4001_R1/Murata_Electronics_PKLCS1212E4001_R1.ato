@@ -1,0 +1,17 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Murata_Electronics_PKLCS1212E4001_R1_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C113159", date="2026-12-03T18:02:51.706397+00:00", checksum="84b2b1db91ce03c56b828bd7ffdfac8954045b5da62196add9e34d5d55183997">
+
+    trait is_atomic_part<manufacturer="Murata Electronics", partnumber="PKLCS1212E4001-R1", footprint="BUZ-SMD_2P-L12.0-W12.0-L_PKLCS1212E4001-R1.kicad_mod", symbol="PKLCS1212E4001-R1.kicad_sym", model="BUZ-SMD_2P-L12.0-W12.0-H3.0.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C113159", manufacturer="Murata Electronics", partno="PKLCS1212E4001-R1">
+    trait has_designator_prefix<prefix="BUZZER">
+
+    # pins
+    signal neg ~ pin 2
+    signal pos ~ pin 1

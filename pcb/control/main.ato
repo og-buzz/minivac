@@ -1,0 +1,263 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import Electrical
+
+from "parts/parts.ato" import MountHoleM3
+from "parts/parts.ato" import TestPointPad
+from "parts/parts.ato" import Fiducial1mm
+from "parts/cable_parts.ato" import Ckmtw_B_3000R26P_0110
+from "parts/cable_parts.ato" import Xunda_XDJN200_2_10_W_5_7_G0
+from "parts/UNI_ROYAL_0603WAF2703T5E/UNI_ROYAL_0603WAF2703T5E.ato" import UNI_ROYAL_0603WAF2703T5E_package
+from "parts/UNI_ROYAL_0603WAF3301T5E/UNI_ROYAL_0603WAF3301T5E.ato" import UNI_ROYAL_0603WAF3301T5E_package
+from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
+from "sensing.ato" import Sensing
+from "fan_io.ato" import FanIo
+from "supervisor.ato" import Supervisor
+from "encoder_clamps.ato" import EncoderClamps
+
+module App:
+    """
+    CONTROL board of the three-board split, cable version (pcb/SPLIT.md): the supervisor (sup), the sensing block (sns: sensor-rail
+    switch, I2C switch, gyro, barometer, sensor connectors with their ESD parts), the fan signal connector with its throttle and
+    telemetry parts, the second-button connector and the camera lead (vf, module FanIo without its fan fuse and power connector),
+    the encoder lines' series resistors and clamps (mot, module EncoderClamps), the I2C pull-ups, the bottom of the VSYS divider,
+    the SDA and SCL test pads, the two cable connectors (J25, seam B, flat cable to the DRIVES board; J26, seam C, flat cable to the POWER board),
+    four mounting holes and three fiducials.
+    Every part, value and net is the one of pcb/board (instance names kept, so every part keeps its atopile address and designator),
+    except the three side-brush lines MOT_S_IN1, MOT_S_IN2, MOT_S_ISNS on former spare pins PB13, PB15, PA2 (cable version).
+    """
+    gnd = new Electrical
+    v3v3_aon = new Electrical
+    vis_en = new Electrical
+    sda = new Electrical
+    scl = new Electrical
+    mon_alert = new Electrical
+    gnd.override_net_name = "GND"
+    v3v3_aon.override_net_name = "+3V3_AON"
+    vis_en.override_net_name = "VIS_EN"
+    sda.override_net_name = "SDA"
+    scl.override_net_name = "SCL"
+    mon_alert.override_net_name = "MON_ALERT"
+    cc1_sns = new Electrical
+    cc2_sns = new Electrical
+    cc1_sns.override_net_name = "CC1_SNS"
+    cc2_sns.override_net_name = "CC2_SNS"
+    chg_int = new Electrical
+    chg_stat = new Electrical
+    chg_ce = new Electrical
+    chg_qon = new Electrical
+    chg_int.override_net_name = "CHG_INT"
+    chg_stat.override_net_name = "CHG_STAT"
+    chg_ce.override_net_name = "CHG_CE"
+    chg_qon.override_net_name = "CHG_QON"
+    v5_vis = new Electrical
+    v5_vis.override_net_name = "+5V_VIS"
+
+    # I2C pull-ups: ONE pair for the whole bus (charger and monitor on the POWER board, I2C switch and supervisor here), 3.3 k to
+    # +3V3_AON. UNI-ROYAL 0603WAF3301T5E, C22978, 0603, 3.3 kohm +/-1 %. Rise-time arithmetic: pcb/board/main.ato; the seam's share of
+    # the bus capacitance is in pcb/SPLIT.md.
+    r_sda_pu = new UNI_ROYAL_0603WAF3301T5E_package
+    r_scl_pu = new UNI_ROYAL_0603WAF3301T5E_package
+    v3v3_aon ~ r_sda_pu.1; r_sda_pu.2 ~ sda
+    v3v3_aon ~ r_scl_pu.1; r_scl_pu.2 ~ scl
+
+    # ---- sensing (sensing.ato) ----
+    sns = new Sensing
+    v3v3_sns = new Electrical
+    v3v3_sns.override_net_name = "+3V3_SNS"
+    gnd ~ sns.power_3v3.lv
+    v3v3_aon ~ sns.power_3v3.hv
+    v3v3_sns ~ sns.power_sns.hv
+    sda ~ sns.i2c.sda.line
+    scl ~ sns.i2c.scl.line
+
+    # ---- fan signal, second button and the camera lead (fan_io.ato, CONTROL copy), the lead fed from +5V_VIS (from the POWER board) ----
+    vf = new FanIo
+    v5_vis ~ vf.power_5v.hv
+    v3v3_aon ~ vf.power_3v3.hv
+    gnd ~ vf.power_sys.lv
+    chg_qon ~ vf.chg_qon
+    vf.vis_mod_tx.override_net_name = "VIS_MOD_TX"
+    vf.vis_mod_rx.override_net_name = "VIS_MOD_RX"
+    vf.cam_led_out.override_net_name = "CAM_LED_OUT"
+    vf.esd_vcc.override_net_name = "VIS_ESD_VCC"
+    vf.fan_thr_out.override_net_name = "FAN_THR_OUT"
+    vf.fan_tlm_in.override_net_name = "FAN_TLM_IN"
+    vf.fan_tlm_buf.override_net_name = "FAN_TLM_BUF"
+    vf.fan_buf_nc.override_net_name = "FAN_BUF_NC"
+    vf.btn_lead.override_net_name = "QON_LEAD"
+    vf.btn_nc.override_net_name = "QON_ESD_NC"
+
+    # ---- encoder-line series resistors and clamps (encoder_clamps.ato; were inside MotorDrive's ports) ----
+    mot = new EncoderClamps
+    v3v3_aon ~ mot.power_3v3.hv
+    gnd ~ mot.power_3v3.lv
+
+    # ---- supervisor (supervisor.ato): STM32G0B1RET6 ----
+    sup = new Supervisor
+    v3v3_aon ~ sup.power_3v3.hv
+    gnd ~ sup.power_3v3.lv
+    sda ~ sup.i2c.sda.line
+    scl ~ sup.i2c.scl.line
+    vis_en ~ sup.vis_en.line
+    chg_int ~ sup.chg_int_n.line
+    chg_stat ~ sup.chg_stat.line
+    chg_ce ~ sup.chg_ce.line
+    chg_qon ~ sup.chg_qon.line
+    mon_alert ~ sup.mon_alert.line
+    cc1_sns ~ sup.cc1_sns
+    cc2_sns ~ sup.cc2_sns
+
+    # Nets shared between the supervisor and another block or the seam: one Electrical each.
+    n_mot_l_in1 = new Electrical; n_mot_l_in1.override_net_name = "MOT_L_IN1"; n_mot_l_in1 ~ sup.mot_l_in1
+    n_mot_l_in2 = new Electrical; n_mot_l_in2.override_net_name = "MOT_L_IN2"; n_mot_l_in2 ~ sup.mot_l_in2
+    n_mot_r_in1 = new Electrical; n_mot_r_in1.override_net_name = "MOT_R_IN1"; n_mot_r_in1 ~ sup.mot_r_in1
+    n_mot_r_in2 = new Electrical; n_mot_r_in2.override_net_name = "MOT_R_IN2"; n_mot_r_in2 ~ sup.mot_r_in2
+    n_mot_b_in1 = new Electrical; n_mot_b_in1.override_net_name = "MOT_B_IN1"; n_mot_b_in1 ~ sup.mot_b_in1
+    n_mot_b_in2 = new Electrical; n_mot_b_in2.override_net_name = "MOT_B_IN2"; n_mot_b_in2 ~ sup.mot_b_in2
+    n_mot_l_isns = new Electrical; n_mot_l_isns.override_net_name = "MOT_L_ISNS"; n_mot_l_isns ~ sup.mot_l_isns
+    n_mot_r_isns = new Electrical; n_mot_r_isns.override_net_name = "MOT_R_ISNS"; n_mot_r_isns ~ sup.mot_r_isns
+    n_mot_b_isns = new Electrical; n_mot_b_isns.override_net_name = "MOT_B_ISNS"; n_mot_b_isns ~ sup.mot_b_isns
+    # side brush (cable version): PB13, PB15, PA2 (supervisor.ato), formerly the spare nets SUP_NC_PB13, SUP_NC_PB15, SUP_NC_PA2
+    n_mot_s_in1 = new Electrical; n_mot_s_in1.override_net_name = "MOT_S_IN1"; n_mot_s_in1 ~ sup.mot_s_in1
+    n_mot_s_in2 = new Electrical; n_mot_s_in2.override_net_name = "MOT_S_IN2"; n_mot_s_in2 ~ sup.mot_s_in2
+    n_mot_s_isns = new Electrical; n_mot_s_isns.override_net_name = "MOT_S_ISNS"; n_mot_s_isns ~ sup.mot_s_isns
+    n_enc_l_a = new Electrical; n_enc_l_a.override_net_name = "ENC_L_A"; n_enc_l_a ~ sup.enc_l_a; n_enc_l_a ~ mot.port_l.enc_a
+    n_enc_l_b = new Electrical; n_enc_l_b.override_net_name = "ENC_L_B"; n_enc_l_b ~ sup.enc_l_b; n_enc_l_b ~ mot.port_l.enc_b
+    n_enc_r_a = new Electrical; n_enc_r_a.override_net_name = "ENC_R_A"; n_enc_r_a ~ sup.enc_r_a; n_enc_r_a ~ mot.port_r.enc_a
+    n_enc_r_b = new Electrical; n_enc_r_b.override_net_name = "ENC_R_B"; n_enc_r_b ~ sup.enc_r_b; n_enc_r_b ~ mot.port_r.enc_b
+    n_enc_l_a_cn = new Electrical; n_enc_l_a_cn.override_net_name = "ENC_L_A_CN"; n_enc_l_a_cn ~ mot.port_l.enc_a_cn
+    n_enc_l_b_cn = new Electrical; n_enc_l_b_cn.override_net_name = "ENC_L_B_CN"; n_enc_l_b_cn ~ mot.port_l.enc_b_cn
+    n_enc_r_a_cn = new Electrical; n_enc_r_a_cn.override_net_name = "ENC_R_A_CN"; n_enc_r_a_cn ~ mot.port_r.enc_a_cn
+    n_enc_r_b_cn = new Electrical; n_enc_r_b_cn.override_net_name = "ENC_R_B_CN"; n_enc_r_b_cn ~ mot.port_r.enc_b_cn
+    n_fan_thr = new Electrical; n_fan_thr.override_net_name = "FAN_THR"; n_fan_thr ~ sup.fan_thr; n_fan_thr ~ vf.fan_thr
+    n_fan_tlm = new Electrical; n_fan_tlm.override_net_name = "FAN_TLM"; n_fan_tlm ~ sup.fan_tlm; n_fan_tlm ~ vf.fan_tlm
+    n_mux_rst = new Electrical; n_mux_rst.override_net_name = "MUX_RST"; n_mux_rst ~ sup.mux_rst; n_mux_rst ~ sns.mux_rst.line
+    n_tof_int = new Electrical; n_tof_int.override_net_name = "TOF_INT"; n_tof_int ~ sup.tof_int; n_tof_int ~ sns.tof_int.line
+    n_tof_lpn = new Electrical; n_tof_lpn.override_net_name = "TOF_LPN"; n_tof_lpn ~ sup.tof_lpn; n_tof_lpn ~ sns.tof_lpn.line
+    n_spi_sck = new Electrical; n_spi_sck.override_net_name = "SPI_SCK"; n_spi_sck ~ sup.spi_sck; n_spi_sck ~ sns.spi.sclk.line
+    n_spi_mosi = new Electrical; n_spi_mosi.override_net_name = "SPI_MOSI"; n_spi_mosi ~ sup.spi_mosi; n_spi_mosi ~ sns.spi.mosi.line
+    n_spi_miso = new Electrical; n_spi_miso.override_net_name = "SPI_MISO"; n_spi_miso ~ sup.spi_miso; n_spi_miso ~ sns.spi.miso.line
+    n_imu_cs = new Electrical; n_imu_cs.override_net_name = "IMU_CS"; n_imu_cs ~ sup.imu_cs; n_imu_cs ~ sns.imu_cs.line
+    n_imu_int = new Electrical; n_imu_int.override_net_name = "IMU_INT"; n_imu_int ~ sup.imu_int; n_imu_int ~ sns.imu_int.line
+    n_flow_cs = new Electrical; n_flow_cs.override_net_name = "FLOW_CS"; n_flow_cs ~ sup.flow_cs; n_flow_cs ~ sns.flow_cs.line
+    n_flow_int = new Electrical; n_flow_int.override_net_name = "FLOW_INT"; n_flow_int ~ sup.flow_int; n_flow_int ~ sns.flow_int.line
+    n_bump_l = new Electrical; n_bump_l.override_net_name = "BUMP_L"; n_bump_l ~ sup.bump_l; n_bump_l ~ sns.bump_l.line
+    n_bump_r = new Electrical; n_bump_r.override_net_name = "BUMP_R"; n_bump_r ~ sup.bump_r; n_bump_r ~ sns.bump_r.line
+    n_vis_tx = new Electrical; n_vis_tx.override_net_name = "VIS_TX"; n_vis_tx ~ sup.vis_tx; n_vis_tx ~ vf.vis_tx
+    n_vis_rx = new Electrical; n_vis_rx.override_net_name = "VIS_RX"; n_vis_rx ~ sup.vis_rx; n_vis_rx ~ vf.vis_rx
+    n_sns_en = new Electrical; n_sns_en.override_net_name = "SNS_EN"; n_sns_en ~ sup.sns_en; n_sns_en ~ sns.sns_en.line
+    n_cam_led = new Electrical; n_cam_led.override_net_name = "CAM_LED"; n_cam_led ~ sup.cam_led; n_cam_led ~ vf.cam_led
+
+    # Supervisor-only nets: names its author gave
+    n_led_stat = new Electrical; n_led_stat.override_net_name = "LED_STAT"; n_led_stat ~ sup.led_stat
+    n_buzz = new Electrical; n_buzz.override_net_name = "BUZZ"; n_buzz ~ sup.buzz
+    n_swdio = new Electrical; n_swdio.override_net_name = "SWDIO"; n_swdio ~ sup.swdio
+    n_swclk = new Electrical; n_swclk.override_net_name = "SWCLK"; n_swclk ~ sup.swclk
+    n_nrst = new Electrical; n_nrst.override_net_name = "NRST"; n_nrst ~ sup.nrst
+    n_dbg_tx = new Electrical; n_dbg_tx.override_net_name = "DBG_TX"; n_dbg_tx ~ sup.dbg_tx
+    n_dbg_rx = new Electrical; n_dbg_rx.override_net_name = "DBG_RX"; n_dbg_rx ~ sup.dbg_rx
+    # review fixes 2026-12-05: MOT_VREF_EN (PA8) to the motor reference divider on the DRIVES board; SW_FAULT (PC15) from the sensor-rail
+    # switch here and from the left encoder-supply switch on the DRIVES board; ENC_R_FAULT (PD6) from the right encoder-supply switch there
+    n_mot_vref_en = new Electrical; n_mot_vref_en.override_net_name = "MOT_VREF_EN"; n_mot_vref_en ~ sup.mot_vref_en
+    n_sw_fault = new Electrical; n_sw_fault.override_net_name = "SW_FAULT"; n_sw_fault ~ sup.sw_fault; n_sw_fault ~ sns.sw_fault
+    n_enc_r_fault = new Electrical; n_enc_r_fault.override_net_name = "ENC_R_FAULT"; n_enc_r_fault ~ sup.enc_r_fault
+
+    # Battery voltage for the supervisor's own ADC (REVIEW-control.md finding 9): VSYS -> 1.0 M (r_vs_t, on the POWER board) -> VSYS_SNS
+    # (PA6, ADC_IN6; through J26) -> 270 k -> GND, 100 nF at the pin. Values and arithmetic unchanged (pcb/board/main.ato).
+    # UNI-ROYAL 0603WAF2703T5E (270 k, 1 %), YAGEO CC0603KRX7R9BB104 (100 nF, 50 V, X7R).
+    n_vsys_sns = new Electrical; n_vsys_sns.override_net_name = "VSYS_SNS"; n_vsys_sns ~ sup.vsys_sns
+    r_vs_b = new UNI_ROYAL_0603WAF2703T5E_package
+    c_vs = new YAGEO_CC0603KRX7R9BB104_package
+    n_vsys_sns ~ r_vs_b.1; r_vs_b.2 ~ gnd
+    n_vsys_sns ~ c_vs.1; c_vs.2 ~ gnd
+    sup.qon_rd.override_net_name = "SUP_QON_RD"
+    sup.qon_pull.override_net_name = "SUP_QON_PULL"
+    sup.buzz_pz.override_net_name = "SUP_BUZZ_PZ"
+    sup.led_a.override_net_name = "SUP_LED_A"
+    sup.nc_pd0.override_net_name = "SUP_NC_PD0"
+    sup.nc_pd1.override_net_name = "SUP_NC_PD1"
+    sup.nc_pd2.override_net_name = "SUP_NC_PD2"
+    sup.nc_pd3.override_net_name = "SUP_NC_PD3"
+
+    # Sensing block: I2C switch channel nets (each pulled up to +3V3_SNS inside the block), names as in pcb/board/SPEC.md
+    sns.tof_sda.override_net_name = "TOF_SDA"
+    sns.tof_scl.override_net_name = "TOF_SCL"
+    sns.drop_l_sda.override_net_name = "DROP_L_SDA"
+    sns.drop_l_scl.override_net_name = "DROP_L_SCL"
+    sns.drop_c_sda.override_net_name = "DROP_C_SDA"
+    sns.drop_c_scl.override_net_name = "DROP_C_SCL"
+    sns.drop_r_sda.override_net_name = "DROP_R_SDA"
+    sns.drop_r_scl.override_net_name = "DROP_R_SCL"
+    sns.baro_b_sda.override_net_name = "BARO_B_SDA"
+    sns.baro_b_scl.override_net_name = "BARO_B_SCL"
+    sns.baro_d_sda.override_net_name = "BARO_D_SDA"
+    sns.baro_d_scl.override_net_name = "BARO_D_SCL"
+    sns.spare6_sda.override_net_name = "MUX6_SDA"
+    sns.spare6_scl.override_net_name = "MUX6_SCL"
+    sns.spare7_sda.override_net_name = "MUX7_SDA"
+    sns.spare7_scl.override_net_name = "MUX7_SCL"
+    sns.tof_int_l.override_net_name = "TOF_INT_L"
+    sns.tof_lpn_l.override_net_name = "TOF_LPN_L"
+    sns.flow_sck_l.override_net_name = "FLOW_SCK_L"
+    sns.flow_mosi_l.override_net_name = "FLOW_MOSI_L"
+    sns.flow_miso_l.override_net_name = "FLOW_MISO_L"
+    sns.flow_cs_l.override_net_name = "FLOW_CS_L"
+    sns.flow_int_l.override_net_name = "FLOW_INT_L"
+    sns.bump_l_lead.override_net_name = "BUMP_L_LEAD"
+    sns.bump_r_lead.override_net_name = "BUMP_R_LEAD"
+    sns.imu_int2_nc.override_net_name = "IMU_INT2_NC"
+    sns.baro_int_nc.override_net_name = "BARO_INT_NC"
+    sns.esd9_nc.override_net_name = "ESD9_NC"
+    sns.ilim.override_net_name = "SNS_ILIM"
+    sns.dis_g.override_net_name = "SNS_DIS_G"
+    sns.dis_d.override_net_name = "SNS_DIS_D"
+
+    # ---- seam B: flat cable to the DRIVES board (IDC box header 2 x 13, right angle, at the front edge). Pinout in pcb/SPLIT.md ----
+    # Order = wire order of the flat cable (pin k is wire k), the same at both ends: see pcb/drives/main.ato for the reasons.
+    j_dc = new Ckmtw_B_3000R26P_0110
+    n_enc_l_a_cn ~ j_dc.1; n_enc_l_b_cn ~ j_dc.2
+    gnd ~ j_dc.3; n_sw_fault ~ j_dc.4
+    v3v3_sns ~ j_dc.5; n_mot_l_in1 ~ j_dc.6
+    n_mot_l_in2 ~ j_dc.7; gnd ~ j_dc.8
+    n_mot_l_isns ~ j_dc.9; n_mot_b_isns ~ j_dc.10
+    n_mot_vref_en ~ j_dc.11; n_mot_b_in1 ~ j_dc.12
+    n_mot_b_in2 ~ j_dc.13; gnd ~ j_dc.14
+    n_mot_s_in1 ~ j_dc.15; n_mot_s_in2 ~ j_dc.16
+    v3v3_aon ~ j_dc.17; n_mot_s_isns ~ j_dc.18
+    n_mot_r_isns ~ j_dc.19; gnd ~ j_dc.20
+    n_mot_r_in1 ~ j_dc.21; n_mot_r_in2 ~ j_dc.22
+    gnd ~ j_dc.23; n_enc_r_a_cn ~ j_dc.24
+    n_enc_r_b_cn ~ j_dc.25; n_enc_r_fault ~ j_dc.26
+
+    # ---- seam C: flat cable to the POWER board (2.00 mm box header 2 x 10, right angle, at a board edge). Pinout in pcb/SPLIT.md ----
+    # 2.00 mm pitch, not seam B's 2.54 mm, so that the two flat cables cannot be swapped (pcb/SPLIT.md, "Cable joins").
+    j_pc = new Xunda_XDJN200_2_10_W_5_7_G0
+    # Order = wire order of the flat cable (pin k is wire k): each I2C line between two ground wires; each supply pair beside a ground
+    # wire; the slow status and enable lines together; the three readings (VSYS_SNS, CC1_SNS, CC2_SNS) between ground wires, away from
+    # the I2C lines. 5 grounds, 2 x +3V3_AON, 2 x +5V_VIS, 11 signals.
+    gnd ~ j_pc.1; scl ~ j_pc.2
+    gnd ~ j_pc.3; sda ~ j_pc.4
+    gnd ~ j_pc.5; v3v3_aon ~ j_pc.6
+    v3v3_aon ~ j_pc.7; chg_int ~ j_pc.8
+    chg_stat ~ j_pc.9; mon_alert ~ j_pc.10
+    chg_ce ~ j_pc.11; vis_en ~ j_pc.12
+    chg_qon ~ j_pc.13; gnd ~ j_pc.14
+    n_vsys_sns ~ j_pc.15; cc1_sns ~ j_pc.16
+    cc2_sns ~ j_pc.17; gnd ~ j_pc.18
+    v5_vis ~ j_pc.19; v5_vis ~ j_pc.20
+
+    # M3 mounting holes and fiducials: placed by layout_control.py
+    h1 = new MountHoleM3
+    h2 = new MountHoleM3
+    h3 = new MountHoleM3
+    h4 = new MountHoleM3
+    fid1 = new Fiducial1mm
+    fid2 = new Fiducial1mm
+    fid3 = new Fiducial1mm
+
+    # Test pads on the bus (REVIEW-power.md finding 12); the power nets' pads are on the POWER board
+    tp_sda = new TestPointPad
+    tp_scl = new TestPointPad
+    sda ~ tp_sda.P
+    scl ~ tp_scl.P

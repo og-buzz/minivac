@@ -1,0 +1,20 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+
+component UNI_ROYAL_0603WAF2941T5E_package:
+    """
+    Thick-film chip resistor UNI-ROYAL 0603WAF2941T5E, 2.94 kohm +-1 %, 100 mW, 75 V, 0603 (LCSC C22909, as listed in the
+    JLCPCB/LCSC parts database on 2026-12-05). The IPROPI resistor of the side-brush channel (pcb/drives/motor_drive.ato).
+    Hand-made: the part was not stored locally and `ato create part` needs the network. The footprint and the symbol are copies of the
+    1.5 kohm 0603 resistor's (UNI_ROYAL_0603WAF1501T5E, same maker, same series, same 0603 land pattern), renamed, the footprint without
+    its 3D model line. File written by hand (no `is_auto_generated` trait, so a build does not rewrite it).
+    """
+
+    trait is_atomic_part<manufacturer="UNI-ROYAL", partnumber="0603WAF2941T5E", footprint="R0603.kicad_mod", symbol="0603WAF2941T5E.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C22909", manufacturer="UNI-ROYAL", partno="0603WAF2941T5E">
+    trait has_designator_prefix<prefix="R">
+
+    # pins
+    pin 2
+    pin 1

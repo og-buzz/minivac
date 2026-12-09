@@ -1,0 +1,24 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Texas_Instruments_DRV8231ADDAR_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C5218849", date="2026-12-03T16:28:22.554845+00:00", checksum="e538f9aaf4577305df0db8e967a570d749e3c149a5a392e32e496ba0ec8c53b1">
+
+    trait is_atomic_part<manufacturer="Texas Instruments", partnumber="DRV8231ADDAR", footprint="SOPOWERPAD-8_L4.9-W3.9-P1.27-LS6.0-BL-EP.kicad_mod", symbol="DRV8231ADDAR.kicad_sym", model="SOPOWERPAD-8_L4.9-W3.9-H1.7-LS6.0-P1.27.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C5218849", manufacturer="Texas Instruments", partno="DRV8231ADDAR">
+    trait has_designator_prefix<prefix="U">
+
+    # pins
+    signal GND ~ pin 9
+    GND ~ pin 7
+    signal IN1 ~ pin 3
+    signal IN2 ~ pin 2
+    signal IPROPI ~ pin 1
+    signal OUT1 ~ pin 6
+    signal OUT2 ~ pin 8
+    signal VM ~ pin 5
+    signal VREF ~ pin 4

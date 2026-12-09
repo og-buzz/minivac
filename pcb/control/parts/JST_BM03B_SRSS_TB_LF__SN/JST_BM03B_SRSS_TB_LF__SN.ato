@@ -1,0 +1,20 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component JST_BM03B_SRSS_TB_LF__SN_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C160389", date="2026-12-03T16:39:46.028376+00:00", checksum="fdabc3ba5960ed48eabb5cb991e2a827b576955557d6372a2a59caf5a6e60919">
+
+    trait is_atomic_part<manufacturer="JST", partnumber="BM03B-SRSS-TB(LF)(SN)", footprint="CONN-SMD-3P-P1.00_BM03B-SRSS-TB-LF-SN.kicad_mod", symbol="BM03B-SRSS-TB(LF)(SN).kicad_sym", model="CONN-SMD_SR1.00-LS-3P.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C160389", manufacturer="JST", partno="BM03B-SRSS-TB(LF)(SN)">
+    trait has_designator_prefix<prefix="J">
+
+    # pins
+    pin 1
+    pin 2
+    pin 3
+    pin 4
+    pin 5

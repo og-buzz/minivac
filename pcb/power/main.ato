@@ -1,0 +1,244 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import Electrical
+
+from "regulator_3v3.ato" import Regulator3V3
+from "regulator_5v.ato" import Regulator5VSwitched
+from "parts/parts.ato" import MountHoleM3
+from "parts/parts.ato" import TestPointPad
+from "parts/parts.ato" import Fiducial1mm
+from "parts/cable_parts.ato" import Molex_43045_0400
+from "parts/cable_parts.ato" import Xunda_XDJN200_2_10_W_5_7_G0
+from "pack_input.ato" import PackInput
+from "monitor.ato" import PackMonitor
+from "charge_input.ato" import ChargeInput
+from "charger.ato" import Charger
+from "power_feeds.ato" import MotorFuse
+from "power_feeds.ato" import FanPower
+from "parts/UNI_ROYAL_0603WAF1004T5E/UNI_ROYAL_0603WAF1004T5E.ato" import UNI_ROYAL_0603WAF1004T5E_package
+
+module App:
+    """
+    POWER board of the three-board split, cable version (pcb/SPLIT.md): pack input (pk), pack monitor (mon), charger and power path (chg),
+    USB-C charge input (chg_in), always-on 3.3 V regulator (aon), switched 5 V regulator (vis5), the motor fuse (mot.f1), the fan
+    fuse and fan power connector (vf), the top resistor of the supervisor's VSYS divider (r_vs_t), the power test pads, the two cable
+    connectors (J20, seam A, power cable to the DRIVES board; J21, seam C, flat cable to the CONTROL board), four mounting holes, three fiducials.
+    Every part, value and net is the one of pcb/board (instance names kept, so every part keeps its atopile address and designator);
+    nets that cross a seam carry the same name on both boards.
+    """
+    aon = new Regulator3V3            # always-on rail, EN left to the internal pull-up
+
+    vsys = new Electrical
+    gnd = new Electrical
+    v3v3_aon = new Electrical
+    vis_en = new Electrical
+    vsys.override_net_name = "VSYS"
+    gnd.override_net_name = "GND"
+    v3v3_aon.override_net_name = "+3V3_AON"
+    vis_en.override_net_name = "VIS_EN"
+
+    vsys ~ aon.power_in.hv
+    gnd ~ aon.power_in.lv
+    v3v3_aon ~ aon.power_out.hv
+
+    aon.sw.override_net_name = "AON_SW"
+    aon.bst.override_net_name = "AON_BST"
+    aon.bst_cap_node.override_net_name = "AON_BST_CAP"
+    aon.fb.override_net_name = "AON_FB"
+    aon.ss.override_net_name = "AON_SS"
+    aon.rt.override_net_name = "AON_RT"
+    aon.enable.line.override_net_name = "AON_EN"
+
+    # Pack input: the XT30 that takes the lead from the pack board (PACK+ and the protector's switched negative, this board's GND)
+    pk = new PackInput
+    pack_pos = new Electrical
+    pack_pos.override_net_name = "PACK+"
+    pack_pos ~ pk.power.hv
+    gnd ~ pk.power.lv
+
+    # Pack monitor: PACK+ in, BAT out, I2C, alert
+    mon = new PackMonitor
+    bat = new Electrical
+    sda = new Electrical
+    scl = new Electrical
+    mon_alert = new Electrical
+    bat.override_net_name = "BAT"
+    sda.override_net_name = "SDA"
+    scl.override_net_name = "SCL"
+    mon_alert.override_net_name = "MON_ALERT"
+
+    pack_pos ~ mon.power_pack.hv
+    gnd ~ mon.power_pack.lv
+    bat ~ mon.power_bat.hv
+    v3v3_aon ~ mon.power_3v3.hv
+    gnd ~ mon.power_3v3.lv
+    sda ~ mon.i2c.sda.line
+    scl ~ mon.i2c.scl.line
+    mon_alert ~ mon.alert.line
+    mon.sense_p.override_net_name = "SENSE_P"
+    mon.sense_n.override_net_name = "SENSE_N"
+
+    # Charge input: VBUS out; CC1_SNS, CC2_SNS (47 k from CC1, CC2) for the supervisor on the CONTROL board
+    chg_in = new ChargeInput
+    vbus = new Electrical
+    cc1 = new Electrical
+    cc2 = new Electrical
+    vbus.override_net_name = "VBUS"
+    cc1.override_net_name = "CC1"
+    cc2.override_net_name = "CC2"
+    vbus ~ chg_in.power_out.hv
+    gnd ~ chg_in.power_out.lv
+    cc1 ~ chg_in.cc1
+    cc2 ~ chg_in.cc2
+    cc1_sns = new Electrical
+    cc2_sns = new Electrical
+    cc1_sns.override_net_name = "CC1_SNS"
+    cc2_sns.override_net_name = "CC2_SNS"
+    cc1_sns ~ chg_in.cc1_sns
+    cc2_sns ~ chg_in.cc2_sns
+    chg_in.vbus_raw.override_net_name = "VBUS_RAW"
+
+    # Charger and power path
+    chg = new Charger
+    chg_int = new Electrical
+    chg_stat = new Electrical
+    chg_ce = new Electrical
+    chg_qon = new Electrical
+    ntc = new Electrical
+    chg_dp = new Electrical
+    chg_dm = new Electrical
+    chg_int.override_net_name = "CHG_INT"
+    chg_stat.override_net_name = "CHG_STAT"
+    chg_ce.override_net_name = "CHG_CE"
+    chg_qon.override_net_name = "CHG_QON"
+    ntc.override_net_name = "NTC"
+    chg_dp.override_net_name = "CHG_DP"
+    chg_dm.override_net_name = "CHG_DM"
+
+    vbus ~ chg.power_in.hv
+    gnd ~ chg.power_in.lv
+    bat ~ chg.power_bat.hv
+    vsys ~ chg.power_sys.hv
+    v3v3_aon ~ chg.power_3v3.hv
+    sda ~ chg.i2c.sda.line
+    scl ~ chg.i2c.scl.line
+    chg_int ~ chg.int_n.line
+    chg_stat ~ chg.stat.line
+    chg_ce ~ chg.ce.line
+    chg_qon ~ chg.qon.line
+    ntc ~ chg.ntc
+    chg_dp ~ chg.dp
+    chg_dm ~ chg.dm
+
+    chg.sw1.override_net_name = "CHG_SW1"
+    chg.ntc_lead.override_net_name = "NTC_LEAD"
+    chg.sw2.override_net_name = "CHG_SW2"
+    chg.btst1.override_net_name = "CHG_BTST1"
+    chg.btst2.override_net_name = "CHG_BTST2"
+    chg.pmid.override_net_name = "CHG_PMID"
+    chg.regn.override_net_name = "CHG_REGN"
+    chg.prog.override_net_name = "CHG_PROG"
+    chg.ilim.override_net_name = "CHG_ILIM"
+    chg.sdrv.override_net_name = "CHG_SDRV"
+    chg.bat_ic.override_net_name = "CHG_BAT_IC"
+    chg.batp.override_net_name = "CHG_BATP"
+    chg.vbus_snub.override_net_name = "CHG_VBUS_SNUB"
+    chg.led_a.override_net_name = "CHG_LED_A"
+
+    # The I2C pull-ups (one pair for the bus, 3.3 k to +3V3_AON) are on the CONTROL board (r_sda_pu, r_scl_pu), as are the supervisor's
+    # parts on CHG_QON; SDA, SCL and CHG_QON reach them through J21.
+
+    # ---- switched 5 V for the vision processor, enabled by VIS_EN (its only pull-down is the 100 k inside Regulator5VSwitched) ----
+    vis5 = new Regulator5VSwitched
+    v5_vis = new Electrical
+    v5_vis.override_net_name = "+5V_VIS"
+    vsys ~ vis5.power_in.hv
+    gnd ~ vis5.power_in.lv
+    v5_vis ~ vis5.power_out.hv
+    vis_en ~ vis5.enable
+    vis5.sw.override_net_name = "V5_SW"
+    vis5.bst.override_net_name = "V5_BST"
+    vis5.bst_cap_node.override_net_name = "V5_BST_CAP"
+    vis5.fb.override_net_name = "V5_FB"
+    vis5.ss.override_net_name = "V5_SS"
+    vis5.rt.override_net_name = "V5_RT"
+
+    # ---- motor fuse (was MotorDrive.f1): VSYS -> VMOT, VMOT to the DRIVES board through J20 ----
+    mot = new MotorFuse
+    vmot = new Electrical
+    vmot.override_net_name = "VMOT"
+    vsys ~ mot.power_sys.hv
+    gnd ~ mot.power_sys.lv
+    vmot ~ mot.vmot
+
+    # ---- fan fuse, fan power connector and its 10 uF (were FanIo.f1, j_fanpwr, cvf) ----
+    vf = new FanPower
+    vfan = new Electrical
+    vfan.override_net_name = "VFAN"
+    vsys ~ vf.power_sys.hv
+    gnd ~ vf.power_sys.lv
+    vfan ~ vf.vfan
+
+    # ---- top resistor of the supervisor's VSYS divider (was in main.ato as r_vs_t): VSYS -> 1.0 M -> VSYS_SNS ----
+    # Here so that VSYS itself never reaches a cable: J21 carries the divider tap VSYS_SNS, whose bottom resistor r_vs_b (270 k) and
+    # 100 nF c_vs sit at the supervisor pin on the CONTROL board. Ratio, values and the arithmetic are unchanged (pcb/board/main.ato).
+    # UNI-ROYAL 0603WAF1004T5E (1.0 M, 1 %)
+    n_vsys_sns = new Electrical; n_vsys_sns.override_net_name = "VSYS_SNS"
+    r_vs_t = new UNI_ROYAL_0603WAF1004T5E_package
+    vsys ~ r_vs_t.1; r_vs_t.2 ~ n_vsys_sns
+
+    # ---- seam A: power cable to the DRIVES board (Molex Micro-Fit 3.0, 2 x 2, right angle, at the front edge). Pinout in pcb/SPLIT.md ----
+    # Pins 1, 2 (one row) VMOT; pins 3, 4 (the other row) GND. 20 AWG, 60 to 150 mm.
+    j_pd = new Molex_43045_0400
+    vmot ~ j_pd.1; vmot ~ j_pd.2
+    gnd ~ j_pd.3; gnd ~ j_pd.4
+
+    # ---- seam C: flat cable to the CONTROL board (2.00 mm box header 2 x 10, right angle, at a board edge). Pinout in pcb/SPLIT.md ----
+    # 2.00 mm pitch, not seam B's 2.54 mm, so that the two flat cables cannot be swapped (pcb/SPLIT.md, "Cable joins").
+    j_pc = new Xunda_XDJN200_2_10_W_5_7_G0
+    # Order = wire order of the flat cable (pin k is wire k): each I2C line between two ground wires; each supply pair beside a ground
+    # wire; the slow status and enable lines together; the three readings (VSYS_SNS, CC1_SNS, CC2_SNS) between ground wires, away from
+    # the I2C lines. 5 grounds, 2 x +3V3_AON, 2 x +5V_VIS, 11 signals.
+    gnd ~ j_pc.1; scl ~ j_pc.2
+    gnd ~ j_pc.3; sda ~ j_pc.4
+    gnd ~ j_pc.5; v3v3_aon ~ j_pc.6
+    v3v3_aon ~ j_pc.7; chg_int ~ j_pc.8
+    chg_stat ~ j_pc.9; mon_alert ~ j_pc.10
+    chg_ce ~ j_pc.11; vis_en ~ j_pc.12
+    chg_qon ~ j_pc.13; gnd ~ j_pc.14
+    n_vsys_sns ~ j_pc.15; cc1_sns ~ j_pc.16
+    cc2_sns ~ j_pc.17; gnd ~ j_pc.18
+    v5_vis ~ j_pc.19; v5_vis ~ j_pc.20
+
+    # M3 mounting holes and fiducials: placed by layout_power.py
+    h1 = new MountHoleM3
+    h2 = new MountHoleM3
+    h3 = new MountHoleM3
+    h4 = new MountHoleM3
+    fid1 = new Fiducial1mm
+    fid2 = new Fiducial1mm
+    fid3 = new Fiducial1mm
+
+    # Test pads (REVIEW-power.md finding 12): those of the power nets; the SDA and SCL pads are on the CONTROL board
+    tp_pack_pos = new TestPointPad
+    tp_gnd1 = new TestPointPad
+    tp_gnd2 = new TestPointPad
+    tp_bat = new TestPointPad
+    tp_vsys = new TestPointPad
+    tp_vbus = new TestPointPad
+    tp_3v3_aon = new TestPointPad
+    tp_5v_vis = new TestPointPad
+    tp_ntc = new TestPointPad
+    tp_chg_int = new TestPointPad
+    tp_mon_alert = new TestPointPad
+    pack_pos ~ tp_pack_pos.P
+    gnd ~ tp_gnd1.P
+    gnd ~ tp_gnd2.P
+    bat ~ tp_bat.P
+    vsys ~ tp_vsys.P
+    vbus ~ tp_vbus.P
+    v3v3_aon ~ tp_3v3_aon.P
+    v5_vis ~ tp_5v_vis.P
+    ntc ~ tp_ntc.P
+    chg_int ~ tp_chg_int.P
+    mon_alert ~ tp_mon_alert.P

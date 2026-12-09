@@ -1,0 +1,17 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component JST_S2B_PH_K_S_LF__SN_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C173752", date="2026-12-03T03:11:04.777680+00:00", checksum="b919465462a433f7974074545b1acf653e8385d7aae26c893d73cde53b58048a">
+
+    trait is_atomic_part<manufacturer="JST", partnumber="S2B-PH-K-S(LF)(SN)", footprint="CONN-TH_S2B-PH-K-S-LF-SN.kicad_mod", symbol="S2B-PH-K-S(LF)(SN).kicad_sym", model="CONN-TH_HR-PH2.0-WI-2P.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C173752", manufacturer="JST", partno="S2B-PH-K-S(LF)(SN)">
+    trait has_designator_prefix<prefix="J">
+
+    # pins
+    pin 1
+    pin 2

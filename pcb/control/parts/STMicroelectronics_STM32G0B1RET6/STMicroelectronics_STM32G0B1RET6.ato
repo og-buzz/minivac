@@ -1,0 +1,79 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component STMicroelectronics_STM32G0B1RET6_package:
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C2829307", date="2026-12-03T16:34:51.278858+00:00", checksum="f47dafabc8ad0dd45f6716531c7645634b31332c7822172163df6ed708c80c5c">
+
+    trait is_atomic_part<manufacturer="STMicroelectronics", partnumber="STM32G0B1RET6", footprint="LQFP-64_10x10mm_P0.5mm.kicad_mod", symbol="STM32G0B1RET6.kicad_sym">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C2829307", manufacturer="STMicroelectronics", partno="STM32G0B1RET6">
+    trait has_designator_prefix<prefix="U">
+
+    # pins
+    signal PA0 ~ pin 17
+    signal PA1 ~ pin 18
+    signal PA2 ~ pin 19
+    signal PA3 ~ pin 20
+    signal PA4 ~ pin 21
+    signal PA5 ~ pin 22
+    signal PA6 ~ pin 23
+    signal PA7 ~ pin 24
+    signal PA8 ~ pin 36
+    signal PA9 ~ pin 37
+    signal PA10 ~ pin 42
+    signal PA11PA9 ~ pin 43
+    signal PA12PA10 ~ pin 44
+    signal PA13 ~ pin 45
+    signal PA14_BOOT0 ~ pin 46
+    signal PA15 ~ pin 47
+    signal PB0 ~ pin 27
+    signal PB1 ~ pin 28
+    signal PB2 ~ pin 29
+    signal PB3 ~ pin 57
+    signal PB4 ~ pin 58
+    signal PB5 ~ pin 59
+    signal PB6 ~ pin 60
+    signal PB7 ~ pin 61
+    signal PB8 ~ pin 62
+    signal PB9 ~ pin 63
+    signal PB10 ~ pin 30
+    signal PB11 ~ pin 31
+    signal PB12 ~ pin 32
+    signal PB13 ~ pin 33
+    signal PB14 ~ pin 34
+    signal PB15 ~ pin 35
+    signal PC0 ~ pin 13
+    signal PC1 ~ pin 14
+    signal PC2 ~ pin 15
+    signal PC3 ~ pin 16
+    signal PC4 ~ pin 25
+    signal PC5 ~ pin 26
+    signal PC6 ~ pin 38
+    signal PC7 ~ pin 39
+    signal PC8 ~ pin 48
+    signal PC9 ~ pin 49
+    signal PC10 ~ pin 64
+    signal PC11 ~ pin 1
+    signal PC12 ~ pin 2
+    signal PC13 ~ pin 3
+    signal PC14_OSC32_IN ~ pin 4
+    signal PC15_OSC32_OUT ~ pin 5
+    signal PD0 ~ pin 50
+    signal PD1 ~ pin 51
+    signal PD2 ~ pin 52
+    signal PD3 ~ pin 53
+    signal PD4 ~ pin 54
+    signal PD5 ~ pin 55
+    signal PD6 ~ pin 56
+    signal PD8 ~ pin 40
+    signal PD9 ~ pin 41
+    signal PF0_OSC_IN ~ pin 10
+    signal PF1_OSC_OUT ~ pin 11
+    signal PF2_NRST ~ pin 12
+    signal VBAT ~ pin 6
+    signal VDD_VDDA ~ pin 8
+    signal VREFpos ~ pin 7
+    signal VSS_VSSA ~ pin 9

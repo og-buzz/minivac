@@ -1,0 +1,232 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import Electrical
+
+# CONTROL board copy (three-board split, pcb/SPLIT.md): the fan fuse, fan power connector and its 10 uF moved to the POWER board
+# (pcb/power/power_feeds.ato); everything else below is unchanged.
+#
+# Fan and camera-lead block (was `vision_fan.ato`, module `VisionFan`; renamed when the vision processor left this board for the camera board):
+# the fan connection (fuse, power connector, signal connector, throttle and telemetry parts), the second-button connector with its protection,
+# and the ONE 5-pin connector of the lead to the camera board.
+#
+# Documents (part numbers and sections are cited next to each value):
+#   [LF]   Littelfuse 451/453 NANO2 datasheet (rev. 12/19/13 copy: https://www.farnell.com/datasheets/1788341.pdf)
+#   [LV]   TI SN74LVC1G17, SCES351Y (Oct 2025), https://www.ti.com/lit/ds/symlink/sn74lvc1g17.pdf
+#   [ED]   TI ESD2CAN24-Q1 family, SLVSFW5D (the datasheet already used by charge_input.ato), https://www.ti.com/lit/ds/symlink/esd2can24-q1.pdf
+#   [TPD]  TI TPD4E001, SLLS682P (rev. Jan 2025), https://www.ti.com/lit/ds/symlink/tpd4e001.pdf (the array the sensing block uses on its leads, sensing.ato section 6)
+#   [JSH]  JST SH series (BM05B-SRSS-TB), the connector family of sensing.ato section 5
+#   [RV]   REVIEW-power.md of this project (protector trip levels, VH rating); [JST] JST eVH / eXH / ePH connector sheets as cited there
+#   [SD], [ES] Seeed XIAO ESP32-S3 datasheet and Espressif ESP32-S3 datasheet: cited below only for the figures the series resistors were sized with
+#
+# All parts are ready-made components from parts/ (no network, no sign-in at build time). Value, rating and
+# package are in the comment of each line. Pins of a two-pin part are `.1` and `.2`.
+#
+# THE CAMERA BOARD (pcb/camera/) carries the Seeed XIAO ESP32S3 Sense, its supply diode and decoupling and the camera-light switch. The old parts of this block
+#   that served them (module footprint, Schottky D1, 2 x 22 uF, 100 nF, the camera-light MOSFET with its 3 x 100 ohm, gate resistor and pull-down, and the 2-pin light connector) are gone.
+#   The 5 V regulator `vis5` (regulator_5v.ato) stays here and feeds the lead.
+#
+# Interface:
+#   power_5v    switched 5 V rail (+5V_VIS): pin 1 of the camera lead, and the supply of nothing else in this block
+#   power_sys   ground only on the CONTROL board (.lv); the fan fuse that took VSYS is on the POWER board (pcb/power/power_feeds.ato)
+#   power_3v3   +3V3_AON: supplies the telemetry level buffer
+#   all three .lv are the same ground
+#   vis_tx      from the supervisor to the camera board (named from the supervisor's side)
+#   vis_rx      from the camera board to the supervisor
+#   cam_led     camera light on when high, off when floating (the camera board switches the light)
+#   fan_thr     fan throttle from the supervisor (pulled down), fan_tlm  fan telemetry to the supervisor (3.3 V)
+#   chg_qon     the charger's QON line (the second button is in parallel with the existing one)
+# Internal nets for naming from outside (main.ato): vis_mod_tx, vis_mod_rx, cam_led_out, esd_vcc,
+#   fan_thr_out, fan_tlm_in, fan_tlm_buf, fan_buf_nc, btn_lead, btn_nc.
+
+from "parts/JST_BM05B_SRSS_TB_LF__SN/JST_BM05B_SRSS_TB_LF__SN.ato" import JST_BM05B_SRSS_TB_LF__SN_package
+from "parts/Texas_Instruments_TPD4E001DBVR/Texas_Instruments_TPD4E001DBVR.ato" import Texas_Instruments_TPD4E001DBVR_package
+from "parts/JST_B3B_XH_A_LF__SN/JST_B3B_XH_A_LF__SN.ato" import JST_B3B_XH_A_LF__SN_package
+from "parts/JST_S2B_PH_K_S_LF__SN/JST_S2B_PH_K_S_LF__SN.ato" import JST_S2B_PH_K_S_LF__SN_package
+from "parts/Diodes_Incorporated_BAT54S_7_F/Diodes_Incorporated_BAT54S_7_F.ato" import Diodes_Incorporated_BAT54S_7_F_package
+from "parts/Texas_Instruments_ESD2CAN24DBZRQ1/Texas_Instruments_ESD2CAN24DBZRQ1.ato" import Texas_Instruments_ESD2CAN24DBZRQ1_package
+from "parts/Texas_Instruments_SN74LVC1G17DBVR/Texas_Instruments_SN74LVC1G17DBVR.ato" import Texas_Instruments_SN74LVC1G17DBVR_package
+from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
+from "parts/UNI_ROYAL_0603WAF1001T5E/UNI_ROYAL_0603WAF1001T5E.ato" import UNI_ROYAL_0603WAF1001T5E_package
+from "parts/UNI_ROYAL_0603WAF1002T5E/UNI_ROYAL_0603WAF1002T5E.ato" import UNI_ROYAL_0603WAF1002T5E_package
+from "parts/UNI_ROYAL_0603WAF1003T5E/UNI_ROYAL_0603WAF1003T5E.ato" import UNI_ROYAL_0603WAF1003T5E_package
+from "parts/UNI_ROYAL_0603WAF4701T5E/UNI_ROYAL_0603WAF4701T5E.ato" import UNI_ROYAL_0603WAF4701T5E_package
+
+module FanIo:
+    """
+    Fan signal connector, throttle and telemetry parts, second-button connector, and the 5-pin lead to the camera board (CONTROL board;
+    the fan fuse and power connector are on the POWER board). See the comments at the top of the file.
+    """
+    power_5v = new ElectricPower
+    power_sys = new ElectricPower
+    power_3v3 = new ElectricPower
+    power_5v.lv ~ power_sys.lv
+    power_3v3.lv ~ power_sys.lv
+
+    vis_tx = new Electrical
+    vis_rx = new Electrical
+    cam_led = new Electrical
+    fan_thr = new Electrical
+    fan_tlm = new Electrical
+    chg_qon = new Electrical
+
+    vis_mod_tx = new Electrical     # lead pin 4: camera board to supervisor, at the connector, before its series resistor
+    vis_mod_rx = new Electrical     # lead pin 3: supervisor to camera board, at the connector, after its series resistor
+    cam_led_out = new Electrical    # lead pin 5: CAM_LED after its series resistor, at the connector
+    esd_vcc = new Electrical        # VCC pin of the lead's ESD array: bypass capacitor only, see below
+    fan_thr_out = new Electrical    # fan throttle at the connector, after its series resistor
+    fan_tlm_in = new Electrical     # fan telemetry at the connector, before its series resistor
+    fan_tlm_buf = new Electrical    # buffer input, after the series resistor
+    fan_buf_nc = new Electrical     # the buffer's unused pin 1
+    btn_lead = new Electrical       # second button lead at the connector
+    btn_nc = new Electrical         # the second ESD channel of the button's protection part, unused
+
+    # ===================================================================================================
+    # 1. The lead to the camera board: one JST SH connector, 5 pins
+    # ===================================================================================================
+    # J: JST BM05B-SRSS-TB(LF)(SN), C160391, 1.00 mm, top entry, 1 A per contact [JSH]: same family and style as the sensing block's connectors
+    #   (sensing.ato section 5). Pin 1 +5V_VIS, 2 GND, 3 VIS_MOD_RX (this board's transmit), 4 VIS_MOD_TX (this board's receive), 5 CAM_LED_OUT.
+    #   Current on pin 1: the old design figure for the XIAO module was 0.4 A peak, 0.1 to 0.15 A average, and the camera light was another 56 mA, together
+    #   under the 1 A of one SH contact (camera board's own figures not checked here: UNVERIFIED). The lead has no fuse: the regulator's own current limit is the protection.
+    # Series resistors, 4.7 k each, UNI-ROYAL 0603WAF4701T5E, C23162, 0603, 4.7 kohm +/-1 %, 100 mW (moved here unchanged from the XIAO block):
+    #   Case: the supervisor drives VIS_TX high (3.3 V rail, 3.6 V worst case) while +5V_VIS is off: the camera board's 3.3 V rail is then about 0 V
+    #   and its pin protection diode to VDD conducts. I = (3.6 V - 0.4 V) / 4.7 k = 0.68 mA worst case, (3.3 V - 0.7 V) / 4.7 k = 0.55 mA typical.
+    #   The design rule used is at most 1 mA into an unpowered pin ([SD] and [ES] state no clamp-current limit: UNVERIFIED). The same 4.7 k keeps the supervisor's
+    #   input inside its rating if the camera board's rail ever floats high, and damps edges: 4.7 k with about 10 pF is 50 ns, fine to 2 Mbaud.
+    # 100 k pull-down on VIS_RX (rpd_rx): the line must not float when the camera board is off (a floating input would read noise as start bits). With the
+    #   camera board's TX high the supervisor sees 3.3 V * 100 k / (4.7 k + 100 k) = 3.15 V (above 0.75 * 3.3 V = 2.5 V, [ES Table 4-4]).
+    #   When the camera board is off the line idles LOW (looks like a break): the firmware must keep the receiver off while VIS_EN is low.
+    # VIS_TX needs no pull: the supervisor drives it (high impedance in reset); the camera board's input has its own pull-up inside the module.
+    #   Default state with the supervisor in reset: VIS_TX floats, so lead pin 3 (VIS_MOD_RX) floats.
+    # CAM_LED: 1 k in series (rcl, UNI-ROYAL 0603WAF1001T5E, 1 kohm +/-1 %), then 100 k to ground on the connector side (rcl_pd, 0603WAF1003T5E):
+    #   with the supervisor in reset (pins high impedance) the lead reads 0 V through the 100 k, so the camera board's light switch is off; with the pin high the
+    #   divider gives 3.3 V * 100 k / 101 k = 3.27 V at the lead and draws 33 uA; a shorted lead is limited to 3.6 V / 1 k = 3.6 mA by the series resistor.
+    rs_tx = new UNI_ROYAL_0603WAF4701T5E_package        # VIS_TX -> lead pin 3
+    rs_rx = new UNI_ROYAL_0603WAF4701T5E_package        # lead pin 4 -> VIS_RX
+    rpd_rx = new UNI_ROYAL_0603WAF1003T5E_package       # 100 kohm +/-1 %
+    vis_tx ~ rs_tx.1; rs_tx.2 ~ vis_mod_rx
+    vis_mod_tx ~ rs_rx.1; rs_rx.2 ~ vis_rx
+    vis_rx ~ rpd_rx.1; rpd_rx.2 ~ power_5v.lv
+    rcl = new UNI_ROYAL_0603WAF1001T5E_package          # 1 kohm +/-1 %
+    rcl_pd = new UNI_ROYAL_0603WAF1003T5E_package       # 100 kohm +/-1 %
+    cam_led ~ rcl.1; rcl.2 ~ cam_led_out
+    cam_led_out ~ rcl_pd.1; rcl_pd.2 ~ power_5v.lv
+    j_cam = new JST_BM05B_SRSS_TB_LF__SN_package
+    j_cam.1 ~ power_5v.hv
+    j_cam.2 ~ power_5v.lv
+    j_cam.3 ~ vis_mod_rx
+    j_cam.4 ~ vis_mod_tx
+    j_cam.5 ~ cam_led_out
+    j_cam.MP ~ power_5v.lv      # the two mounting pads (shell) to ground, as on the sensing connectors
+    # ESD protection of the lead, in the way of the sensing block's leads (sensing.ato section 6): one TI TPD4E001DBVR (C465736, SOT-23-6, 4 channels, 1.5 pF typ
+    #   per channel, IEC 61000-4-2 +/-8 kV contact, +/-15 kV air; channel leakage 1 nA max; IO voltage -0.3 V .. VCC + 0.3 V) [TPD], at the connector, on the connector
+    #   side of the series resistors: channel 1 = pin 1 (+5V_VIS), 2 = pin 3, 3 = pin 4, 4 = pin 5.
+    #   Where the array differs from the sensing block: its VCC is NOT tied to a rail. [TPD] section 7.2.2 item 5: (a) with VCC on the system supply the array "works as a transient suppressor for any signal swing above
+    #   VCC + VF"; (b) with VCC not connected to the system supply it "can tolerate higher signal swing in the range up to 10V"; in both cases a 0.1 uF capacitor on VCC is
+    #   recommended for ESD bypass. Reasons here: (1) one channel sits on
+    #   the 5 V supply pin, so with VCC on +3V3_AON that channel would clamp the supply at 3.6 V; (2) with VCC on +5V_VIS the array would feed the switched rail from the
+    #   3.3 V signals while the rail is OFF (VIS_TX high or CAM_LED high with the regulator disabled: about 0.5 mA per line through the steering diode into a rail that the
+    #   camera board's supply diode then sees as 2 V or more, enough for the module's converter to start, see the 4.7 k comment above). With VCC floating the steering diodes
+    #   charge the 100 nF (cesd) to about the highest pin voltage minus 0.7 V and carry no steady current; the supply channel then holds VCC near 4.3 V while the rail is on.
+    #   An ESD pulse is clamped by the steering diodes into that capacitor and the array's own VCC-to-GND clamp (breakdown 11 V min at 10 mA, [TPD] 5.6).
+    #   Not covered (as for the sensing leads): a fault that puts the lead on the battery rail (12.6 V is above the 10 V of the floating-VCC mode), and reversed polarity of pin 1.
+    #   cesd: YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF +/-10 %, 50 V, X7R
+    u_esd = new Texas_Instruments_TPD4E001DBVR_package
+    u_esd.GND ~ power_5v.lv
+    u_esd.VCC ~ esd_vcc
+    u_esd.IO1 ~ power_5v.hv
+    u_esd.IO2 ~ vis_mod_rx
+    u_esd.IO3 ~ vis_mod_tx
+    u_esd.IO4 ~ cam_led_out
+    cesd = new YAGEO_CC0603KRX7R9BB104_package
+    esd_vcc ~ cesd.1; cesd.2 ~ power_5v.lv
+    # ===================================================================================================
+    # 2. The fan: fuse, power connector, signal connector
+    # ===================================================================================================
+    # The fan fuse f1, the fan power connector j_fanpwr and its 10 uF cvf are on the POWER board since the three-board split
+    #   (pcb/power/power_feeds.ato, module FanPower, same addresses vf.f1, vf.j_fanpwr, vf.cvf), next to VSYS; VSYS and VFAN do not
+    #   reach this board. The signal connector stays here; see pcb/SPLIT.md.
+    # Signal connector J: JST B3B-XH-A(LF)(SN), C144394, 2.5 mm, 3 pins, 3 A, 250 V [JST eXH]: pin 1 = GND, pin 2 = FAN_THR (throttle out), pin 3 = FAN_TLM (telemetry in).
+    j_fansig = new JST_B3B_XH_A_LF__SN_package
+    j_fansig.1 ~ power_sys.lv
+    j_fansig.2 ~ fan_thr_out
+    j_fansig.3 ~ fan_tlm_in
+    # Throttle: FAN_THR -> 1 k -> connector. 1 k limits the current into the clamp (BAT54S d_thr, below) if the lead meets 5 V or 12 V:
+    #   the STM32's FT pins have NO diode to VDD (DS13560 Table 22 note 3: positive injection not possible; VIN max VDD + 4.0 V, Table 21), and the
+    #   ESD2CAN24 D2 does not conduct below 24 V (SLVSFW5D VRWM 24 V), so neither holds 5 V or 12 V: the BAT54S pair on the supervisor side of the 1 k does
+    #   (to GND and to +3V3_AON). Injection into +3V3_AON at a 12.6 V fault: (12.6 - 3.3 - 0.4 V) / 1 k = 9 mA, 5 V fault: 1.4 mA. See the note at d_thr. Pull-down 10 k from FAN_THR to ground: with the supervisor in
+    #   reset (pins high impedance) the line is held low: leakage of the controller's input times 11 k is below 0.1 V for up to 9 uA.
+    #   With the supervisor high (3.3 V) the pull-down draws 0.33 mA. Pulse speed: 1 k * 50 pF cable = 50 ns, against a 1.67 us DShot600 bit
+    #   (UNVERIFIED: the controller is not chosen).
+    #   rthr: UNI-ROYAL 0603WAF1001T5E, C21190, 0603, 1 kohm +/-1 %;  rthr_pd: UNI-ROYAL 0603WAF1002T5E, C25804, 0603, 10 kohm +/-1 %
+    rthr = new UNI_ROYAL_0603WAF1001T5E_package
+    rthr_pd = new UNI_ROYAL_0603WAF1002T5E_package
+    fan_thr ~ rthr.1; rthr.2 ~ fan_thr_out
+    fan_thr ~ rthr_pd.1; rthr_pd.2 ~ power_sys.lv
+    # Telemetry, possibly 5 V: connector -> 1 k -> buffer input; TI SN74LVC1G17 single Schmitt-trigger buffer on +3V3_AON [LV]:
+    #   inputs accept 0..5.5 V ("Inputs accept voltages to 5.5V", Recommended Operating Conditions VI 0..5.5 V, absolute maximum 6.5 V; Ioff
+    #   10 uA), input current +/-5 uA; thresholds at VCC 3.0 V: VT+ 1.48..1.92 V, VT- 0.89..1.2 V (Table 5-1), so a 3.3 V signal and a 5 V signal
+    #   both switch it, and the 3.3 V push-pull output meets the supervisor's input. The 1 k limits the current into the input if the lead goes to
+    #   12 V and filters; the buffer, with Ioff and 6.5 V absolute maximum, is the sacrificial part of the telemetry line (REVIEW-control.md finding 5). The
+    #   protection part D2 is an ESD part only: ESD2CAN24-Q1 is bidirectional with VRWM 24 V, so it does NOT hold 5 V or 12 V (leakage 50 nA max at 24 V,
+    #   2.5..4.2 pF [ED]); 100 k from the buffer input to ground makes an
+    #   unplugged lead read low (a low looks like a break to a UART: the firmware must treat it so).
+    #   A clamp to +3V3_AON was rejected: a controller idling its telemetry at 5 V would inject current into the always-on rail continuously.
+    #   Pin 1 (N.C.) of the buffer is left open [LV Pin Functions: "Not connected"].
+    #   rtlm: UNI-ROYAL 0603WAF1001T5E, 1 kohm;  rtlm_pd: UNI-ROYAL 0603WAF1003T5E, 100 kohm; cbuf: YAGEO CC0603KRX7R9BB104, 100 nF 50 V X7R
+    rtlm = new UNI_ROYAL_0603WAF1001T5E_package
+    rtlm_pd = new UNI_ROYAL_0603WAF1003T5E_package
+    cbuf = new YAGEO_CC0603KRX7R9BB104_package
+    u_tlm = new Texas_Instruments_SN74LVC1G17DBVR_package    # C7836, SOT-23-5 (DBV): pin 1 NC, 2 A, 3 GND, 4 Y, 5 VCC
+    fan_tlm_in ~ rtlm.1; rtlm.2 ~ fan_tlm_buf
+    fan_tlm_buf ~ rtlm_pd.1; rtlm_pd.2 ~ power_sys.lv
+    u_tlm.A ~ fan_tlm_buf
+    u_tlm.Y ~ fan_tlm
+    u_tlm.VCC ~ power_3v3.hv
+    u_tlm.GND ~ power_3v3.lv
+    u_tlm.N_C ~ fan_buf_nc
+    power_3v3.hv ~ cbuf.1; cbuf.2 ~ power_3v3.lv
+    # d_thr: BAT54S dual Schottky (BAT54S, Diodes_Incorporated_BAT54S_7_F, C83574), pin 3 (common) = FAN_THR on the supervisor side of rthr, pin 1 = GND, pin 2 = +3V3_AON: clamps FAN_THR to
+    #   -0.3 V .. +3.3 V + Vf. Diodes DS11005 (BAT54 series, read): IO 200 mA, IFRM 300 mA, VF 0.4 V max at 10 mA, IR 2 uA max at 25 V, 30 V; a 12.6 V fault through 1 k gives 9 mA. Injection into
+    #   the always-on rail: only while a fault source is attached; the rail then sees 9 mA more than its load, which the rail's own load (supervisor, gyro,
+    #   monitor, pull-ups: more than 10 mA whenever the supervisor runs; it is the supervisor that drives the fan lead) absorbs. Leakage 2 uA max at 25 V: nothing.
+    d_thr = new Diodes_Incorporated_BAT54S_7_F_package
+    d_thr.3 ~ fan_thr
+    d_thr.1 ~ power_3v3.lv
+    d_thr.2 ~ power_3v3.hv
+    # D2: TI ESD2CAN24DBZRQ1 (C5736151, SOT-23): IO1 on the throttle connector node, IO2 on the telemetry connector node, pin 3 ground
+    d2 = new Texas_Instruments_ESD2CAN24DBZRQ1_package
+    d2.IO1 ~ fan_thr_out
+    d2.IO2 ~ fan_tlm_in
+    d2.GND ~ power_sys.lv
+    # Signal levels and protocols of hobby speed controllers: ASSUMPTIONS to be checked against the controller finally chosen (UNVERIFIED).
+    #   Throttle: 3.3 V logic from the supervisor suffices for controllers whose signal input is a 3.3 V MCU pin (the usual flight-controller
+    #   arrangement), as servo pulses (1000..2000 us) or DShot150/300/600 (digital, bit period 6.67/3.33/1.67 us). Telemetry: either a
+    #   separate wire (KISS-style serial telemetry, 115200 baud 8N1, 10-byte frame, output only, at the controller's logic level, 3.3 V or 5 V) or
+    #   bidirectional DShot on the throttle wire (inverted signalling): this board supports the separate wire only; bidirectional DShot would
+    #   need the throttle line to be bidirectional (the 1 k and the pull-down are compatible, the buffer is not on that line).
+    #   Examples (open firmware, documentation read): AM32 (https://github.com/am32-firmware/AM32 and its README: "Servo PWM, Dshot(300, 600) motor
+    #   protocol support, Bi-directional Dshot, KISS standard ESC telemetry"; the serial telemetry frame: https://deepwiki.com/am32-firmware/AM32/4.3-serial-telemetry,
+    #   10 bytes, 115200 baud, 8N1, output only), and Bluejay (https://github.com/bird-sanctuary/bluejay: "Digital signal protocol: DShot 300 and 600",
+    #   "Bidirectional DShot: RPM telemetry and extended DSHOT telemetry"). PX4's DShot page (https://docs.px4.io/v1.17/en/peripherals/dshot) says serial telemetry
+    #   goes to a UART RX pin and bidirectional DShot carries eRPM on the throttle wire. None of these documents states the signal voltage: that is why the
+    #   buffer accepts 5 V.
+
+    # ===================================================================================================
+    # 3. Second button, in parallel with the existing one on CHG_QON
+    # ===================================================================================================
+    # J: JST S2B-PH-K-S, pin 1 = button lead (to the switch on the shell), pin 2 = GND. 1 k between QON and the connector, ESD2CAN24-Q1 (D3) on the
+    #   lead, IO2 unused. The QON line idles at 3.2 to 3.8 V from the charger's 200 k pull-up (charger.ato): the clamp's leakage is 50 nA max at 24 V [ED]
+    #   and less at 3.8 V, which is 50 nA * 200 k = 10 mV at most; capacitance 2.5..4.2 pF. With the button pressed the line is
+    #   3.8 V * 1 k / (200 k + 1 k) = 19 mV, far below any input threshold of the charger (it needs QON low for 1 s, charger.ato). The 1 k also limits
+    #   the current into the charger pin during an ESD event that gets past the clamp. The lead only ever pulls to ground, it never drives QON high.
+    #   rbtn: UNI-ROYAL 0603WAF1001T5E, 1 kohm
+    rbtn = new UNI_ROYAL_0603WAF1001T5E_package
+    chg_qon ~ rbtn.1; rbtn.2 ~ btn_lead
+    d3 = new Texas_Instruments_ESD2CAN24DBZRQ1_package
+    d3.IO1 ~ btn_lead
+    d3.IO2 ~ btn_nc
+    d3.GND ~ power_sys.lv
+    j_btn = new JST_S2B_PH_K_S_LF__SN_package
+    j_btn.1 ~ btn_lead
+    j_btn.2 ~ power_sys.lv

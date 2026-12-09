@@ -1,0 +1,22 @@
+#pragma experiment("TRAITS")
+
+import is_atomic_part
+import has_designator_prefix
+import has_part_picked
+
+# Hand-made component for the supervisor block: the Tag-Connect TC2030-IDC-NL footprint (no part is fitted:
+# the plug-of-nails cable presses on six copper pads). Footprint copied unchanged from the stock KiCad 9 library
+# (footprints/Connector.pretty/Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical.kicad_mod). has_part_picked is only
+# there so that ato hands out a designator and gets through the BOM step; supplier_partno is NOT a real supplier number.
+
+component TagConnectTC2030:
+    """Tag-Connect TC2030-IDC-NL footprint, six pads, 1.27 mm pitch, no part to buy."""
+    trait is_atomic_part<manufacturer="generic", partnumber="Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical", footprint="Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical.kicad_mod", symbol="R.kicad_sym">
+    trait has_designator_prefix<prefix="J">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="Tag-Connect_TC2030-IDC-NL", manufacturer="generic", partno="Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical">
+    signal p1 ~ pin 1
+    signal p2 ~ pin 2
+    signal p3 ~ pin 3
+    signal p4 ~ pin 4
+    signal p5 ~ pin 5
+    signal p6 ~ pin 6

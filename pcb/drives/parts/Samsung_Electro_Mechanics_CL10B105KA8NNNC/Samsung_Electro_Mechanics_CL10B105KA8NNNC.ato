@@ -1,0 +1,19 @@
+import has_designator_prefix
+import has_part_picked
+import is_atomic_part
+import is_auto_generated
+
+component Samsung_Electro_Mechanics_CL10B105KA8NNNC_package:
+    """1uF (105) ±10% 25V X7R"""
+
+    # This trait marks this file as auto-generated
+    # If you want to manually change it, remove the trait
+    trait is_auto_generated<system="ato_part", source="easyeda:C29936", date="2026-12-03T02:42:34.726990+00:00", checksum="99d994a1794fa4ada932dd47c3c2c39fbf0fde4418f1248d634fd555fd403805">
+
+    trait is_atomic_part<manufacturer="Samsung Electro-Mechanics", partnumber="CL10B105KA8NNNC", footprint="C0603.kicad_mod", symbol="CL10B105KA8NNNC.kicad_sym", model="C0603_L1.6-W0.8-H0.8.step">
+    trait has_part_picked::by_supplier<supplier_id="lcsc", supplier_partno="C29936", manufacturer="Samsung Electro-Mechanics", partno="CL10B105KA8NNNC">
+    trait has_designator_prefix<prefix="C">
+
+    # pins
+    pin 1
+    pin 2

@@ -1,0 +1,123 @@
+#pragma experiment("BRIDGE_CONNECT")
+
+import ElectricPower
+import ElectricLogic
+import Electrical
+import I2C
+
+# Every part is a ready-made component from parts/ (no network, no sign-in needed to build).
+from "parts/Texas_Instruments_INA228AIDGSR/Texas_Instruments_INA228AIDGSR.ato" import Texas_Instruments_INA228AIDGSR_package
+from "parts/Milliohm_HoLLR1206_1W_5mR_1/Milliohm_HoLLR1206_1W_5mR_1.ato" import Milliohm_HoLLR1206_1W_5mR_1_package
+from "parts/UNI_ROYAL_0603WAF100JT5E/UNI_ROYAL_0603WAF100JT5E.ato" import UNI_ROYAL_0603WAF100JT5E_package
+from "parts/UNI_ROYAL_0603WAF1002T5E/UNI_ROYAL_0603WAF1002T5E.ato" import UNI_ROYAL_0603WAF1002T5E_package
+from "parts/YAGEO_CC0603KRX7R9BB104/YAGEO_CC0603KRX7R9BB104.ato" import YAGEO_CC0603KRX7R9BB104_package
+
+# Pack monitor: TI INA228, high-side shunt in the positive line, both directions.
+#
+# Source: TI INA228 datasheet SLYS021A (Jan 2021, rev. May 2022),
+# https://www.ti.com/lit/ds/symlink/ina228.pdf, referred to below as "DS".
+#
+# Design point (numbers worked out in the report that came with this file):
+#   shunt 5 mohm, +/-5 A  -> +/-25 mV -> ADCRANGE = 1 (+/-40.96 mV full scale, DS 6.5 and
+#   register CONFIG bit 4); shunt-voltage LSB 78.125 nV = 15.6 uA/LSB of current; full scale
+#   +/-8.19 A. Firmware must set ADCRANGE = 1 and SHUNT_CAL (DS Eq. 2 times 4 for ADCRANGE = 1).
+#   I2C address 0x40 (A1 = A0 = GND, DS Table 7-2). The BQ25798 is at 0x6B: no collision.
+#
+# Interface:
+#   power_pack  hv = PACK+ (protected pack, shunt side 1), lv = GND
+#   power_bat   hv = BAT   (battery node the charger sees, shunt side 2), lv = GND
+#   i2c         sda, scl (no pull-ups here; they are in main.ato)
+#   alert       ALERT pin, open-drain, active low; pull-up to +3V3_AON is in this module
+#   power_3v3   +3V3_AON supply (INA228 VS: 2.7..5.5 V, DS 6.5)
+# Internal nets for naming from outside: sense_p, sense_n (the two filtered sense nodes).
+#
+# The shunt has two terminals. Its pad 1 is the PACK+ net and its pad 2 is the BAT net; the two
+# filter resistors start at those nets, so in layout the sense lines must be taken from the
+# shunt's own pads (one trace from each pad, Kelvin style), NOT from the power copper beyond it.
+# The bus-voltage pin VBUS is joined to the PACK+ net for the same reason, see below.
+
+module PackMonitor:
+    """
+    INA228 pack monitor. See the comments of this file.
+    """
+    power_pack = new ElectricPower
+    power_bat = new ElectricPower
+    power_3v3 = new ElectricPower
+    i2c = new I2C
+    alert = new ElectricLogic
+
+    power_pack.lv ~ power_bat.lv
+    power_pack.lv ~ power_3v3.lv
+
+    # Design range of the pack side: 8..14 V (SPEC). INA228 VBUS and IN+/IN- take 0..85 V (DS 6.1, 6.5).
+    assert power_pack.voltage within 8V to 14V
+    assert power_bat.voltage within 8V to 14V
+    assert power_3v3.voltage within 3.2V to 3.4V
+
+    # logic signals are referenced to the 3.3 V rail
+    i2c.sda.reference ~ power_3v3
+    i2c.scl.reference ~ power_3v3
+    alert.reference ~ power_3v3
+
+    # U1: TI INA228AIDGSR, LCSC C2887910, VSSOP-10 (DGS)
+    u1 = new Texas_Instruments_INA228AIDGSR_package
+
+    # Shunt: Milliohm HoLLR1206-1W-5mR-1%, LCSC C2988648, 1206, 5 mohm +/-1 %, 1 W, +/-50 ppm/degC
+    # (supplier listing: "1W 31.6A"; datasheet of the part NOT read: UNVERIFIED, see report).
+    # Dissipation at 5 A: 5^2 x 0.005 = 0.125 W (12.5 % of 1 W); at 3 A: 0.045 W.
+    # (the designator letter comes from the trait has_designator_prefix in the part's own file,
+    # parts/Milliohm_HoLLR1206_1W_5mR_1/*.ato, set to R; a designator_prefix line in this module has no effect, see NOTES.md)
+    # Two-terminal part: sense lines are taken from its pads (see note above).
+    rs = new Milliohm_HoLLR1206_1W_5mR_1_package
+    power_pack.hv ~ rs.1
+    rs.2 ~ power_bat.hv
+
+    # Input filter, DS 8.1.4 and Figure 8-1: R <= 100 ohm each, C 0.1..1 uF across the inputs.
+    # 10 ohm is also the value DS 8.1.4 says protects the inputs against a fast dV/dt (short) event.
+    # Corner: 1/(2 pi x 20 ohm x 100 nF) = 80 kHz differential.
+    # Gain error added: 2 x 10 / RDIFF(92 kohm typ, DS 6.5) = 0.022 % (can be removed in SHUNT_CAL).
+    sense_p = new Electrical
+    sense_n = new Electrical
+    # rfp, rfn: UNI-ROYAL 0603WAF100JT5E, C22859, 0603, 10 ohm +/-1 %, 100 mW, 75 V
+    rfp = new UNI_ROYAL_0603WAF100JT5E_package
+    rfn = new UNI_ROYAL_0603WAF100JT5E_package
+    power_pack.hv ~ rfp.1; rfp.2 ~ sense_p
+    power_bat.hv ~ rfn.1; rfn.2 ~ sense_n
+    # cf: YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF +/-10 %, 50 V, X7R (differential, sense_p - sense_n)
+    cf = new YAGEO_CC0603KRX7R9BB104_package
+    sense_p ~ cf.1; cf.2 ~ sense_n
+
+    u1.INpos ~ sense_p      # pin 10 IN+: power-supply side of the shunt (DS Table 5-1)
+    u1.INneg ~ sense_n      # pin 9  IN-: load side of the shunt (DS Table 5-1)
+
+    # VBUS pin (bus voltage, 0..85 V, DS 6.5; our maximum is 14 V): joined to the PACK+ net,
+    # BEFORE the filter resistor. Reason: its input impedance is 1 Mohm (DS 6.5), so up to 14 uA
+    # flows into the pin; through the 10 ohm filter resistor that would add 140 uV (= 28 mA of
+    # apparent current) to the sense input. Measured bus voltage is PACK+ (25 mV above BAT at 5 A).
+    u1.VBUS ~ power_pack.hv
+
+    # Supply, DS 6.5: VS 2.7..5.5 V; 0.1 uF bypass close to VS (DS section 9, "typical value 0.1 uF").
+    # Supply current: 640 uA typ, 750 uA max (25 C), 1.1 mA max over temperature, continuous
+    # conversion; shutdown 2.8 uA typ, 5 uA max (DS 6.5; bus idle).
+    u1.VS ~ power_3v3.hv
+    u1.GND ~ power_3v3.lv
+    # cvs: YAGEO CC0603KRX7R9BB104, C14663, 0603, 100 nF +/-10 %, 50 V, X7R
+    cvs = new YAGEO_CC0603KRX7R9BB104_package
+    power_3v3.hv ~ cvs.1; cvs.2 ~ power_3v3.lv
+
+    # Address pins: A1 = A0 = GND -> 7-bit address 0x40 (1000000b), DS Table 7-2. Tied directly to
+    # ground (not left open: the pins are inputs that must be at a defined level, DS Table 5-1).
+    u1.A0 ~ power_3v3.lv
+    u1.A1 ~ power_3v3.lv
+
+    # I2C: SDA, SCL pins; no pull-ups in this module (DS Figure 8-2 shows 10 k pull-ups on the bus).
+    u1.SDA ~ i2c.sda.line
+    u1.SCL ~ i2c.scl.line
+
+    # ALERT: open-drain, active low by default (DS Table 5-1). Pull-up to the VS rail,
+    # 10 k as in DS Figure 8-2: low-state current 3.3 V / 10 k = 0.33 mA (< IOL 3 mA test point,
+    # VOL max 0.4 V, DS 6.5); ALERT absolute maximum is VS + 0.3 V (DS 6.1), the pull-up is to VS itself.
+    # rpa: UNI-ROYAL 0603WAF1002T5E, C25804, 0603, 10 kohm +/-1 %, 100 mW
+    u1.ALERT ~ alert.line
+    rpa = new UNI_ROYAL_0603WAF1002T5E_package
+    alert.line ~ rpa.1; rpa.2 ~ power_3v3.hv
