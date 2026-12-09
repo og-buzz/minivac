@@ -23,6 +23,13 @@ boards as code, the parts lists and the reviews.
 > their order files, and a prototype plan.
 >
 > **What does not:** a printed part, a built board, and any firmware.
+>
+> **Being reworked (December 2026):** the main board described below is being replaced by
+> three smaller 4-layer boards joined by cables (POWER, DRIVES and CONTROL, in
+> [`pcb/SPLIT.md`](pcb/SPLIT.md)). They are routed and pass the rule check, with open items
+> listed there and no order files yet. The body is to grow to 203 mm with a filter bin in
+> place of the cyclone and one side brush; that body is not drawn, so the pictures, the
+> 175 mm figures and the 180 × 180 mm bed below describe the earlier design.
 
 <p align="center">
   <img src="docs/img/xray.png" alt="The same view with the shells see-through: the three cells round the fan, the fan motor in the middle, the brush roll at the front" width="560">
